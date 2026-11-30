@@ -943,7 +943,7 @@ function buildLiquidity() {
     render: renderScarcity });
   makeCard(g, { key: 'nfci', title: 'Chicago Fed financial conditions (NFCI)', sub: 'Weekly. Below zero = looser than the long-run average.', source: 'FRED (NFCI)',
     render: simple(['NFCI'], v => fmtNum(v, 2), v => fmtNum(v, 2), { zero: true }) });
-  makeCard(g, { key: 'm2', title: 'US M2 vs S&P 500', source: 'FRED (M2SL); Yahoo Finance (^GSPC)',
+  makeCard(g, { key: 'm2', title: 'US M2 vs S&P 500', kw: ['money supply', 'money market funds', 'cash on the sidelines'], source: 'FRED (M2SL); Yahoo Finance (^GSPC)',
     seg: { key: 'm2Mode', options: [['spx', 'vs S&P'], ['lead', '6m lead'], ['m2', 'M2'], ['mmf', 'Money funds']] }, render: renderM2 });
   makeCard(g, { key: 'rates', title: 'US Treasury yields', source: 'FRED',
     seg: { key: 'ratesMode', options: [['yields', 'Yields'], ['curve', 'Curve']] }, render: renderRates });
@@ -1948,8 +1948,8 @@ function buildChip() {
   makeCard(g, { key: 'chip_korea', title: 'Korea chip exports vs KOSPI', defaultRange: '5Y', seg: { key: 'krLead', options: [['0', 'As measured'], ['2', 'Lead +2m']] }, render: renderChipKorea });
   makeCard(g, { key: 'chip_mem', title: 'Memory makers vs KOSPI and SOX', defaultRange: '1Y', render: renderChipMem });
   // Design plan 8: AI → Memory
-  makeCard(g, { key: 'mem_px', title: 'Memory chip prices', defaultRange: '10Y', earliest: Date.UTC(2000, 0, 1), seg: { key: 'memView', options: [['idx', 'Index'], ['yoy', '% on a year']] }, render: renderMemPx });
-  makeCard(g, { key: 'mem_lead', title: 'Memory makers lead memory prices', defaultRange: 'MAX', earliest: Date.UTC(2005, 0, 1), seg: { key: 'memMaker', options: MEM_MAKERS },
+  makeCard(g, { key: 'mem_px', title: 'Memory chip prices', kw: ['DRAM', 'NAND', 'flash', 'HBM', 'semiconductor prices'], defaultRange: '10Y', earliest: Date.UTC(2000, 0, 1), seg: { key: 'memView', options: [['idx', 'Index'], ['yoy', '% on a year']] }, render: renderMemPx });
+  makeCard(g, { key: 'mem_lead', title: 'Memory makers lead memory prices', kw: ['DRAM', 'NAND', 'flash', 'SK hynix', 'Samsung', 'Micron'], defaultRange: 'MAX', earliest: Date.UTC(2005, 0, 1), seg: { key: 'memMaker', options: MEM_MAKERS },
     seg2: { key: 'memLead', options: [['0', 'As measured'], ['1', 'Lead']] }, render: renderMemLead });
   makeCard(g, { key: 'mem_kr', title: 'Memory prices and Korea’s exports', defaultRange: 'MAX', earliest: Date.UTC(2000, 0, 1), render: renderMemKr });
   makeCard(g, { key: 'ai_ramp', title: 'Business AI adoption (Ramp)', wide: true, defaultRange: '3Y', render: renderAiRamp });
@@ -7232,30 +7232,88 @@ function renderUsMargin(c) {
 function renderRegion(tab) { regionTiles(tab); renderPanel(tab); }
 
 // ------------------------------------------------------------------ SEARCH (Ctrl+K, "/", or the sidebar button)
-// Finds pages, sections, charts (by title, description and data source) and markets; Enter opens it.
+// Design plan 8, Step 4: search finds pages, sections, charts (by title, description, source, the series they draw, the rows of
+// their tables and other names), markets, and every series in the store ("Data": Enter opens the card that draws it, or a quick
+// look when none does). Every word must match; a whole word ranks above the start of a word, which ranks above letters inside a
+// word; an exact name comes first, and pages and sections before charts. docs/find.json, written by a passing design check, says
+// which series and table rows each card shows; a card missing from it is still found by its title.
+// Other names: the words on the left are also searched as the words on the right. Add a line whenever a search comes up empty.
+const SEARCH_ALIAS = {
+  'jolts': 'job openings', 'sloos': 'lending standards', 'gilts': 'gilt', 'gilt yields': 'gilt',
+  'dot plot': 'dots', 'dots': 'path dots', 'fcn': 'structured products', 'autocall': 'structured products', 'autocallable': 'structured products',
+  'eln': 'structured products', '200 day': 'trend', '200d': 'trend', 'dram': 'memory', 'nand': 'memory',
+  'flash memory': 'memory', 'hbm': 'memory', 'nodx': 'singapore exports', 'eps': 'earnings', 'reer': 'real effective exchange rate',
+  'new home prices': 'china property', 'home prices china': 'china property', '70 cities': 'china property', 'fiscal deficit': 'federal budget',
+  'budget deficit': 'federal budget', 'mmf': 'money market funds', 'ringgit': 'myr', 'ppi': 'producer prices', 'p e': 'valuation', 'pe ratio': 'valuation',
+  'yen': 'jpy', 'euro': 'eur', 'bund': 'germany 10y', 'opr': 'overnight policy rate', 'tips': 'real yield', 'dxy': 'dollar index',
+};
+const SR_KIND = { Page: 0, Section: 1, Chart: 2, Market: 3, Data: 4 };
+const SR_HOME = ['my', 'sg'];   // the owner's home pages: their cards come first when several draw a series
+const sTok = s => String(s == null ? '' : s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+function sLvl(w, T) {   // 0 = a whole word (singular or plural), 1 = the start of a word, 2 = letters inside a word (3+ letters), 3 = not there
+  let b = 3; const w1 = w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : null, w2 = w + 's';
+  for (const t of T) { if (t === w || t === w1 || t === w2) return 0; if (b > 1 && t.startsWith(w)) b = 1; else if (b > 2 && w.length >= 3 && t.includes(w)) b = 2; }
+  return b;
+}
+let FIND = null, findLoading = null;
+function loadFind() {   // which series and table rows each card shows (docs/find.json); loaded the first time search opens
+  if (FIND) return Promise.resolve(FIND);
+  return findLoading || (findLoading = fetch('find.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(d => { FIND = d && d.cards ? d : { cards: [] }; return FIND; }));
+}
+const findCard = k => FIND && FIND.cards.find(x => x.k === k);
+function findCardsFor(id) {   // cards that draw a series: home pages first, then the one that names it, then the most focused, then page order
+  if (!FIND) return [];
+  const L = sTok(S_RAW[id] && S_RAW[id].label).filter(w => w.length > 2);
+  return FIND.cards.map((x, i) => ({ x, i })).filter(({ x }) => x.ids.includes(id) && cards[x.k])
+    .map(({ x, i }) => ({ x, i, home: SR_HOME.includes(x.tab) && x.ids.length <= 8 ? 0 : 1, name: L.some(w => sTok(x.title).includes(w)) ? 0 : 1, wide: x.ids.length > 8 ? 1 : 0 }))
+    .sort((a, b) => a.home - b.home || a.name - b.name || a.wide - b.wide || a.i - b.i).map(({ x }) => x);
+}
 function searchIndex() {
-  const out = [], seen = new Set();
-  for (const [t, title] of Object.entries(TAB_TITLES)) if ($('#tab-' + t)) out.push({ kind: 'Page', label: title, where: '', tab: t, hay: title });
-  for (const [t, groups] of Object.entries(SUBTABS)) groups.forEach(([lab, , grp], i) => out.push({ kind: 'Section', label: lab, where: TAB_TITLES[t] + (grp ? ' · ' + grp : ''), tab: t, sub: i, hay: [lab, grp, TAB_TITLES[t]].join(' ') }));
-  for (const c of Object.values(cards)) {
+  const out = [], seen = new Set(), add = x => { x.L = sTok(x.label); x.H = sTok(x.hay); out.push(x); };
+  for (const [t, title] of Object.entries(TAB_TITLES)) if ($('#tab-' + t)) add({ kind: 'Page', label: title, where: '', tab: t, hay: title });
+  for (const [t, groups] of Object.entries(SUBTABS)) groups.forEach(([lab, , grp], i) => add({ kind: 'Section', label: lab, where: TAB_TITLES[t] + (grp ? ' · ' + grp : ''), tab: t, sub: i, hay: [lab, grp, TAB_TITLES[t]].join(' '),
+    full: sTok(TAB_TITLES[t] + ' ' + lab).join(' ') }));   // "China property" is the exact name of China → Property
+  for (const [k, c] of Object.entries(cards)) {
     const panel = c.root.closest('.tab-panel'); if (!panel) continue;
-    const t = panel.id.slice(4), sub = c.root.dataset.sub != null ? +c.root.dataset.sub : null, label = c.titleEl.textContent || c.title;
-    out.push({ kind: 'Chart', label, where: (TAB_TITLES[t] || t) + (sub != null && SUBTABS[t] ? ' → ' + SUBTABS[t][sub][0] : ''), tab: t, sub, card: c,
-      hay: [label, c.title, c.subEl.textContent, c.source].join(' ') });
+    const t = panel.id.slice(4), sub = c.root.dataset.sub != null ? +c.root.dataset.sub : null, label = c.titleEl.textContent || c.title, f = findCard(k);
+    const data = f ? [...f.ids, ...(f.ids.length <= 12 ? f.ids.map(id => S_RAW[id] && S_RAW[id].label) : []), ...f.rows] : [];
+    add({ kind: 'Chart', label, where: (TAB_TITLES[t] || t) + (sub != null && SUBTABS[t] ? ' → ' + SUBTABS[t][sub][0] : ''), tab: t, sub, card: c,
+      hay: [label, c.title, c.subEl.textContent, c.source, ...(c.kw || []), ...data].join(' ') });
   }
-  for (const r of perfRows()) if (!seen.has(r.id)) { seen.add(r.id); out.push({ kind: 'Market', label: r.s.label, where: 'Markets → Performance', tab: 'markets', sub: 0, asset: r, hay: [r.s.label, r.id, r.s.group, r.s.source].join(' ') }); }
+  for (const r of perfRows()) if (!seen.has(r.id)) { seen.add(r.id); add({ kind: 'Market', label: r.s.label, where: 'Markets → Performance', tab: 'markets', sub: 0, asset: r, hay: [r.s.label, r.id, r.s.group, r.s.source].join(' ') }); }
+  for (const [id, s] of Object.entries(S_RAW)) {   // every series in the store
+    if (!s || !s.label || !s.t || !s.t.length || /_YOYc$|_at$|_qly$/.test(id)) continue;
+    const to = findCardsFor(id)[0], c = to && cards[to.k];
+    add({ kind: 'Data', label: s.label, id, card: c || null, tab: to ? to.tab : null, sub: c && c.root.dataset.sub != null ? +c.root.dataset.sub : null,
+      where: to ? `${id} → ${TAB_TITLES[to.tab] || to.tab}${to.sub ? ' → ' + to.sub : ''}` : `${id} · quick look`, hay: [s.label, id, s.group, s.source].join(' ') });
+  }
+  return out;
+}
+function searchVariants(q) {   // the query, and the query with any other name in it replaced (SEARCH_ALIAS)
+  const words = [...new Set(sTok(q))], norm = words.join(' '), out = words.length ? [{ words, norm, alias: false }] : [];
+  for (const [k, v] of Object.entries(SEARCH_ALIAS)) {
+    const kn = sTok(k).join(' '); if (!kn || !(` ${norm} `).includes(` ${kn} `)) continue;
+    const w2 = [...new Set(sTok((` ${norm} `).replace(` ${kn} `, ` ${v} `)))]; out.push({ words: w2, norm: w2.join(' '), alias: true });
+  }
   return out;
 }
 function searchFind(q, idx) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
-  const rank = { Market: 0, Chart: 1, Section: 2, Page: 3 };
-  return idx.map(x => { const h = x.hay.toLowerCase(), l = x.label.toLowerCase();
-      if (!words.every(w => h.includes(w))) return null;
-      const score = (l.startsWith(words[0]) ? 0 : l.includes(words[0]) ? 1 : 2) * 10 + rank[x.kind];
-      return { ...x, score }; }).filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 14);
+  const best = new Map();
+  for (const { words, norm, alias } of searchVariants(q)) for (const x of idx) {
+    let qual = 0, lab = 0, ok = true;
+    for (const w of words) { const l = sLvl(w, x.L), h = Math.min(l, sLvl(w, x.H)); if (h > 2) { ok = false; break; } qual += h; lab += l; }
+    if (!ok) continue;
+    const score = (x.L.join(' ') === norm || x.full === norm ? 0 : 1000) + qual * 100 + lab * 10 + SR_KIND[x.kind] + (alias ? 5 : 0);
+    if (!best.has(x) || score < best.get(x)) best.set(x, score);
+  }
+  const cap = { Data: 6, Market: 4 }, n = {};   // at most six series and four markets, so pages, sections and charts stay in view
+  return [...best].map(([x, score]) => ({ ...x, score })).sort((a, b) => a.score - b.score)
+    .filter(x => !cap[x.kind] || (n[x.kind] = (n[x.kind] || 0) + 1) <= cap[x.kind]).slice(0, 14);
 }
 function searchGo(x) {
   closeSearch();
+  if (x.kind === 'Data' && !x.card) return openQuickLook(x.id);
   setTab(x.tab);
   if (x.sub != null && SUBTABS[x.tab]) setSub(x.tab, x.sub);
   if (x.asset) { state.perfClass = 'All'; state.perfQuery = x.asset.s.label; const box = $('#perfCard .perf-search'); if (box) box.value = x.asset.s.label; renderPerfTable(); }
@@ -7266,17 +7324,60 @@ let searchIdx = null;
 function openSearch() {
   const dlg = $('#searchDlg'), input = $('#searchInput');
   searchIdx = searchIndex(); dlg.hidden = false; input.value = ''; renderSearch(''); input.focus();
+  if (!FIND) loadFind().then(() => { searchIdx = searchIndex(); if (!dlg.hidden) renderSearch(input.value); });
 }
 function closeSearch() { $('#searchDlg').hidden = true; }
 function renderSearch(q) {
   const list = $('#searchList'), res = searchFind(q, searchIdx || []);
   list.replaceChildren(...res.map((x, i) => el('li', { class: i === 0 ? 'on' : '', role: 'option', onclick: () => searchGo(x) },
-    el('span', { class: 'sr-kind', text: x.kind }), el('span', { class: 'sr-label', text: x.label }), el('span', { class: 'sr-where', text: x.where }))));
+    el('span', { class: 'sr-kind', text: x.kind }), el('span', { class: 'sr-label', text: x.label }), el('span', { class: 'sr-where', text: x.where, title: x.where }))));
   list.results = res;
   $('#searchEmpty').hidden = !q || res.length > 0;
 }
+
+// ---- Quick look (Design plan 8, Step 4): any series in the store as one standard card, opened from search
+state.qlId = null; state.qlView = 'lvl';
+const qlYoyOk = s => !!s && s.unit !== '%' && s.unit !== 'bp' && s.kind !== 'yield' && s.v.length > 24 && Math.min(...s.v) > 0;
+function qlYoySeries(s) {   // % change on a year, for daily, weekly, monthly or quarterly data
+  const t = [], v = [];
+  for (let i = 0; i < s.t.length; i++) { const b = asOf(s, s.t[i] - 365 * DAY); if (b && s.t[i] - b.t <= 375 * DAY && b.v) { t.push(s.t[i]); v.push((s.v[i] / b.v - 1) * 100); } }
+  return derive(s.id + '_qly', s.label + ', % YoY', '%', t, v);
+}
+function renderQuickLook(c) {
+  const s = state.qlId && S[state.qlId]; if (!s) return setEmpty(c, 'Choose a series in search.');
+  const ok = qlYoyOk(s), yo = ok && state.qlView === 'yoy', tools = c.root.querySelector('.card-tools'); if (tools) tools.hidden = !ok;
+  c.titleEl.textContent = s.label;
+  const x = yo ? qlYoySeries(s) : s;
+  const pc = s.unit === '%', bp = s.unit === 'bp';
+  drawLines(c, [{ name: yo ? `${s.label}, % YoY` : s.label, data: pts(x, state.from, state.to) }], yo ? { fmt: pctF1, axisFmt: v => fmtNum(v, 0) + '%', zero: true }
+    : pc ? { fmt: v => fmtNum(v, 2) + '%', axisFmt: v => fmtNum(v, 1) + '%' } : bp ? { fmt: v => fmtNum(v, 0) + 'bp', axisFmt: v => fmtNum(v, 0) } : {});
+  const a = asOf(s, state.latest);
+  setNote(c, a ? `${fmtNum(a.v, Math.abs(a.v) >= 100 ? 1 : 2)}${s.unit === '%' ? '%' : s.unit && s.unit !== 'idx' ? ' ' + s.unit : ''} (${nice(a.t)}). Series ${s.id}${s.group ? ', ' + s.group : ''}.` : '');
+  setSource(c, s.source || '');
+}
+function openQuickLook(id) {
+  const dlg = $('#qlDlg'); if (!dlg || !S[id]) return;
+  state.qlId = id; dlg.hidden = false;
+  const shown = $('#qlShown'), list = findCardsFor(id).slice(0, 6);
+  shown.replaceChildren(el('span', { class: 'muted', text: list.length ? 'Shown in: ' : 'Not drawn on any chart yet; this quick look is its only view.' }),
+    ...list.flatMap((x, i) => [i ? ' · ' : '', el('a', { href: '#', text: `${x.title} (${TAB_TITLES[x.tab] || x.tab}${x.sub ? ' → ' + x.sub : ''})`,
+      onclick: e => { e.preventDefault(); closeQuickLook(); const c = cards[x.k]; searchGo({ kind: 'Chart', tab: x.tab, sub: c && c.root.dataset.sub != null ? +c.root.dataset.sub : null, card: c }); } })]));
+  cards.qlook.render();
+  setTimeout(() => cards.qlook.inst && cards.qlook.inst.resize(), 0);
+}
+function closeQuickLook() { const d = $('#qlDlg'); if (d) d.hidden = true; }
+function buildQuickLook() {
+  const g = el('div', { class: 'grid ql-grid' }), shown = el('p', { id: 'qlShown', class: 'small ql-shown' });
+  const dlg = el('div', { id: 'qlDlg', class: 'search-dlg ql-dlg', hidden: true, role: 'dialog', 'aria-label': 'Quick look' },
+    el('div', { class: 'ql-box' }, el('div', { class: 'ql-head' }, el('span', { class: 'sr-kind', text: 'Quick look' }),
+      el('button', { type: 'button', class: 'ghost', text: '✕', title: 'Close (Esc)', 'aria-label': 'Close', onclick: closeQuickLook })), g, shown));
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeQuickLook(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) closeQuickLook(); });
+  document.body.append(dlg);
+  makeCard(g, { key: 'qlook', title: 'Quick look', wide: true, defaultRange: '5Y', seg: { key: 'qlView', options: [['lvl', 'Level'], ['yoy', '% on a year']] }, render: renderQuickLook });
+}
 function buildSearch() {
-  const input = el('input', { id: 'searchInput', type: 'search', placeholder: 'Search charts, markets, pages…  e.g. palm, KLCI, BNM, ISM', 'aria-label': 'Search the dashboard', autocomplete: 'off' });
+  const input = el('input', { id: 'searchInput', type: 'search', placeholder: 'Search charts, data, markets, pages…  e.g. palm, KLCI, quits, DRAM', 'aria-label': 'Search the dashboard', autocomplete: 'off' });
   const list = el('ul', { id: 'searchList', role: 'listbox' });
   const dlg = el('div', { id: 'searchDlg', class: 'search-dlg', hidden: true, role: 'dialog', 'aria-label': 'Search' },
     el('div', { class: 'search-box' }, input, list, el('div', { id: 'searchEmpty', class: 'muted small search-empty', text: 'Nothing found. Try a market, a country, a data source or a chart name.', hidden: true }),
@@ -7291,6 +7392,7 @@ function buildSearch() {
     else if (e.key === 'Escape') closeSearch();
   });
   document.body.append(dlg);
+  buildQuickLook();
   const btn = el('button', { type: 'button', class: 'side-search', onclick: openSearch }, el('span', { text: '⌕  Search' }), el('kbd', { text: 'Ctrl K' }));
   $('#side .side-head').after(btn);
   document.addEventListener('keydown', e => {

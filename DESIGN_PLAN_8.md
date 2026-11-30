@@ -358,6 +358,24 @@ links with `v=4` or `v=3` and a numeric sub on the five pages are read through `
 Chip cycle, `#tab=ai&sub=1&v=4` Adoption, `#tab=markets&sub=1&v=4` and `sub=2` Breadth & trend, `#tab=markets&sub=6&v=4`
 Watchlist, `#tab=ai&sub=8&v=4` Memory; `goSub` with each of the seven old labels lands on its new section.
 
+**Step 4 (30 Nov 2026).** A passing design check writes `docs/find.json` (461 cards, 2,726 card-to-series links, 1,035 table
+rows; committed with the code). Search loads it the first time it opens and indexes 1,790 items: pages, sections, charts (title,
+description, source, the series they draw and their labels when a card draws 12 or fewer, table rows, `kw`), markets, and every
+series in the store as "Data". Matching (`sTok`, `sLvl`): every word must match; a whole word (singular or plural) beats the
+start of a word, which beats letters inside a word (three letters or more); an exact name comes first, and a section's name
+with its page counts as exact ("China property" is China → Property); then pages, sections, charts, markets, series. At most
+six series and four markets show, so pages, sections and charts stay in view. Other names are one table, `SEARCH_ALIAS`
+(JOLTS, SLOOS, gilts, dot plot, FCN, autocall, ELN, 200-day, DRAM, NAND, HBM, NODX, EPS, REER, new home prices, 70 cities,
+fiscal and budget deficit, MMF, ringgit, yen, euro, Bund, OPR, TIPS, DXY, PPI, P/E); NAIRU, money market funds and the memory
+words are card keywords (`kw`) instead, on the card they name. A series opens the card that draws it: on the owner's home pages
+(Malaysia, Singapore) first when that card is focused (8 series or fewer), then the card whose title names it, then the most
+focused, then page order; when no card draws it, the **quick look** opens: one `makeCard` card in a dialog (`qlook`: Level ·
+% on a year when the series is a positive level, range pill, "Data to", CSV, the value and series id in its note, and a
+"Shown in" line). `tools/search-check.js` holds 81 pairs (78 targets and three that must find nothing: buybacks, Treasury
+auctions, tariffs), checks the quick look and phone width, and times search: all pass, answering in about 60ms. On the
+planning list of 130 queries, every one for data on the dashboard reaches it in the first three; "bank deposits", which the
+plan expected to find nothing, now finds Malaysia's lending and deposit rates and the ECB's deposit rate, which is fair.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Bank of Korea DRAM and flash export prices, if a key can be had.

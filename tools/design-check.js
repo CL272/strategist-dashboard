@@ -51,6 +51,7 @@ function dupFunctions() {
   await page.waitForTimeout(6000);
   const tabs = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabs button[data-tab]:not([data-pin])')].map(b => b.dataset.tab))]);
   const problems = [...dupFunctions()];
+  const FIND = [];   // Design plan 8, Step 4: what each card draws (series ids, first-column table rows), for search: docs/find.json
   for (const t of tabs) {
     await page.evaluate(t => setTab(t), t);
     await page.waitForTimeout(700);
@@ -89,6 +90,11 @@ function dupFunctions() {
         };
       }, t);
       const where = `${t} › ${subs[i]}`;
+      for (const x of await page.evaluate(([t, sub]) => Object.entries(cards).filter(([, c]) => c.root.offsetParent && document.querySelector('#tab-' + t).contains(c.root))
+        .map(([k, c]) => ({ k, tab: t, sub: SUBTABS[t] ? sub : '', title: c.titleEl.textContent,
+          ids: [...new Set([...(c.used || []), ...[...(c.read || [])].map(s => s && s.id)])].filter(id => id && S_RAW[id] && S_RAW[id].label && !/_YOYc$|_at$|_qly$/.test(id)).slice(0, 60),
+          rows: [...new Set([...c.root.querySelectorAll('tbody tr')].map(tr => ((tr.querySelector('td, th') || {}).textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60)).filter(Boolean))].slice(0, 40) })), [t, subs[i]]))
+        if (!FIND.some(y => y.k === x.k)) FIND.push(x);
       for (const title of stuck) if (!allowed(t, subs[i], 'stuck')) problems.push(`${where}: stuck: card "${title}" still says "Loading" after 8 seconds`);
       if (m.height > LIMITS.height) problems.push(`${where}: page is ${m.height}px tall (limit ${LIMITS.height})`);
       const cap = PAGE_CAPS[`${t}|${subs[i]}`]; if (cap && m.height > cap) problems.push(`${where}: page is ${m.height}px tall (Design plan 2 cap ${cap})`);
@@ -163,5 +169,8 @@ function dupFunctions() {
   await browser.close();
   if (errors.length) problems.push(...[...new Set(errors)].map(e => 'script error: ' + e));
   if (problems.length) { console.log(`Design check: ${problems.length} problem(s)\n- ` + problems.join('\n- ')); process.exit(1); }
+  // a passing check writes what each card draws, for search (commit it with the code)
+  fs.writeFileSync(path.join(__dirname, '..', 'docs', 'find.json'), JSON.stringify({ made: new Date().toISOString().slice(0, 10), cards: FIND }));
+  console.log(`Wrote docs/find.json: ${FIND.length} cards, ${FIND.reduce((n, x) => n + x.ids.length, 0)} series links, ${FIND.reduce((n, x) => n + x.rows.length, 0)} table rows.`);
   console.log(`Design check passed: ${tabs.length} pages, every sub-tab within the limits.`);
 })();

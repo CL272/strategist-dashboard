@@ -225,7 +225,7 @@ function buildAu() {
   const g = $('#australiaGrid');
   makeCard(g, { key: 'au_drivers', title: 'What the RBA is watching', wide: true, range: false, render: renderAuDrivers });
   { const r = cards.au_drivers.root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
-  makeCard(g, { key: 'au_nairu', title: 'Unemployment vs the RBA’s line', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1978, 0, 1), render: renderAuNairu });
+  makeCard(g, { key: 'au_nairu', title: 'Unemployment vs the RBA’s line', kw: ['NAIRU', 'full employment'], wide: true, defaultRange: 'MAX', earliest: Date.UTC(1978, 0, 1), render: renderAuNairu });
   makeCard(g, { key: 'au_tight', title: 'How tight are jobs?', range: false, render: renderAuTight });
   { const r = cards.au_tight.root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
   makeCard(g, { key: 'au_wages', title: 'Wages and labour costs', defaultRange: '10Y', render: renderAuWages });

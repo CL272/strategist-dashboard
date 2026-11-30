@@ -1300,3 +1300,14 @@ table.po-cmp-t th { white-space: nowrap; max-width: 120px; overflow: hidden; tex
   table.po-cmp-h td.l { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
+
+/* ===== Design plan 8, Step 4: quick look (any series as one standard card, opened from search) ===== */
+.ql-dlg { padding-top: 8vh; }
+.ql-box { width: min(980px, 94vw); max-height: 86vh; overflow: auto; background: var(--page); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .28); padding: 10px 14px 12px; }
+.ql-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.ql-grid { grid-template-columns: 1fr; margin: 0; }
+.ql-grid .card { margin: 0; }
+.ql-shown { margin: 8px 2px 0; color: var(--ink-2); }
+.ql-shown a { color: var(--accent); text-decoration: none; }
+.ql-shown a:hover { text-decoration: underline; }
+@media (max-width: 700px) { .ql-dlg { padding-top: 0; } .ql-box { width: 100vw; max-height: 100vh; border-radius: 0; padding: 8px; } }
