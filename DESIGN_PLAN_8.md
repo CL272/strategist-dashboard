@@ -401,8 +401,9 @@ compared at 1440). How:
 then each date-range choice, "⋯" item and focus button on every card; prompts are answered "Click check", confirms declined;
 downloads, printing and new tabs are counted rather than performed. It fails on a script error or a control that changes
 nothing, except the five in its `ALLOW` list (Copy where the browser refuses the clipboard, Delete when the check declines the
-confirm, "＋ Add a holding" with its tab already open, the linked Inflation toggle, "Add note" with an empty form). First runs: AI, Allocation and Markets
-pass (159 controls, 515 date-range, menu and focus presses); the full run's result follows below. `CLAUDE.md` carries the plan's rules: the memory series and their wording, the folded sections and
+confirm, "＋ Add a holding" with its tab already open, the linked Inflation toggle, "Add note" with an empty form). Full run on 30 Nov 2026 (every page,
+about 40 minutes): passed, 126 sections, 856 controls (694 presses) and 4,417 date-range, menu and focus presses, no script
+error and no control that changes nothing; 49 controls were redrawn by an earlier press and not found again, which is not a fault. `CLAUDE.md` carries the plan's rules: the memory series and their wording, the folded sections and
 `TIDY_ALIAS`/`SUB_V4`/`v=5`, search (`find.json`, `SEARCH_ALIAS`, `kw`, the quick look), the finish rules, the Cboe note,
 signals on stopped inputs, the status pill, and in "Before every push" `dup-fn`, `stuck`, `cut`, `text-right`,
 `search-check.js` and `click-check.js`; the licensed list gains TrendForce / DRAMeXchange.
