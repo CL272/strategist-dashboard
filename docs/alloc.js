@@ -262,8 +262,8 @@ function alLeadTiles() {   // EXTRA_HOOKS: the lead sentence and five tiles abov
   box.replaceChildren();
   const tile = (label, value, delta, asof) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: label }), el('div', { class: 'k-value' }, value), el('div', { class: 'k-delta', text: delta }), el('div', { class: 'k-asof', text: asof })));
   const names = L => L.map(x => x.r.n).join(', ') || 'none';
-  tile('Equity markets leaning for', `${fr.length} of ${eq.length}`, names(fr), 'more marks for than against');
-  tile('Equity markets leaning against', `${ag.length} of ${eq.length}`, names(ag), 'more marks against than for');
+  tile('Markets leaning for', `${fr.length} of ${eq.length}`, names(fr), 'more marks for than against');
+  tile('Markets leaning against', `${ag.length} of ${eq.length}`, names(ag), 'more marks against than for');
   const best = P.slice().sort((a, b) => (b.U - b.D) - (a.U - a.D))[0], worst = P.slice().sort((a, b) => (a.U - a.D) - (b.U - b.D))[0];
   tile('Most supportive pillar', best.n, `${best.U} for · ${best.D} against`, `across ${R.length} assets`);
   tile('Most adverse pillar', worst.n, `${worst.U} for · ${worst.D} against`, `across ${R.length} assets`);
@@ -277,7 +277,7 @@ function buildEvidence(g) {
   for (const k of ['al_board', 'al_detail']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
 }
 SUBTABS.alloc.unshift(['Evidence board', ['#alLead', '#alKpis', 'al_board', 'al_detail', 'al_pillars']]);
-TILE_SETS.alloc = { 'Evidence board': ['Equity markets leaning for', 'Equity markets leaning against', 'Most supportive pillar', 'Most adverse pillar', 'Regime'] };
+TILE_SETS.alloc = { 'Evidence board': ['Markets leaning for', 'Markets leaning against', 'Most supportive pillar', 'Most adverse pillar', 'Regime'] };
 EXTRA_HOOKS.alloc = [alLeadTiles];
 
 // ------------------------------------------------------------------ ALLOCATION → IN RINGGIT (Design plan 3, Step 4)

@@ -25,6 +25,10 @@ const ALLOW = [
   ['overview', 'Today', 'first300'],             // Design plan 8: the week in one sentence (a 21px headline) takes two lines on a busy week
 ];
 const allowed = (t, sub, rule) => ALLOW.some(([a, b, r]) => a === t && (b === '*' || b === sub) && r === rule);
+// Design plan 8, Step 5 (cut): a visible tile line or source line that ends in "…" (fitTileLines and fitSource shorten them instead)
+const CUT_JS = t => { const P = document.querySelector('#tab-' + t), vis = e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
+  return [...P.querySelectorAll('.kpi:not([hidden]) .k-label, .kpi:not([hidden]) .k-delta, .card > p.src:not(.open) .src-t, .card > p.src:not(.open) .src-d')]
+    .filter(e => vis(e) && e.scrollWidth > e.clientWidth + 1).map(e => e.closest('.kpi') ? `tile “${e.textContent.trim().slice(0, 50)}”` : `source line of “${(e.closest('.card').querySelector('h2') || {}).textContent}”`); };
 
 // Design plan 8, Step 0 (dup-fn): the page's scripts share one global scope, so a function declared twice is silently replaced
 // by the later file (renderPbChart in port.js replaced the Playbook's, and its chart stopped drawing for five days)
@@ -85,11 +89,20 @@ function dupFunctions() {
           lone: [...P.querySelectorAll('.grid:not(.g3)')].filter(vis).flatMap(g => { const W = g.clientWidth, rows = {};
             [...g.children].filter(x => x.classList.contains('card') && vis(x)).forEach(x => { const r = x.getBoundingClientRect(); (rows[Math.round(r.top)] = rows[Math.round(r.top)] || []).push([r.width, (x.querySelector('h2') || {}).textContent]); });
             return Object.values(rows).filter(a => a.length === 1 && a[0][0] < W * 0.7).map(a => a[0][1]); }),
+          // Design plan 8, Step 5 (text-right): a column of words aligned right (alignTables gives text columns class l)
+          textRight: [...P.querySelectorAll('table')].filter(vis).flatMap(tb => { const rows = [...tb.querySelectorAll('tbody tr')].filter(r => vis(r) && ![...r.children].some(x => x.colSpan > 1)).slice(0, 30);
+            const heads = [...tb.querySelectorAll('thead tr:last-child th')], n = Math.max(0, ...rows.map(r => r.children.length)), out = [];
+            for (let ci = 0; ci < n; ci++) { const k = rows.map(r => r.children[ci]).filter(Boolean).map(c => [cellKind(c.textContent), getComputedStyle(c).textAlign]).filter(x => x[0]);
+              const w = k.filter(x => x[0] === 'w'); if (k.length >= 3 && w.length >= k.length * 0.6 && w.filter(x => /right|end/.test(x[1])).length >= w.length * 0.6)
+                out.push(`“${((tb.closest('.card') || document).querySelector('h2') || {}).textContent || 'table'}” column “${(heads[ci] || {}).textContent || ci + 1}”`); }
+            return out; }),
           controls: cards.map(c => { const head = c.querySelector('.card-head'); if (!head) return null;
             const n = [...head.querySelectorAll('.card-tools > *, .card-actions > *')].filter(vis).length; return [(c.querySelector('h2') || {}).textContent, n]; }).filter(Boolean),
         };
       }, t);
       const where = `${t} › ${subs[i]}`;
+      if (!allowed(t, subs[i], 'cut')) for (const x of await page.evaluate(CUT_JS, t)) problems.push(`${where}: cut: ${x} ends in “…”`);
+      if (!allowed(t, subs[i], 'text-right')) for (const x of m.textRight) problems.push(`${where}: text-right: ${x} holds words but is aligned right`);
       for (const x of await page.evaluate(([t, sub]) => Object.entries(cards).filter(([, c]) => c.root.offsetParent && document.querySelector('#tab-' + t).contains(c.root))
         .map(([k, c]) => ({ k, tab: t, sub: SUBTABS[t] ? sub : '', title: c.titleEl.textContent,
           ids: [...new Set([...(c.used || []), ...[...(c.read || [])].map(s => s && s.id)])].filter(id => id && S_RAW[id] && S_RAW[id].label && !/_YOYc$|_at$|_qly$/.test(id)).slice(0, 60),
@@ -141,6 +154,14 @@ function dupFunctions() {
     await lap.evaluate(([t, sub]) => { setTab(t); if (SUBTABS[t]) setSub(t, Math.max(0, SUBTABS[t].findIndex(x => x[0] === sub))); }, [t, sub]); await lap.waitForTimeout(1200);
     const h = await lap.evaluate(() => document.documentElement.scrollHeight);
     if (h > cap) problems.push(`${t} › ${sub} (1280x720): page is ${h}px tall (Design plan 2 cap ${cap})`);
+  }
+  for (const t of tabs) {   // Design plan 8, Step 5: no "…" in a tile or source line at 1280 either
+    const n = await lap.evaluate(t => Math.max(1, (SUBTABS[t] || []).length), t);
+    for (let i = 0; i < n; i++) {
+      await lap.evaluate(([t, i]) => { setTab(t); if (SUBTABS[t]) setSub(t, i); }, [t, i]); await lap.waitForTimeout(500);
+      const sub = await lap.evaluate(t => SUBTABS[t] ? SUBTABS[t][state.sub[t] || 0][0] : t, t);
+      if (!allowed(t, sub, 'cut')) for (const x of await lap.evaluate(CUT_JS, t)) problems.push(`${t} › ${sub} (1280x720): cut: ${x} ends in “…”`);
+    }
   }
   await lap.evaluate(() => setTab('weekly')); await lap.waitForTimeout(1500);
   const pdf = await lap.pdf({ format: 'A4', printBackground: true });

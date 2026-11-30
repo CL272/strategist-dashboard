@@ -662,7 +662,7 @@ function cnpTiles() {   // EXTRA_HOOKS.cn: the five tiles of the Property sub-ta
   const u = cnpLast('CNP_NEW_UP'), o = cnpLast('CNP_OLD_UP');
   if (u) tile('Cities with rising prices', `${fmtNum(u.v, 0)} of 70`, `second-hand: ${fmtNum(o.v, 0)}`, 'NBS 70 cities · ' + monthLab(u.t));
   const f = cnpLast('CNR_SOLD_R_G'), g = cnpLast('CNR_VAL_R_G');
-  if (f) tile('New-home floor space sold', cnpPct(f.v), `value ${cnpPct(g.v)}`, 'NBS · Jan to ' + monthLab(f.t));
+  if (f) tile('New homes sold (area)', cnpPct(f.v), `value ${cnpPct(g.v)}`, 'NBS · Jan to ' + monthLab(f.t));
 }
 function buildCnProp() {
   const g = $('#cnGrid'); if (!g) return;

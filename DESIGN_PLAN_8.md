@@ -376,6 +376,27 @@ auctions, tariffs), checks the quick look and phone width, and times search: all
 planning list of 130 queries, every one for data on the dashboard reaches it in the first three; "bank deposits", which the
 plan expected to find nothing, now finds Malaysia's lending and deposit rates and the ECB's deposit rate, which is fair.
 
+**Step 5 (30 Nov 2026).** Measured before on today's data: 99 distinct tile lines cut at 1440 or 1280, 175 cards with a cut
+source line at 1440. After: none at 1440 or 1280, no right-aligned word column, and no sub-tab taller than before (all 127
+compared at 1440). How:
+1. **Tiles.** About 25 lines and labels said in fewer words (e.g. "indices above 200-day", "+41bp vs normal · 3M interbank −
+   OPR", "3M ago 7 of 20", "Growth ↑ · Infl. ↑"; labels "Markets leaning for / against", "Anthropic, token spend / volume",
+   "OpenRouter tokens/week", "Frontier model score", "Months’ supply (homes)", "New homes sold (area)", "Tankan,
+   manufacturers", "Equities ahead of world"; tile sets follow). `fitTileLines` (run by `fitTiles` and on resize) then drops
+   trailing " · " parts that do not fit and hides a line that still does not (`visibility: hidden`; the tooltip has it in full).
+2. **Source lines.** `fitSource` (after every render, in `showAsOf`, after `renderTab` and on resize): the date first drops
+   trailing " · " parts; the source then shows the publishers only (`srcPublishers`), then the first ones and "+ n more",
+   and as a last resort "Sources: n"; a click shows it in full, as do the "⋯" menu and the CSV.
+3. **Tables.** `alignTables` (after every card render and `renderTab`) marks a column whose cells are mostly words (`cellKind`:
+   dates and ranges count as words; "95th pct", "+12bp", "3 of 5" count as numbers) with `l la`: left-aligned, keeping its
+   width and not wrapping (`la`), so no table grew. The rule uses a doubled class to beat table-specific number rules. The
+   calendar's "Actual" column shows "–" for a release not yet in, with the status on hover, so it stays a number column.
+4. **Two-axis charts** (`drawPair`, `drawTriple`): no coloured axis bars; the numbers keep the series colour, at weight 600.
+   Dragging an axis and "↕ Auto" checked.
+5. **Card headers**: the focus and "⋯" buttons show at a third strength at rest, full on hover or keyboard focus.
+6. **Status pill**: neutral unless a data file failed or more than 2% of series are late (today 10 of 1,123: neutral).
+7. **Design check**: `cut` (at 1440 on every sub-tab and again at 1280) and `text-right`.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Bank of Korea DRAM and flash export prices, if a key can be had.

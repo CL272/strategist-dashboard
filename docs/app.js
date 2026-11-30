@@ -174,7 +174,7 @@ function makeCard(parent, o) {
   c.root = el('div', { class: 'card' + (o.wide ? ' wide' : '') + (o.tall ? ' tall' : '') },
     el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, c.titleEl), tools, actions), c.subEl,
     c.chartEl, c.emptyEl, c.yPanel = el('div', { class: 'y-panel', hidden: true }), c.noteEl, c.srcEl);
-  c.srcTxt.addEventListener('click', () => c.srcEl.classList.toggle('open'));
+  c.srcTxt.addEventListener('click', () => { c.srcEl.classList.toggle('open'); if (c.srcEl.classList.contains('open')) c.srcTxt.textContent = 'Source: ' + c.source; else fitSource(c); });
   parent.append(c.root);
   setSource(c, o.source || '');
   c.render = () => {
@@ -192,6 +192,7 @@ function makeCard(parent, o) {
     finally { [state.from, state.to] = keep; S_USE = prevUse; S_OBJ = prevObj; }
     if (!c.used.size && !c.read.size && c.usedPrev) [c.used, c.read] = c.usedPrev;   // a cached render reads nothing: keep the last lists
     c.usedPrev = [c.used, c.read]; try { showAsOf(c); } catch (e) { console.warn('as-of date', o.key, e); }
+    alignTables(c.root); fitSource(c);   // Design plan 8, Step 5
     c.yBtn.hidden = !valueAxes(c).length;
     if (c.rangeEl) syncCardRange(c);
   };
@@ -369,6 +370,7 @@ function showAsOf(c) {
   if (!fs.length) { const m = ASOF_FILES.find(([re]) => re.test(c.key)); file = m && m[1](); }
   const txt = file && file[1] > 0 ? `${file[0]} ${nice(file[1])}` : !fs.length ? '' : fs.length === 1 ? 'Data to ' + dateLab(best[fs[0]], fs[0]) : 'Data to ' + fs.map(f => `${dateLab(best[f], f)} (${FREQ_NAME[f]})`).join(' · ');
   c.asOfText = txt; c.srcDate.textContent = txt; c.srcEl.hidden = !c.source && !txt;
+  fitSource(c);   // Design plan 8: cards that set their date outside c.render (renderMktCharts, the shifts list) refit too
   rows.sort((a, b) => b.t - a.t);
   c.srcDate.title = rows.length ? 'Latest observation of each series on this card:\n' + rows.slice(0, 15).map(r => `${r.s.short || r.s.label || r.id || 'calculated series'}: ${dateLab(r.t, r.f)}`).join('\n') + (rows.length > 15 ? `\n… and ${rows.length - 15} more` : '') + (META.updated_utc ? `\n\nSite data refreshed ${META.updated_utc}` : '') : '';
 }
@@ -568,7 +570,7 @@ function drawPair(c, A, B, { fmtA, fmtB, axisA, axisB, zeroA = false, zeroB = fa
   const sa = line(A.name, A.data, ca), sb = line(B.name, B.data, cb, { yAxisIndex: 1, xAxisIndex: overlay ? 0 : 1 });
   if (zeroA) sa.markLine = zeroLine();
   if (zeroB) sb.markLine = zeroLine();
-  const tint = (axis, color) => { axis.axisLabel = { ...axis.axisLabel, color }; axis.axisLine = { show: true, lineStyle: { color, width: 2 } }; return axis; };
+  const tint = (axis, color) => { axis.axisLabel = { ...axis.axisLabel, color, fontWeight: 600 }; axis.axisLine = { show: false }; return axis; };   // Design plan 8: no coloured axis bars
   const top = 12 + 22 * legendRows(c, [A.name, B.name]);
   if (overlay) {
     o.grid = { left: 8, right: 8, top, bottom: 8, containLabel: true };
@@ -587,7 +589,7 @@ function drawPair(c, A, B, { fmtA, fmtB, axisA, axisB, zeroA = false, zeroB = fa
 }
 function drawTriple(c, L) {   // one chart, three axes: L = [{ name, data, color, fmt, axis }] (left, right, outer right)
   const o = baseOpt(); o.legend.show = true;
-  const tint = (axis, color) => { axis.axisLabel = { ...axis.axisLabel, color }; axis.axisLine = { show: true, lineStyle: { color, width: 2 } }; return axis; };
+  const tint = (axis, color) => { axis.axisLabel = { ...axis.axisLabel, color, fontWeight: 600 }; axis.axisLine = { show: false }; return axis; };   // Design plan 8: no coloured axis bars
   o.grid = { left: 8, right: 62, top: 12 + 22 * legendRows(c, L.map(x => x.name)), bottom: 8, containLabel: true };
   o.xAxis = timeAxis();
   o.yAxis = L.map((x, i) => tint(valAxis(x.axis, i ? { position: 'right', splitLine: { show: false }, ...(i === 2 ? { offset: 54 } : {}) } : {}), x.color));
@@ -1139,7 +1141,7 @@ function overviewKpis() {
     el('div', { class: 'k-label', text: label }),
     el('div', { class: 'k-value' }, statusTok ? el('span', { class: 'qdot', style: `background:${tok(statusTok)}` }) : '', value),
     el('div', { class: 'k-delta', text: delta }), el('div', { class: 'k-asof', text: foot })));
-  if (has('REG_QUAD')) { const q = asOf(S.REG_QUAD, state.to); tile('Macro regime', QUADS[q.v].name, QUADS[q.v].tag, 'data month ' + monthLab(q.t), QUADS[q.v].tok); }
+  if (has('REG_QUAD')) { const q = asOf(S.REG_QUAD, state.to); tile('Macro regime', QUADS[q.v].name, QUADS[q.v].tag.replace('Inflation', 'Infl.'), 'data month ' + monthLab(q.t), QUADS[q.v].tok); }
   else tile('Macro regime', '–', 'needs FRED data', '');
   if (has('NET_LIQ')) { const s = S.NET_LIQ, a = asOf(s, state.to), b = asOf(s, a.t - 91 * DAY);
     tile('Fed net liquidity, 13w', fmtChg(s, a.v - b.v), `level ${fmtVal(s, a.v)}`, 'as of ' + nice(a.t)); }
@@ -1148,7 +1150,7 @@ function overviewKpis() {
     tile('Stress composite', `${ordinal(a.v)} pct`, lab, 'Funding · Credit · Growth vs 10 years', tk); }
   if (has('REC_PROB_NYF')) { const a = asOf(S.REC_PROB_NYF, state.to); tile('Recession odds, 12m', fmtNum(a.v, 0) + '%', 'NY Fed yield-curve model', monthLab(a.t)); }
   const above = OV_EQ.filter(id => has(id)).map(id => { const s = S[id], a = asOf(s, state.to); const m = a && ma(s, a.i, 200); return m ? a.v > m : null; }).filter(x => x != null);
-  if (above.length) tile('Equity breadth', `${above.filter(Boolean).length} of ${above.length}`, 'global indices above their 200-day average', 'as of ' + nice(state.to));
+  if (above.length) tile('Equity breadth', `${above.filter(Boolean).length} of ${above.length}`, 'indices above 200-day', 'as of ' + nice(state.to));
   if (has('DXY')) { const s = S.DXY, a = asOf(s, state.to), b = asOf(s, addMonths(a.t, -1)); tile('US dollar (DXY), 1M', fmtChg(s, chg(s, b.v, a.v)), `level ${fmtNum(a.v, 1)}`, 'as of ' + nice(a.t)); }
 }
 function talkingPoints() {
@@ -1599,9 +1601,9 @@ function regimeSignalTiles(box) {
       pending ? 'pending: needs a second month to confirm' : 'confirmed', ag ? `${ag.v} of 4 constructions agree` : '');
   }
   if (has('REG_STRENGTH')) { const s = asOf(S.REG_STRENGTH, state.to);
-    tile('Signal strength', el('span', { text: strengthLabel(s.v) }), `${fmtNum(s.v, 2)}× a typical move (weaker of the two signals)`, monthLab(s.t)); }
+    tile('Signal strength', el('span', { text: strengthLabel(s.v) }), `${fmtNum(s.v, 2)}× typical · the weaker of the two signals`, monthLab(s.t)); }
   if (has('REG_G')) { const g = asOf(S.REG_G, state.to);
-    tile('Growth level', el('span', { text: g.v >= 0 ? 'above trend' : 'below trend' }), `composite ${zf(g.v)} vs its history`, monthLab(g.t)); }
+    tile('Growth level', el('span', { text: g.v >= 0 ? 'above trend' : 'below trend' }), `${zf(g.v)} vs history`, monthLab(g.t)); }
 }
 function renderLEI(c) {
   if (!has('LEI_6M', 'LEI_DIFF')) return setEmpty(c, 'Waiting for the leading-index inputs (next daily run).');
@@ -1878,7 +1880,7 @@ function renderTmModels(c) {
 }
 const ORG_NAME = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', 'x-ai': 'xAI', deepseek: 'DeepSeek', 'z-ai': 'Z.ai', tencent: 'Tencent', stepfun: 'StepFun', minimax: 'MiniMax', moonshotai: 'Moonshot AI', nvidia: 'NVIDIA', meta: 'Meta', stealth: 'Stealth model', 'meta-llama': 'Meta', qwen: 'Qwen' };
 function tokenTiles(tile) {
-  const v = rampPair('VOL', 'ANTHROPIC'); if (v) tile('Anthropic share of token volume', fmtNum(v.a.v, 1) + '%', v.b ? `${sign(v.a.v - v.b.v)}${fmtNum(Math.abs(v.a.v - v.b.v), 1)}pts on a month` : '', 'Ramp · week to ' + dShort(v.a.t));
+  const v = rampPair('VOL', 'ANTHROPIC'); if (v) tile('Anthropic, token volume', fmtNum(v.a.v, 1) + '%', v.b ? `${sign(v.a.v - v.b.v)}${fmtNum(Math.abs(v.a.v - v.b.v), 1)}pts on a month` : '', 'Ramp · week to ' + dShort(v.a.t));
   const p = has('RAMP_TOK_PRICE_OPENAI_ANTHROPIC') ? rampPair('PRICE', 'OPENAI_ANTHROPIC') : null;
   if (p) tile('Ramp blended price', '$' + fmtNum(p.a.v, 2) + '/M', p.b ? `${p.a.v < p.b.v ? '−' : '+'}$${fmtNum(Math.abs(p.a.v - p.b.v), 2)} on a month · OpenAI & Anthropic` : 'OpenAI & Anthropic', 'Ramp · week to ' + dShort(p.a.t));
   const pn = AI && AI.openrouter && AI.openrouter.prices_now;
@@ -1889,7 +1891,7 @@ function aiExtraTiles() {
   const box = $('#aiKpis'), tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
   if (has('RAMP_ADOPT')) { const a = asOf(S.RAMP_ADOPT, state.latest), b = asOf(S.RAMP_ADOPT, addMonths(a.t, -12)); tile('Businesses paying for AI', fmtNum(a.v, 1) + '%', b ? `${sign(a.v - b.v)}${fmtNum(Math.abs(a.v - b.v), 1)}pp on a year` : '', 'Ramp · ' + monthLab(a.t)); }
   tokenTiles(tile);
-  if (has('RAMP_TOK_SPEND_ANTHROPIC')) { const a = asOf(S.RAMP_TOK_SPEND_ANTHROPIC, state.latest); tile('Anthropic share of token spend', fmtNum(a.v, 1) + '%', has('RAMP_TOK_SPEND_OPENAI') ? `OpenAI ${fmtNum(asOf(S.RAMP_TOK_SPEND_OPENAI, state.latest).v, 1)}%` : '', 'Ramp · week to ' + dShort(a.t)); }
+  if (has('RAMP_TOK_SPEND_ANTHROPIC')) { const a = asOf(S.RAMP_TOK_SPEND_ANTHROPIC, state.latest); tile('Anthropic, token spend', fmtNum(a.v, 1) + '%', has('RAMP_TOK_SPEND_OPENAI') ? `OpenAI ${fmtNum(asOf(S.RAMP_TOK_SPEND_OPENAI, state.latest).v, 1)}%` : '', 'Ramp · week to ' + dShort(a.t)); }
   for (const g of ['H100', 'H200', 'B200']) if (has(`GPU_${g}_OD`)) { const s = S[`GPU_${g}_OD`], a = asOf(s, state.latest), y = asOf(s, addMonths(a.t, -12)) || { t: s.t[0], v: s.v[0] };
     tile(`${g} rent`, '$' + fmtNum(a.v, 2) + '/hr', y && a.t - y.t > 300 * DAY ? `${pctF1((a.v / y.v - 1) * 100)} since ${monthLab(y.t)}` : 'on-demand median', 'GetDeploying · ' + nice(a.t)); }
   if (has('VAST_H100')) { const a = asOf(S.VAST_H100, state.latest); tile('Vast H100 marketplace', '$' + fmtNum(a.v, 2) + '/hr', 'daily median', 'Vast.ai · ' + nice(a.t)); }
@@ -2722,7 +2724,7 @@ function regionKpis(box = $('#asiaKpis')) {
   if (has('UST10Y', 'SGS10Y')) { const g = asOf(S.SGS10Y, state.to), u = asOf(S.UST10Y, g.t + 31 * DAY); tile('UST − SGS 10Y', fmtNum((u.v - g.v) * 100, 0) + 'bp', 'US yield premium', 'month-end ' + monthLab(g.t)); }
   if (has('USDSGD')) { const s = S.USDSGD, a = asOf(s, state.to), b = asOf(s, addMonths(a.t, -1)); tile('USD/SGD', fmtNum(a.v, 4), `1M ${fmtChg(s, chg(s, b.v, a.v))}`, 'Yahoo Finance · ' + nice(a.t)); }
   const sn = sneerProxy(); if (sn && sn.t.length > 30) { const i = idxLE(sn, state.to); const pace = (Math.pow(sn.v[i] / sn.v[i - 26], 2) - 1) * 100;
-    tile('S$NEER proxy pace', sign(pace) + fmtNum(Math.abs(pace), 1) + '% a yr', '26-week change, annualised', 'dashboard estimate'); }
+    tile('S$NEER proxy pace', sign(pace) + fmtNum(Math.abs(pace), 1) + '% a yr', 'over 26 weeks', 'dashboard estimate'); }
   if (has('SG_CORE_YOY')) { const a = asOf(S.SG_CORE_YOY, state.to); tile('MAS core inflation', fmtNum(a.v, 1) + '%', has('SG_CPI_YOY') ? `headline ${fmtNum(asOf(S.SG_CPI_YOY, state.to).v, 1)}%` : '', 'SingStat · ' + monthLab(a.t)); }
   if (has('AU_CASH')) { const a = asOf(S.AU_CASH, state.to); tile('RBA cash rate', fmtNum(a.v, 2) + '%', has('AU_TRIM_YOY') ? `trimmed-mean CPI ${fmtNum(asOf(S.AU_TRIM_YOY, state.to).v, 1)}%` : '', 'RBA · ' + monthLab(a.t)); }
   yv('AU_10Y', 'Australia 10Y yield');
@@ -3433,13 +3435,13 @@ function asiaMoreKpis(box = $('#asiaKpis')) {
   const lv2 = (id, l, foot) => { if (!has(id)) return; const a = asOf(S[id], state.to); tile(l, pctF1(a.v), foot, 'DGBAS · ' + (S[id].freq === 'Q' ? 'quarter to ' + monthLab(addMonths(a.t, 2)) : monthLab(a.t))); };
   const lv = (id, l, foot) => { if (!has(id)) return; const a = asOf(S[id], state.to); tile(l, pctF1(a.v), foot, 'OECD · ' + (S[id].freq === 'Q' ? 'quarter to ' : '') + monthLab(a.t)); };
   eq('STI', 'STI'); eq('KOSPI', 'KOSPI'); fx('USDKRW', 'USD/KRW'); yl('KR_10Y', 'Korea 10Y yield'); lv('KR_CPI_YOY', 'Korea CPI', 'year-on-year'); lv('KR_EXP_YOY', 'Korea exports', 'year-on-year, USD');
-  eq('TWSE', 'Taiwan Weighted'); fx('USDTWD', 'USD/TWD'); lv2('TW_EXP_YOY', 'Taiwan exports', 'year-on-year, 3-month sum'); lv2('TW_CPI_YOY', 'Taiwan CPI', 'year-on-year'); lv2('TW_GDP_YOY', 'Taiwan GDP', 'real, year-on-year');
+  eq('TWSE', 'Taiwan Weighted'); fx('USDTWD', 'USD/TWD'); lv2('TW_EXP_YOY', 'Taiwan exports', 'YoY, 3-month sum'); lv2('TW_CPI_YOY', 'Taiwan CPI', 'year-on-year'); lv2('TW_GDP_YOY', 'Taiwan GDP', 'real, year-on-year');
   eq('NIFTY', 'Nifty 50'); fx('USDINR', 'USD/INR'); yl('IN_10Y', 'India 10Y yield'); lv('IN_CPI_YOY', 'India CPI', 'RBI target 4%'); lv('IN_GDP_YOY', 'India GDP', 'real, year-on-year');
   const rows = NOW_CLI.map(([id, mode]) => nowCli(id, mode)).filter(Boolean);
   if (rows.length) tile('Leading indices rising', `${rows.filter(r => r.v > 0).length} of ${rows.length}`, 'six-month change', 'OECD, DOSM');
-  const k = nowCli('CLI_KOR', 'chg6'); if (k) tile('Korea leading index', sign(k.v) + fmtNum(Math.abs(k.v), 2) + ' pts', '6-month change; led Taiwan ~5m', 'OECD · ' + monthLab(k.t));
+  const k = nowCli('CLI_KOR', 'chg6'); if (k) tile('Korea leading index', sign(k.v) + fmtNum(Math.abs(k.v), 2) + ' pts', 'led Taiwan ~5m · 6-month change', 'OECD · ' + monthLab(k.t));
   const br = llLatest('BRENT', 'yoy'); if (br) tile('Brent, YoY', pctF1(br.v), 'led India 10Y ~2m, Korea CPI ~7m', 'month-end ' + monthLab(br.t));
-  const dx = llLatest('DXY', 'yoy'); if (dx) tile('US dollar (DXY), YoY', pctF1(dx.v), 'strong dollar led weaker Korea exports', 'month-end ' + monthLab(dx.t));
+  const dx = llLatest('DXY', 'yoy'); if (dx) tile('US dollar (DXY), YoY', pctF1(dx.v), 'leads Korea exports ↓', 'month-end ' + monthLab(dx.t));
 }
 
 function buildCnJp() {
@@ -3523,12 +3525,12 @@ function aiKpis() {
   if (o && o.week && o.week.length) {
     const tot = o.week.reduce((a, r) => a + r.tokens, 0);
     const n = h ? h.top20_weekly_tokens.length : 0, prev = n > 7 ? h.top20_weekly_tokens[n - 8] : null;
-    tile('OpenRouter weekly tokens', fmtTok(tot), prev ? `vs a week earlier ${sign(tot / prev - 1)}${fmtNum(Math.abs(tot / prev - 1) * 100, 0)}%` : 'top 20 models; history builds daily', 'week to ' + o.week_date);
-    const wp = h && h.usage_weighted_input_price[n - 1]; if (wp != null) tile('Avg price paid, input', '$' + fmtNum(wp, 3) + '/M tokens', 'usage-weighted, top 20 models', 'OpenRouter');
-    const cp = h && h.request_weighted_cost_per_request_cents[n - 1]; if (cp != null) tile('Avg cost per request', fmtNum(cp, 2) + '¢', 'request-weighted, top 20 models', 'OpenRouter');
+    tile('OpenRouter tokens/week', fmtTok(tot), prev ? `vs a week earlier ${sign(tot / prev - 1)}${fmtNum(Math.abs(tot / prev - 1) * 100, 0)}%` : 'top 20 models; history builds daily', 'week to ' + o.week_date);
+    const wp = h && h.usage_weighted_input_price[n - 1]; if (wp != null) tile('Avg price paid, input', '$' + fmtNum(wp, 3) + '/M', 'usage-weighted · top 20 models', 'OpenRouter');
+    const cp = h && h.request_weighted_cost_per_request_cents[n - 1]; if (cp != null) tile('Avg cost per request', fmtNum(cp, 2) + '¢', 'top 20 models · by request', 'OpenRouter');
     const fr = (o.scatter || []).slice().sort((a, b) => b.intel - a.intel)[0];
-    if (fr) tile('Frontier model (intelligence)', fmtNum(fr.intel, 1), fr.name, 'Artificial Analysis index');
-    const near = h && h.cheapest_near_frontier_price[n - 1]; if (near != null) tile('Cheapest near-frontier', '$' + fmtNum(near, 2) + '/M', 'input price, within 5 pts of the top score', 'OpenRouter');
+    if (fr) tile('Frontier model score', fmtNum(fr.intel, 1), fr.name.replace(/^[^:]+:\s*/, ''), 'Artificial Analysis index');
+    const near = h && h.cheapest_near_frontier_price[n - 1]; if (near != null) tile('Cheapest near-frontier', '$' + fmtNum(near, 2) + '/M', 'within 5 pts of top', 'OpenRouter');
   }
   const ids = AI_BASKET.filter(id => has(id));
   if (ids.length && has('SPX')) {
@@ -3839,7 +3841,7 @@ function posvolKpis() {
     el('div', { class: 'k-delta', text: delta }), el('div', { class: 'k-asof', text: foot })));
   if (has('VIX')) { const p = pctRank(S.VIX, state.to, 10); if (p) tile('VIX', fmtNum(p.v, 1), `${ordinal(p.p)} percentile (10y)`, 'as of ' + nice(p.t)); }
   if (has('VIX', 'VIX3M')) { const a = asOf(S.VIX, state.to), b = asOf(S.VIX3M, state.to), r = b.v / a.v;
-    tile('VIX 3M / VIX', fmtNum(r, 2), r <= 1 ? '⚠ below 1, inverted: near-term stress priced above 3-month' : 'above 1, normal (contango): calm near term', nice(a.t)); }
+    tile('VIX 3M / VIX', fmtNum(r, 2), r <= 1 ? '⚠ below 1, inverted: near-term stress priced above 3-month' : 'above 1: calm (contango)', nice(a.t)); }
   if (has('VIX', 'SPX')) { rvCache = rvCache || realizedVol('SPX'); const a = asOf(S.VIX, state.to), r = asOf(rvCache, state.to);
     if (r) tile('VIX − realised vol', sign(a.v - r.v) + fmtNum(Math.abs(a.v - r.v), 1) + ' pts', `S&P 500 realised (1m) ${fmtNum(r.v, 1)}%`, 'insurance premium'); }
   if (has('MOVE')) { const p = pctRank(S.MOVE, state.to, 10); if (p) tile('MOVE (rates vol)', fmtNum(p.v, 0), `${ordinal(p.p)} percentile (10y)`, nice(p.t)); }
@@ -4515,7 +4517,7 @@ function trendTiles() {   // Design plan 8: into the Breadth strip (one strip on
   const box = $('#brKpis'); if (!box) return;
   const tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
   const all = Object.values(TREND_SETS).flat().filter(id => has(id)).map(id => [id, trendStats(id)]).filter(x => x[1]);
-  const up = all.filter(([, x]) => x.up).length; tile('Assets in an uptrend', `${up} of ${all.length}`, '50-day above 200-day average', 'as of ' + nice(state.latest));
+  const up = all.filter(([, x]) => x.up).length; tile('Assets in an uptrend', `${up} of ${all.length}`, '50-day above 200-day', 'as of ' + nice(state.latest));
   const eq = TREND_SETS.Equities.map(id => trendStats(id)).filter(Boolean), eu = eq.filter(x => x.vs200 > 0).length;
   tile('Equity indices above 200d', `${eu} of ${eq.length}`, 'major markets', 'as of ' + nice(state.latest));
   const hi = all.filter(([, x]) => x.newHi).map(([id]) => S[id].short || S[id].label), lo = all.filter(([, x]) => x.newLo).map(([id]) => S[id].short || S[id].label);
@@ -5407,9 +5409,9 @@ function scTiles() {
   const tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
   const cnt = (f, g) => { const x = R.filter(o => f(o) != null); return [x.filter(g).length, x.length]; };
   let [a, n] = cnt(o => o.g, o => o.g > 0); tile('Growth momentum up', `${a} of ${n}`, R.filter(o => o.g > 0).map(o => o.r.n.split(' ')[0]).slice(0, 4).join(', '), 'leading indicators');
-  [a, n] = cnt(o => o.cpi3, o => o.cpi3 < -0.15); tile('Inflation easing', `${a} of ${n}`, 'CPI lower than 3 months ago', 'year-on-year CPI');
-  [a, n] = cnt(o => o.real, o => o.real > 0); tile('Real policy rate positive', `${a} of ${n}`, 'policy or 3M rate above CPI', 'tight money');
-  [a, n] = cnt(o => o.eqRel, o => o.eqRel > 0); tile('Equities beating world (3M)', `${a} of ${n}`, 'in USD, against ACWI', 'relative strength');
+  [a, n] = cnt(o => o.cpi3, o => o.cpi3 < -0.15); tile('Inflation easing', `${a} of ${n}`, 'CPI below 3M ago', 'year-on-year CPI');
+  [a, n] = cnt(o => o.real, o => o.real > 0); tile('Real policy rate positive', `${a} of ${n}`, 'rate above CPI', 'tight money');
+  [a, n] = cnt(o => o.eqRel, o => o.eqRel > 0); tile('Equities ahead of world', `${a} of ${n}`, '3M, in USD vs ACWI', 'relative strength');
   [a, n] = cnt(o => o.fx, o => o.fx > 0 && o.r.n !== 'United States'); tile('Currencies up vs USD (3M)', `${a} of ${n - 1}`, 'excluding the US', 'spot');
 }
 function renderScorecardPage() { renderPanel('scorecard'); scTiles(); }
@@ -6024,7 +6026,7 @@ function cbKpis() {
     el('div', { class: 'k-value' }, tk ? el('span', { class: 'qdot', style: `background:${tok(tk)}` }) : '', val), el('div', { class: 'k-delta', text: delta }), el('div', { class: 'k-asof', text: foot })));
   for (const k of Object.keys(CBS)) {
     const C = CBS[k], st = cbStats(k); if (!st || !st.p) continue;
-    tile(`${C.short} read`, st.read, st.vsNorm != null ? `${C.gaugeLab}: ${bp(st.vsNorm)} vs normal` + (st.read === 'No clear signal' ? ' — too large to be rate pricing' : '') : '', `${C.policyLab} ${fmtNum(st.p.v, 2)}%`, readTok(st.read));
+    tile(`${C.short} read`, st.read, st.vsNorm != null ? `${bp(st.vsNorm)} vs normal · ${C.gaugeLab}` + (st.read === 'No clear signal' ? ' · too large to be rate pricing' : '') : '', `${C.policyLab} ${fmtNum(st.p.v, 2)}%`, readTok(st.read));
     tile(`${C.short}: ${C.policyLab}`, fmtNum(st.p.v, 2) + '%', st.last ? `last move ${bp(st.last.d * 100)}, effective ${dShort(st.last.t)} ${new Date(st.last.t).getUTCFullYear()}` : 'no change in the data', nice(st.p.t));
     if (st.spread) tile(`${C.short}: ${C.gaugeLab}`, bp(st.spread.v), st.avg != null ? `normal ${bp(st.avg)} · 1M ${st.chg1m == null ? '–' : bp(st.chg1m)}` : '', nice(st.spread.t));
     tile(`${C.short}: next decision`, st.next ? dShort(dayMs(st.next.d)) + (st.next.end ? '–' + dShort(dayMs(st.next.end)) : '') : '–', st.next && st.next.sgt ? `${st.next.sgt} SGT` : '', st.next ? (st.next.conf === 'Confirmed' ? 'bank schedule' : 'estimated') : 'not in calendar');
@@ -6218,11 +6220,11 @@ function fpKpis() {
   const now = fpSnap('now'), ago = fpSnap('1M ago');
   if (now && now.path.length) {
     const n = now.path[0];
-    tile('Next FOMC: ' + dShort(dayMs(n.d)), n.odds.replace(' ~100%', ''), `priced change ${bp(n.chg * 100)}`, 'fed funds futures');
+    tile('Next FOMC: ' + dShort(dayMs(n.d)), n.odds.replace(' ~100%', ''), `${bp(n.chg * 100)} priced`, 'fed funds futures');
     const yr = new Date(dayMs(now.path[now.path.length - 1].d)).getUTCFullYear(), m = fpYearEnd(now, String(yr)), a = fpYearEnd(ago, String(yr));
     if (m != null) tile(`Priced by end-${yr}`, bp((m - now.effr) * 100), a != null ? `${bp((m - a) * 100)} vs a month ago` : '', `implied rate ${fmtNum(m, 2)}%`);
     const med = FP.dots && FP.dots.median && FP.dots.median[String(yr)];
-    if (m != null && med != null) tile(`Market vs Fed, end-${yr}`, bp((m - med) * 100), `market ${fmtNum(m, 2)}% vs Fed median ${fmtNum(med, 2)}%`, FP.sep_date ? `dots from the ${monthLab(dayMs(FP.sep_date))} SEP` : 'Fed SEP');
+    if (m != null && med != null) tile(`Market vs Fed, end-${yr}`, bp((m - med) * 100), `${fmtNum(m, 2)}% vs Fed ${fmtNum(med, 2)}%`, FP.sep_date ? `dots from the ${monthLab(dayMs(FP.sep_date))} SEP` : 'Fed SEP');
   }
   if (FP.dots && FP.dots.longer_run != null) tile('Fed longer-run rate', fmtNum(FP.dots.longer_run, 2) + '%', 'median “neutral” estimate', 'Fed SEP via FRED');
 }
@@ -6427,7 +6429,7 @@ function calTable(list, today, { compact = false, weekly = false } = {}) {
     const name = el('div', {}, el('span', { class: 'star', text: e.hi ? '★' : '', title: e.hi ? 'Key event' : '' }), nameEl);
     if (e.detail && !compact) name.append(el('div', { class: 'muted small', text: e.detail }));
     const prev = e.prev ? e.prev + (e.prev_period && st !== 'done' ? ` (${e.prev_period})` : '') : '–';
-    const actual = e.actual ? el('b', { text: e.actual }) : el('span', { class: 'muted small', text: st === 'upcoming' ? '' : stTxt || '–' });
+    const actual = e.actual ? el('b', { text: e.actual }) : el('span', { class: 'muted small', text: st === 'upcoming' ? '' : '–', title: stTxt || '' });   // a number column: the status is on hover (Design plan 8)
     const cells = compact
       ? [e.sgt || '–', e.region, name, prev]
       : [weekly ? `${WEEKDAYS[new Date(d).getUTCDay()]} ${new Date(d).getUTCDate()}` + (e.sgt ? ' · ' + e.sgt : '') : e.sgt || '–', e.region, name, e.period || e.covers || '', actual, prev, el('span', { class: 'tag ' + e.conf.toLowerCase(), text: timing, title: timingTip }), e.src || ''];
@@ -7158,7 +7160,7 @@ function regionTiles(tab) {
     lvl('EURUSD', 'EUR/USD', v => fmtNum(v, 4), 1); lvl('SX5E', 'Euro Stoxx 50', v => fmtNum(v, 0), 1);
   } else if (tab === 'japan') {
     lvl('JP_CALL', 'BoJ call rate', v => fmtNum(v, 2) + '%', 3, pp); lvl('JP_CORE_YOY', 'Japan core CPI', v => fmtNum(v, 1) + '%', 3, pp);
-    lvl('JP_TANKAN_LM', 'Tankan, large manufacturers', v => fmtNum(v, 0), 3, d => sign(d) + fmtNum(Math.abs(d), 0));
+    lvl('JP_TANKAN_LM', 'Tankan, manufacturers', v => fmtNum(v, 0), 3, d => sign(d) + fmtNum(Math.abs(d), 0));
     const j = curveSeries('JP', 10); if (j) { const a = asOf(j, state.to), b = asOf(j, addMonths(a.t, -1)); tile('JGB 10Y', fmtNum(a.v, 2) + '%', b ? `1M ${bp((a.v - b.v) * 100)}` : '', nice(a.t)); }
     lvl('USDJPY', 'USD/JPY', v => fmtNum(v, 2), 1); lvl('NKY', 'Nikkei 225', v => fmtNum(v, 0), 1);
   } else if (tab === 'australia') {
@@ -7475,15 +7477,15 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     '*': ['Malaysia OPR', 'USD/MYR', 'FBM KLCI', 'Malaysia leading index'],
   },
   sg: { 'Equities': ['STI', 'Singapore: above 200-day', 'USD/SGD', 'SGS 10Y yield', '3M compounded SORA'], '*': ['3M compounded SORA', 'SGS 10Y yield', 'USD/SGD', 'S$NEER proxy pace', 'MAS core inflation'] },
-  cn: { '*': ['CSI 300', 'USD/CNY', 'China 10Y yield', 'China CPI YoY', 'China exports YoY'], 'Property': ['Tier 1 new homes', 'Tier 2 new homes', 'Tier 3 new homes', 'Cities with rising prices', 'New-home floor space sold'] },
+  cn: { '*': ['CSI 300', 'USD/CNY', 'China 10Y yield', 'China CPI YoY', 'China exports YoY'], 'Property': ['Tier 1 new homes', 'Tier 2 new homes', 'Tier 3 new homes', 'Cities with rising prices', 'New homes sold (area)'] },
   kr: { '*': ['KOSPI', 'USD/KRW', 'Korea 10Y yield', 'Korea CPI', 'Korea exports'] },
   tw: { '*': ['Taiwan Weighted', 'USD/TWD', 'Taiwan exports', 'Taiwan CPI', 'Taiwan GDP'] },
   in: { '*': ['Nifty 50', 'USD/INR', 'India 10Y yield', 'India CPI', 'India GDP'] },
   ai: {
-    'Adoption': ['OpenRouter weekly tokens', 'Avg price paid', 'Avg cost per request', 'Cheapest near-frontier', 'Frontier model'],
-    'Build-out': ['Frontier model', 'OpenRouter weekly tokens', 'AI equity basket'],
-    'Business adoption': ['Businesses paying for AI', 'Anthropic share of token spend', 'OpenRouter weekly tokens'],
-    'Token market': ['Anthropic share of token spend', 'Anthropic share of token volume', 'Ramp blended price', 'OpenRouter blended price', 'OpenRouter weekly tokens'],
+    'Adoption': ['OpenRouter tokens/week', 'Avg price paid', 'Avg cost per request', 'Cheapest near-frontier', 'Frontier model'],
+    'Build-out': ['Frontier model', 'OpenRouter tokens/week', 'AI equity basket'],
+    'Business adoption': ['Businesses paying for AI', 'Anthropic, token spend', 'OpenRouter tokens/week'],
+    'Token market': ['Anthropic, token spend', 'Anthropic, token volume', 'Ramp blended price', 'OpenRouter blended price', 'OpenRouter tokens/week'],
     'Compute prices': ['H100 rent', 'H200 rent', 'B200 rent', 'Vast H100 marketplace'],
     'Chip cycle': ['Korea chip exports', 'SK hynix', 'AI equity basket'],
     'Memory': ['Memory chip prices', 'Memory prices, 3M', 'SK hynix', 'Korea chip exports'],
@@ -7508,6 +7510,70 @@ function fitTiles(tab) {
     for (const k of keep) { const t = c => ((k.querySelector(c) || {}).textContent || '').trim(); k.title = [t('.k-label'), t('.k-value'), t('.k-delta'), t('.k-asof')].filter(Boolean).join(' · ');
       k.classList.toggle('first', k === keep[0]); }
   }
+  fitTileLines(panel);
+}
+// Design plan 8, Step 5: a tile's second line never ends in "…". Trailing " · " parts drop while it does not fit; a line that
+// still does not fit is hidden (the tile's tooltip keeps it in full). Labels are written short enough to fit at 1280.
+function fitTileLines(root) {
+  for (const d of root.querySelectorAll('.kpis .kpi:not([hidden]) .k-delta')) {
+    if (d.closest('.wb')) continue;   // the Weekly brief's tiles wrap
+    if (d.dataset.full == null && !d.children.length) d.dataset.full = d.textContent;
+    if (d.dataset.full != null) d.textContent = d.dataset.full;
+    d.style.visibility = '';
+    if (!d.offsetParent || d.scrollWidth <= d.clientWidth + 1) continue;
+    let parts = d.dataset.full != null ? d.dataset.full.split(' · ') : [];
+    while (parts.length > 1 && d.scrollWidth > d.clientWidth + 1) { parts.pop(); d.textContent = parts.join(' · '); }
+    if (d.scrollWidth > d.clientWidth + 1) d.style.visibility = 'hidden';
+  }
+}
+// Design plan 8, Step 5: a source line never ends mid-word. When the full text does not fit, it names the publishers only
+// ("Source: Yahoo Finance, FRED, OECD"), then the first of them and "+ n more"; a click shows it in full, as do the CSV and the menu.
+function srcPublishers(txt) {
+  const out = [];
+  for (let p of String(txt || '').split(/;\s*/)) {
+    p = p.replace(/\s*\([^)]*\)/g, '').replace(/:.*$/, '').trim(); if (!p || /^(calculated|dashboard estimate|model)$/i.test(p)) continue;
+    for (const q of p.split(/\s+via\s+|,\s+/i)) { const x = q.trim(); if (x && !out.includes(x)) out.push(x); }
+  }
+  return out;
+}
+function fitSource(c) {
+  const e = c.srcTxt, d = c.srcDate, over = x => x.scrollWidth > x.clientWidth + 1;
+  if (!e || !e.offsetParent || c.srcEl.classList.contains('open')) return;
+  if (d && c.asOfText) {   // the date first: trailing " · " parts drop while it does not fit (the tooltip lists every series)
+    d.textContent = c.asOfText; let parts = c.asOfText.split(' · ');
+    while (parts.length > 1 && over(d)) { parts.pop(); d.textContent = parts.join(' · '); }
+  }
+  if (!c.source) return;
+  e.textContent = 'Source: ' + c.source; if (!over(e)) return;
+  const pubs = srcPublishers(c.source);
+  for (let n = pubs.length; n >= 1; n--) { e.textContent = 'Source: ' + pubs.slice(0, n).join(', ') + (n < pubs.length ? ` + ${pubs.length - n} more` : ''); if (!over(e)) return; }
+  e.textContent = pubs.length > 1 ? `Sources: ${pubs.length}` : 'Source';   // the last resort: never a word cut in half; a click shows them
+  if (over(e)) e.textContent = 'Sources';
+}
+// Design plan 8, Step 5: words left, numbers right. A column whose cells are mostly words gets class l (header and cells);
+// dates and ranges such as "12–18 m" count as words. No table is edited by hand; columns already marked l stay as they are.
+const MON_RE = /^(\d{1,2} )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|^Q[1-4] \d{4}/;
+function cellKind(s) {   // 'w' a word, 'n' a number, null empty
+  s = (s || '').trim(); if (!s || /^[–—\-·]$/.test(s)) return null;
+  if (/\d\s*[–—]\s*\d/.test(s) || MON_RE.test(s)) return 'w';
+  if (/^[A-Za-z]{2,}/.test(s)) return 'w';
+  const t = s.replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/\b(pct|bp|pp|pts?|bn|tn|mn|yrs?|x|k|m|y|w|d)\b/gi, '').replace(/(\d)(bp|pp|m|y|w|d|x|k|bn|tn)\b/gi, '$1');
+  const L = (t.match(/[A-Za-z]/g) || []).length, D = (t.match(/\d/g) || []).length;
+  return L > D ? 'w' : 'n';
+}
+function alignTables(root) {
+  for (const tb of (root || document).querySelectorAll('table')) {
+    const body = [...tb.querySelectorAll('tbody tr')].filter(r => !r.classList.contains('grp') && ![...r.children].some(x => x.colSpan > 1));
+    if (body.length < 2) continue;
+    const heads = [...tb.querySelectorAll('thead tr:last-child th')], n = Math.max(heads.length, ...body.slice(0, 5).map(r => r.children.length));
+    for (let ci = 0; ci < n; ci++) {
+      let w = 0, k = 0;
+      for (const r of body.slice(0, 40)) { const x = r.children[ci]; if (!x || x.classList.contains('l')) continue; const v = cellKind(x.textContent); if (v) { k++; if (v === 'w') w++; } }
+      if (k < 2 || w < k * 0.6) continue;
+      if (heads[ci]) heads[ci].classList.add('l', 'la');   // la: aligned by this helper; the column keeps its width and does not wrap
+      for (const r of body) { const x = r.children[ci]; if (x && !x.classList.contains('l')) x.classList.add('l', 'la'); }
+    }
+  }
 }
 function renderTab() {
   syncFilterUI();
@@ -7516,6 +7582,8 @@ function renderTab() {
   if (typeof EXTRA_HOOKS !== 'undefined') (EXTRA_HOOKS[state.tab] || []).forEach(f => f());   // tiles added by leads.js
   fitTiles(state.tab);
   layoutLone($('#tab-' + state.tab));   // cards a render hid or showed change the rows
+  alignTables($('#tab-' + state.tab));
+  for (const c of Object.values(cards)) if (c.root.offsetParent) fitSource(c);   // widths settle after layoutLone
 }
 const TAB_TITLES = { scorecard: 'Country scorecard', signals: 'Signals: ideas to investigate', overview: 'Strategist View', news: 'News', calendar: 'Economic calendar', alloc: 'Allocation', weekly: 'Weekly one-page brief', cbwatch: 'Central banks', regime: 'Regime & Leading Indicators', liquidity: 'Liquidity', asia: 'Asia ex-Japan', my: 'Malaysia', sg: 'Singapore', cn: 'China', kr: 'Korea', tw: 'Taiwan', in: 'India', de: 'Germany', fr: 'France', it: 'Italy', es: 'Spain', uk: 'United Kingdom', us: 'United States', europe: 'Europe', japan: 'Japan', australia: 'Australia',
   markets: 'Markets', fixed: 'Fixed Income', correlation: 'Correlation', ai: 'AI: adoption, prices & capex', valuation: 'Valuation', health: 'Data health', posvol: 'Positioning & Volatility', stress: 'Stress & Peak Signposts' };
@@ -7587,7 +7655,7 @@ function wire() {
     renderTab();
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderTab);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => Object.values(cards).forEach(c => c.inst && c.inst.resize()), 120); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { Object.values(cards).forEach(c => { if (c.inst) c.inst.resize(); if (c.root.offsetParent) fitSource(c); }); fitTileLines(document); }, 120); });
 }
 async function loadJSON(p) { const r = await fetch(p, { cache: 'no-cache' }); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }
 async function init() {
@@ -7633,7 +7701,10 @@ async function init() {
   if (META.total) {
     pill.hidden = false;
     pill.textContent = fredOk ? `${META.ok}/${META.total} live` : `${META.ok}/${META.total} · FRED pending`;   // one line in the menu's foot
-    if (HEALTH && HEALTH.n_bad) { pill.textContent += ` · ${HEALTH.n_bad} late`; pill.classList.add('warn'); }
+    if (HEALTH && HEALTH.n_bad) pill.textContent += ` · ${HEALTH.n_bad} late`;
+    // Design plan 8: the warning border only when a data file failed or more than 2% of series are late (a few always are)
+    const failed = Object.values(META.status || {}).some(v => /^failed/.test(String(v)));
+    pill.classList.toggle('warn', failed || !!(HEALTH && HEALTH.n && HEALTH.n_bad / HEALTH.n > 0.02));
     pill.style.cursor = 'pointer'; pill.addEventListener('click', () => setTab('health'));
     pill.title = 'Open Data health';
     const bad = Object.entries(META.status || {}).filter(([, v]) => v !== 'ok').map(([k, v]) => `${k}: ${v}`);

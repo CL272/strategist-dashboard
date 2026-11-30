@@ -228,7 +228,7 @@ function lbTiles() {
   for (const [lab, g, word] of [['Tested leads improving', LB_GROWTH, 'improving'], ['US growth & jobs leads', ['Growth', 'Jobs'], 'improving'], ['Inflation leads rising', ['Inflation'], 'rising'],
     ['Global & Asia leads', ['Global & Asia'], 'improving'], ['Market canaries', ['Markets'], 'improving']]) {
     const k = ldCount(rows, g), p = ldCount(back, g); if (!k.n) continue;
-    tile(lab, `${k.up} of ${k.n}`, `3M ago: ${p.up} of ${p.n} ${word}`, 'tested leads only');
+    tile(lab, `${k.up} of ${k.n}`, `3M ago ${p.up} of ${p.n}`, 'tested leads only');
   }
 }
 function ldBoard3m() { return LB_ROWS.map(row => ({ row, r: ldRead(row, 3) })).filter(x => x.r); }
@@ -317,7 +317,7 @@ function csTiles(box, tile) {
   for (const [id, n] of CS_BASKETS.slice(0, 3)) if (has(id)) { const a = asOf(S[id], state.latest), b = asOf(S[id], addMonths(a.t, -3)), r = runOf(S[id]);
     tile(n + ' basket', zf(a.v), `${r.sg >= 0 ? 'above' : 'below'} usual ${r.months} m${b ? ' · 3M ago ' + zf(b.v) : ''}`, monthLab(a.t)); }
   if (has('PERMIT1')) { const y = yoyOf('PERMIT1', 12), a = asOf(y, state.latest); tile('Single-family permits', pctF1(a.v), 'year on year', monthLab(a.t)); }
-  if (has('MSACSR')) { const a = asOf(S.MSACSR, state.latest), b = asOf(S.MSACSR, addMonths(a.t, -12)); tile('Months’ supply of new homes', fmtNum(a.v, 1), b ? `a year ago ${fmtNum(b.v, 1)}` : '', monthLab(a.t)); }
+  if (has('MSACSR')) { const a = asOf(S.MSACSR, state.latest), b = asOf(S.MSACSR, addMonths(a.t, -12)); tile('Months’ supply (homes)', fmtNum(a.v, 1), b ? `a year ago ${fmtNum(b.v, 1)}` : '', monthLab(a.t)); }
 }
 
 // ------------------------------------------------------------------ WP54. Labour leads (US → Labour leads)

@@ -805,7 +805,7 @@ table.perf td.l:first-child { min-width: 9em; }
 .card .note { font-size: 12px; color: var(--ink-2); }
 .note-lead { color: var(--ink-2); }
 @media (hover: hover) {
-  .card-actions > .ghost[title^="Focus"], .card-actions .kebab { opacity: 0; transition: opacity .12s; }
+  .card-actions > .ghost[title^="Focus"], .card-actions .kebab { opacity: .35; transition: opacity .12s; }   /* Design plan 8: faint at rest, so headers line up */
   .card:hover .card-actions > .ghost[title^="Focus"], .card:hover .card-actions .kebab, .card:focus-within .card-actions > .ghost[title^="Focus"], .card:focus-within .card-actions .kebab,
   .card-actions .kebab[aria-expanded="true"], .card.focus .card-actions > .ghost { opacity: 1; }
 }
@@ -1311,3 +1311,7 @@ table.po-cmp-t th { white-space: nowrap; max-width: 120px; overflow: hidden; tex
 .ql-shown a { color: var(--accent); text-decoration: none; }
 .ql-shown a:hover { text-decoration: underline; }
 @media (max-width: 700px) { .ql-dlg { padding-top: 0; } .ql-box { width: 100vw; max-height: 100vh; border-radius: 0; padding: 8px; } }
+
+/* ===== Design plan 8, Step 5: words left, numbers right (alignTables marks text columns with class l) ===== */
+table th.l.l, table td.l.l { text-align: left; }   /* doubled class: wins over table-specific number rules (e.g. a last column set right) */
+table th.l.la, table td.l.la { white-space: nowrap; min-width: 0; max-width: none; overflow-wrap: normal; }   /* the column keeps its width: heights do not change */

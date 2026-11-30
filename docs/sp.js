@@ -217,9 +217,9 @@ function spTiles() {
   const I = spInputs(), tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
   tile('Index volatility', I.vix ? fmtNum(I.vix.v, 1) : '–', `VIX · ${ordF(I.vixP)} pct of 10 years`, I.vix ? nice(I.vix.t) : '');
   tile('Single-stock volatility', I.ssVol ? fmtNum(I.ssVol, 0) + '%' : '–', `median US share, 3M · ${ordF(I.ssPct)} pct`, 'Cboe option prices');
-  tile('Implied correlation', I.corr ? fmtNum(I.corr.v, 1) : '–', `COR3M · ${ordF(I.corrP)} pct (low = worst-of pays more)`, I.corr ? nice(I.corr.t) : '');
+  tile('Implied correlation', I.corr ? fmtNum(I.corr.v, 1) : '–', `${ordF(I.corrP)} pct · COR3M · low = worst-of pays more`, I.corr ? nice(I.corr.t) : '');
   tile('Skew', I.skew ? fmtNum(I.skew.v, 0) : '–', `Cboe SKEW · ${ordF(I.skewP)} pct`, I.skew ? nice(I.skew.t) : '');
-  tile('USD 2Y yield', I.rate ? fmtNum(I.rate.v, 2) + '%' : '–', `${ordF(I.rateP)} pct (high = more protection budget)`, I.rate ? nice(I.rate.t) : '');
+  tile('USD 2Y yield', I.rate ? fmtNum(I.rate.v, 2) + '%' : '–', `${ordF(I.rateP)} pct · high = more protection budget`, I.rate ? nice(I.rate.t) : '');
 }
 // ---- page wiring
 SUBTABS.sp = [['What suits now', ['sp_matrix', 'sp_read', 'sp_putwrite', 'sp_inputs']]];
