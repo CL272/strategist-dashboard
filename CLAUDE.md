@@ -2,7 +2,10 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Open design work:** none.
+**Open design work:** `DESIGN_PLAN_8.md` (planned 30 Nov 2026, waiting for the owner's go-ahead; five steps, one commit each):
+AI → Memory from the Bank of Japan's memory-chip price index (DRAM and flash together; never a DRAM or TrendForce price),
+search that finds every series (`docs/find.json`, other names, a quick look, `tools/search-check.js`), and six near-empty
+sections folded into their neighbours. No overhaul of pages.
 
 **Design plan 7** (`DESIGN_PLAN_7.md`, approved and built 27 Nov 2026, Steps 1 and 2, one commit each): US → Labour leads,
 factory overtime and the quits rate drawn and tested as a trailing 3-month average, with "As published" one click away; the

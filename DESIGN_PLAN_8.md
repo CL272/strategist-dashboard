@@ -1,0 +1,176 @@
+# Design plan 8: memory chip prices under AI, search that finds every series, and a light tidy of sections
+
+**Status (30 Nov 2026): planned, waiting for the owner's go-ahead. Five steps, one commit each.**
+Written after the owner asked: "check if there is any way to get DRAM prices and park it under the AI theme", and "do you
+think an overhaul of the tab / sections is necessary? … I want to keep it clean and professional, while making sure my
+data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a step changes a standing rule it says so.
+
+## The two answers
+
+1. **DRAM prices: yes, as an official memory-chip price index; not as a DRAM-only series.** The Bank of Japan publishes a
+   monthly price index for memory chips (DRAM and flash together) that is free, already reachable by the pipeline and
+   tracks the memory cycle closely. A DRAM-only official series exists only at the Bank of Korea, whose data keys go to
+   Korean residents. The trade price services (TrendForce / DRAMeXchange and the like) are licensed and stay out.
+2. **An overhaul of pages and sections: no.** The structure is sound and measures well. What is weak is *finding* data:
+   one search in five for things a strategist would type returns nothing, and half of those are for data the dashboard
+   already holds. So the plan fixes search and folds six near-empty sections into their neighbours, and leaves the pages where they are.
+
+## What the planning checks found (30 Nov 2026)
+
+**Memory prices**
+
+1. **Bank of Japan, Corporate Goods Price Index, "MOS memory integrated circuits"** (API already used by `pipeline/cnjp.py`,
+   database `PR01`, 2020 = 100, contract-currency basis, so mostly dollars):
+   import price index `PRCG20_2500850005` (monthly from Jan 2000, 322 months to Oct 2026) and export price index
+   `PRCG20_2300550006` (from Jan 2010). Published about the middle of the following month.
+2. **It tracks the cycle.** Average change on a year: 2017 +29%, 2019 −31%, 2023 −36%, 2024 +25%. October 2026: index
+   472.2, **+310% on a year** (export index 332.5, +393%). The Bank of Korea's DRAM export price, as reported in the press,
+   was +260% on a year in May 2026; this index shows +257% for that month.
+3. **What it is not.** Contract prices, monthly, DRAM and flash together: not the daily DRAM spot price, and no split by
+   chip type. The cards must say so.
+4. **Memory makers' shares lead it.** On the dashboard's own lead test (share prices from 2005, as the pipeline would hold
+   them): SK hynix shares, % on a year, lead the index by **3 months, +0.91** against +0.77 in the same month (halves
+   +0.67 / +0.93, 21 years; passes at 2 to 5 months). Samsung: 3 months, +0.89 against +0.74. Micron moves with it
+   (+0.89 at 2 months against +0.86 in the same month: "moves together").
+   **Caveat to print on the card:** the 2026 surge dominates. For 2005 to Sep 2025 the SK hynix link is +0.52 at 3 months
+   (+0.44 same month); for 2016 to 2025, +0.76 (+0.56).
+5. **It moves with Korea's exports**: index % on a year against Korea's total exports % on a year, +0.64 in the same
+   month over 26 years ("moves together"); the KOSPI turns about 2 months before it (+0.80).
+6. **Tried and rejected.** Bank of Korea ECOS (DRAM and flash separately): not reachable from the planning session, and
+   `pipeline/korea.py` already records that its keys are only issued to Korean residents. UN Comtrade unit value of Korea's
+   memory exports: US$ 21,732 a kg in Jun 2024 and US$ 21,754 in Jun 2025 while prices moved a lot, so it is not a price,
+   and it runs months behind. Taiwan's export price index stops at "integrated circuits" (HS 8542, mostly logic chips).
+   FRED / the US Bureau of Labor Statistics have no memory price series. TrendForce / DRAMeXchange: licensed.
+
+**Pages and sections** (every page and sub-tab loaded and measured at 1440×900)
+
+7. 34 pages, 131 sub-tabs, 465 cards. **Nothing is over the 2,300px budget** (tallest: US → Equities 2,276); the menu fits;
+   the design check passes. The tree and the country pages were rebuilt on 25 Nov; another move would cost bookmarks
+   and habit for no measured gain.
+8. **Ten sub-tabs fit on one screen with only one or two cards.** Six of them have a natural neighbour and are folded
+   in Step 3: Signals → Track record and → How it works; Correlation → Rolling correlation; Markets → Breadth; Fixed
+   Income → Yields; AI → AI stocks. Four stay as they are: Signals → Divergences (its own topic), Europe → Countries
+   compared (one table), India → Economy (only two series exist), AI → Prices & cost (two wide charts). Fifteen more
+   sub-tabs have one or two cards but are full pages (a wide table, or two tall charts).
+9. **The AI page's order is uneven** (Adoption · Prices & cost · Build-out · AI stocks · Business adoption · Token market ·
+   Compute prices · Chip cycle): usage and supply are interleaved, and it has no room for memory without a tidy.
+
+**Search** (130 queries a strategist would type, run against today's search)
+
+10. 102 find something, **28 find nothing**. Of the 28, 15 are for data in the store (JOLTS, permits, Michigan, SLOOS, EPS,
+    MGS 10Y, BNM reserves, Singapore NODX, SK hynix, tokens, 70 cities, household debt, supply chain, REER, money market
+    funds); 9 more are for things on the dashboard under another word (dot plot, DRAM, new home prices, NAIRU, gilts, FCN,
+    autocall, 200-day, fiscal deficit); 4 are not on the dashboard at all (bank deposits, buybacks, Treasury auctions, tariffs).
+11. **Some hits are wrong**: "rent" opens Brent crude, "PPI" opens the Philippines, "calendar" opens a seasonality chart
+    before the Calendar page: the search matches letters inside words and ranks pages last.
+12. **Why**: the index holds 35 pages, 127 sections, 463 chart titles and 143 markets, but none of the 1,020 series the
+    charts draw, no table rows and no other names for things.
+
+## Step 1. Memory data (`pipeline/cnjp.py`, `pipeline/config.py`, `pipeline/signals.py`)
+
+- `BOJ_SERIES`: `("JP_MEM_IMP", "PR01", "PRCG20_2500850005", "Memory chips: import price index (Japan, contract currency)",
+  "idx", "Macro · Chips")` and `("JP_MEM_EXP", "PR01", "PRCG20_2300550006", "Memory chips: export price index (Japan,
+  contract currency)", "idx", "Macro · Chips")`. `boj_series` already reads this database; nothing else is needed.
+- Yahoo list in `config.py` (group "Equities · AI", long history like `SOX`): `HYNIX` (`000660.KS`, KRW), `SAMSUNG_EL`
+  (`005930.KS`, KRW), `MICRON` (`MU`, USD). The three tickers in `tickers.json` hold only three years; the lead test needs
+  twelve. If an id clashes with an existing one, choose another and use it throughout.
+- `signals.py` `LAG1`: add `"JP_MEM"` (published the month after). `PUB_LAG` in app.js already defaults to 1.
+- Acceptance: `JP_MEM_IMP` has 322 or more months from Jan 2000 and reads 472.2 for Oct 2026 (+309.5% on a year);
+  `JP_MEM_EXP` from Jan 2010 reads 332.5; the three share series start in 2005 or earlier; data health shows them live.
+
+## Step 2. AI → Memory (`docs/app.js` beside the chip-cycle cards, or `docs/more.js`)
+
+A new sub-tab **Memory**, last on the AI page (appended, so no link moves in this step), with four cards:
+
+1. **"Memory chip prices"** (`mem_px`): the import index and the export index, `seg` "Index · % on a year", range Max
+   from 2000 (default 10Y), a dashed line at 100 on the index view. Note, worked out live: "Memory chips cost 4.7 times
+   their 2020 average in Oct 2026, +310% on a year." then: the Bank of Japan's price index for memory chips, DRAM and
+   flash together, in the currency of the contracts (mostly dollars); contract prices, monthly, not the daily spot
+   price; "bought by Japan" is the import index, "sold by Japan" the export index.
+2. **"Memory makers lead memory prices"** (`mem_lead`): `seg` picker SK hynix · Samsung · Micron (shares, % on a year);
+   `seg2` "As measured · Lead"; drawn with `ldLeadPair` + `ldLeadLabel`, so the months and the verdict are the measured
+   ones (Micron reads "moves together" and is drawn as measured). Outro, worked out live with `llCorrAt` over the
+   window that ends twelve months before the latest reading: "Without the last twelve months, when prices rose
+   fourfold, the link is +0.5 at the same lead."
+3. **"Memory makers vs KOSPI and SOX"** (`chip_mem`): moved here from Chip cycle (one home per card).
+4. **"Memory prices and Korea's exports"** (`mem_kr`): the index % on a year against Korea's exports % on a year
+   (`KR_EXP_YOY`), `ldLeadPair` as measured; the note states the verdict the test gives (today: moves together, +0.64).
+
+- Tiles (`TILE_SETS.ai.Memory`, at most five): "Memory chip prices" (% on a year), "Memory prices, 3M" (% change in three
+  months), then the existing "SK hynix" and "Korea chip exports" tiles.
+- `LL_PAIRS`: SK hynix shares → memory prices. A "See also" row on Korea → Economy pointing to AI → Memory.
+- Card keywords for search (Step 4): DRAM, NAND, flash, memory, semiconductor prices.
+- Never call it a DRAM price or a TrendForce / DRAMeXchange figure.
+- Acceptance: the four cards draw; the lead card shows Lead +3m for SK hynix with +0.91 against +0.77 (figures may move
+  by a few hundredths with a day's data); the sub-tab is within the height budget at 1440 and 1280 and passes at 390px;
+  if nine ungrouped sub-tabs make the AI bar fail the design check, do Step 3's AI change in this step instead.
+
+## Step 3. A light tidy of sections (`docs/app.js` `SUBTABS`, `SUB_ALIAS`, link mapping)
+
+- **AI**: fold the one-card "AI stocks" into Chip cycle (it takes the place `chip_mem` left) and put usage before supply:
+  **Adoption · Business adoption · Token market · Prices & cost · Compute prices · Build-out · Chip cycle · Memory** (eight).
+- **Signals**: "Track record" + "How it works" → **"Track record & method"**.
+- **Correlation**: "Rolling correlation" joins **"Matrix & shifts"** (label kept).
+- **Markets**: "Breadth" + "Trend" → **"Breadth & trend"**.
+- **Fixed Income**: "Yields" + "Curves" → **"Curves & yields"**.
+- With Memory added in Step 2 that is 131 → 127 sub-tabs. Measure each merged sub-tab at 1440 and 1280: if one is over 2,300px, leave that pair as it
+  is and record it. Tile sets follow the merged labels.
+- **Old links**: every old label goes into `SUB_ALIAS` for its page; links carry `v=5` from now, and links with `v=4` and a
+  numeric `sub` on these five pages are mapped through a `SUB_V4` table of the old orders (as `SUB_V3` did on 25 Nov).
+- Not changed: every other page; the menu and its four groups; card keys.
+- Acceptance: design check passes (no lone card, no hidden tabs); `goSub` with each old label lands on the new section;
+  `#tab=ai&sub=3&v=4` (AI stocks) opens Chip cycle; `#tab=markets&sub=1&v=4` (Breadth) opens Breadth & trend.
+
+## Step 4. Search that finds every series (`docs/app.js` search code, `tools/design-check.js`, new `tools/search-check.js`)
+
+- **What each card draws, known to search.** At the end of a passing design check (which already opens every sub-tab),
+  write `docs/find.json`: for every card its key, page, section, title, the ids of the series it read (`c.used`) and the
+  first-column labels of its tables (at most 40 a card). It is committed with the code; a card missing from the file
+  is still found by its title, as today.
+- **`searchIndex`** loads that file once (first time search opens) and adds to each card's words: its series' labels
+  and ids, its table rows, and its `kw` (a new optional `makeCard` option for other names). A new kind, **"Data"**, lists
+  every series in the store by label, id and source: Enter opens the card that draws it (the first in page order, the
+  owner's home pages first), or, when no card does, a quick look.
+- **Matching**: every word must match; a word that starts a word ranks above letters inside a word ("rent" finds asking
+  rents before Brent; "PPI" finds producer prices before the Philippines); an exact label ranks first, so "calendar"
+  opens the Calendar page; a page or section whose name is the query ranks above charts.
+- **Other names** (`SEARCH_ALIAS`, one table): JOLTS → job openings; SLOOS → loan standards; gilts → UK 10Y; dot plot →
+  path vs dots; FCN, autocall, ELN → structured products; NAIRU → the RBA's unemployment line; 200-day → trend; DRAM, NAND,
+  flash → memory; NODX → Singapore exports; EPS → earnings; REER → real effective exchange rate; new home prices, 70
+  cities → China property; fiscal deficit → federal finance; MMF → money market funds. Add a line whenever a search comes up empty.
+- **Quick look**: a dialog holding one standard card for any series: the line, "Level · % on a year" where that makes
+  sense, the range pill, source and "Data to", CSV, and "Shown in" links. Built with `makeCard`, so it behaves like every card.
+- **`tools/search-check.js`**: about 70 pairs of query → expected target from the planning list (quits → Quits lead
+  wages; JOLTS → Job postings vs openings; MGS 10Y → MGS yields; rent → Asking rents vs CPI shelter; PPI → a producer-price
+  card; calendar → the Calendar page; DRAM → AI → Memory; …). The expected target must be in the first three results. Run
+  before every push with the design check.
+- Acceptance: of the planning list's 130 queries, every one for data on the dashboard finds it in the first three
+  (126 of 130; bank deposits, buybacks, Treasury auctions and tariffs find nothing, correctly); search opens in under
+  half a second; phone width works.
+
+## Step 5. Guardrails and notes
+
+- `CLAUDE.md`: the memory series and their wording (a memory-chip price index, DRAM and flash together, never a DRAM or
+  TrendForce price); the AI page's order; the merged sections; `find.json`, `SEARCH_ALIAS`, `kw`, the quick look and
+  `tools/search-check.js` in "Before every push"; the licensed list gains TrendForce / DRAMeXchange.
+- `DESIGN_PLAN_8.md`: status and an "As built" list.
+
+## Decisions for the owner (defaults in brackets)
+
+1. **Memory prices from the Bank of Japan's index, labelled "memory chips (DRAM and flash together)".** [Yes. If you can
+   get a Bank of Korea ECOS key, DRAM-only and flash-only lines can be added later in about an hour.]
+2. **No overhaul of pages; fold six near-empty sections into their neighbours and put the AI page in usage-then-supply
+   order.** [Yes.]
+3. **Search finds every series, knows other names, and offers a quick look.** [Yes.]
+4. **The new section is called "Memory" and sits last on the AI page.** [Yes.]
+5. **Show the caveat on the lead card** (the link is weaker without the 2026 surge). [Yes.]
+
+## Do not change
+
+The menu and its groups; region and country pages; card keys; the lead test's rule; the vault; licensed-data rules.
+
+## Later, if wanted (not in this plan's steps)
+
+1. Bank of Korea DRAM and flash export prices, if a key can be had.
+2. "Recently opened" in the search box (it would be private data: through the vault).
+3. A second pass on thin sections once search has been used for a while.
