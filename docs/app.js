@@ -739,34 +739,35 @@ function liquidityKpis() {
 }
 function liquiditySignals() {
   const box = $('#liqSignals'); box.replaceChildren();
-  const sig = (status, icon, text) => box.append(el('span', { class: 'signal' },
+  // short enough that four chips stay on one line at 1440 (Design plan 8); the full sentence is the chip's tooltip
+  const sig = (status, icon, text, full) => box.append(el('span', { class: 'signal', title: full || text },
     el('span', { class: 'dot', style: `background:${tok('--' + status)}` }), el('span', { text: (icon ? icon + ' ' : '') + text })));
   const to = state.to;
   if (has('NET_LIQ')) {
     const s = S.NET_LIQ, a = asOf(s, to), b = a && asOf(s, a.t - 91 * DAY);
     if (a && b) {
       const d = (a.v - b.v) * 1000;
-      d >= 0 ? sig('good', '▲', `Net liquidity rising: +$${fmtNum(d, 0)}bn over 13 weeks`)
-             : sig('critical', '▼', `Net liquidity draining: −$${fmtNum(-d, 0)}bn over 13 weeks`);
+      d >= 0 ? sig('good', '▲', `Net liquidity +$${fmtNum(d, 0)}bn in 13 weeks`, `Net liquidity rising: +$${fmtNum(d, 0)}bn over 13 weeks`)
+             : sig('critical', '▼', `Net liquidity −$${fmtNum(-d, 0)}bn in 13 weeks`, `Net liquidity draining: −$${fmtNum(-d, 0)}bn over 13 weeks`);
     }
   }
   if (has('SOFR_IORB')) {
     const pp = pts(S.SOFR_IORB, to - 30 * DAY, to).map(p => p[1]);
     if (pp.length) {
       const avg = pp.reduce((x, y) => x + y, 0) / pp.length;
-      avg > 0 ? sig('warning', '!', `Repo pressure: SOFR averaging ${fmtNum(avg, 1)}bp above IORB (1m)`)
-              : sig('good', '', `Repo funding calm: SOFR ${fmtNum(-avg, 1)}bp below IORB (1m avg)`);
+      avg > 0 ? sig('warning', '!', `Repo pressure: SOFR ${fmtNum(avg, 1)}bp over IORB`, `Repo pressure: SOFR averaging ${fmtNum(avg, 1)}bp above IORB over the last month`)
+              : sig('good', '', `Repo calm: SOFR ${fmtNum(-avg, 1)}bp under IORB`, `Repo funding calm: SOFR averaging ${fmtNum(-avg, 1)}bp below IORB over the last month`);
     }
   }
   if (has('HY_OAS_BP')) {
     const s = S.HY_OAS_BP, a = asOf(s, to), b = a && asOf(s, a.t - 30 * DAY);
-    if (a && b && a.v - b.v > 50) sig('serious', '▲', `HY spreads widened ${fmtNum(a.v - b.v, 0)}bp in a month`);
-    else if (a && a.v < 300) sig('warning', '', `HY spreads tight at ${fmtNum(a.v, 0)}bp (below 300bp)`);
+    if (a && b && a.v - b.v > 50) sig('serious', '▲', `HY spreads +${fmtNum(a.v - b.v, 0)}bp in a month`, `US high-yield spreads widened ${fmtNum(a.v - b.v, 0)}bp in a month, to ${fmtNum(a.v, 0)}bp`);
+    else if (a && a.v < 300) sig('warning', '', `HY spreads tight: ${fmtNum(a.v, 0)}bp`, `US high-yield spreads tight at ${fmtNum(a.v, 0)}bp (below 300bp)`);
   }
   if (has('NFCI')) {
     const a = asOf(S.NFCI, to);
-    if (a) a.v < 0 ? sig('good', '', `Financial conditions looser than average (NFCI ${fmtNum(a.v, 2)})`)
-                   : sig('serious', '', `Financial conditions tighter than average (NFCI ${fmtNum(a.v, 2)})`);
+    if (a) a.v < 0 ? sig('good', '', `Looser than average (NFCI ${fmtNum(a.v, 2)})`, `Financial conditions looser than average (Chicago Fed NFCI ${fmtNum(a.v, 2)})`)
+                   : sig('serious', '', `Tighter than average (NFCI ${fmtNum(a.v, 2)})`, `Financial conditions tighter than average (Chicago Fed NFCI ${fmtNum(a.v, 2)})`);
   }
   if (!box.children.length) box.append(el('span', { class: 'muted small', text: 'Signals will appear once FRED data has loaded.' }));
 }
@@ -1656,8 +1657,8 @@ function renderChipKorea(c) {
   setSource(c, 'UN Comtrade (Korea exports, HS 8542 integrated circuits); Yahoo Finance (^KS11)');
 }
 function renderChipMem(c) {
-  const sy = ['000660.KS', '005930.KS'].map(x => TICK_SYM[x]).filter(Boolean);
-  if (!TICK) return setEmpty(c, 'Loading ticker prices…');
+  const long = has('HYNIX', 'SAMSUNG_EL'), sy = long ? ['HYNIX', 'SAMSUNG_EL'] : ['000660.KS', '005930.KS'].map(x => TICK && TICK_SYM[x]).filter(Boolean);
+  if (!long && !TICK) return setEmpty(c, 'Loading ticker prices…');
   const L = [...sy.map(id => ({ name: (S[id].short || S[id].label).replace(/ (Co\.|Corporation|Electronics Co\.|Inc\.)[^]*$/, '').replace(', Ltd.', ''), data: rebase(S[id], state.from, state.to) })),
     ...['KOSPI', 'SOX'].filter(id => has(id)).map(id => ({ name: id === 'SOX' ? 'SOX (USD)' : 'KOSPI', data: rebase(S[id], state.from, state.to) }))];
   if (!L.length) return setEmpty(c, 'Waiting for data.');
@@ -1665,6 +1666,47 @@ function renderChipMem(c) {
   c.subEl.textContent = `= 100 on ${nice(Math.max(state.from, S[sy[0]] ? S[sy[0]].t[0] : state.from))}; Korean names in KRW.`;
   setNote(c, 'SK hynix and Samsung make most of the world’s memory, including the HBM stacked on AI accelerators; KOSPI is heavily weighted to both.');
   setSource(c, 'Yahoo Finance (000660.KS, 005930.KS, ^KS11, ^SOX)');
+}
+
+// ------------------------------------------------------------------ AI → Memory (Design plan 8)
+// The Bank of Japan's price indices for MOS memory chips: DRAM and flash together, in the currency of the contracts (mostly
+// US dollars), 2020 = 100; contract prices, monthly, not the daily spot price. Never call them a DRAM price or a TrendForce /
+// DRAMeXchange figure (licensed). Every figure in the notes is worked out live; leads come from the dashboard's own test.
+const MEM_SRC = 'Bank of Japan, Corporate Goods Price Index (MOS memory integrated circuits, contract-currency basis)';
+const MEM_WHAT = 'The Bank of Japan’s price index for memory chips, DRAM and flash together, in the currency of the contracts (mostly US dollars; 2020 = 100): contract prices, monthly, not the daily spot price. “Bought by Japan” is the import index, “sold by Japan” the export index.';
+const MEM_MAKERS = [['HYNIX', 'SK hynix'], ['SAMSUNG_EL', 'Samsung'], ['MICRON', 'Micron']];
+state.memView = 'idx'; state.memMaker = 'HYNIX'; state.memLead = '1';
+function renderMemPx(c) {
+  if (!has('JP_MEM_IMP')) return setEmpty(c, 'Memory chip prices arrive with the next data refresh.');
+  const yo = state.memView === 'yoy', L = [['JP_MEM_IMP', 'Bought by Japan (import prices)'], ['JP_MEM_EXP', 'Sold by Japan (export prices)']].filter(([id]) => has(id));
+  drawLines(c, L.map(([id, name]) => ({ name: yo ? name.replace(' prices)', ', % YoY)') : name, data: pts(yo ? yoyOf(id) : S[id], state.from, state.to) })),
+    yo ? { fmt: pctF1, axisFmt: v => fmtNum(v, 0) + '%', zero: true } : { fmt: v => fmtNum(v, 1), axisFmt: v => fmtNum(v, 0), hlines: [{ y: 100, label: '2020 = 100' }] });
+  const a = asOf(S.JP_MEM_IMP, state.latest), y = asOf(yoyOf('JP_MEM_IMP'), state.latest);
+  const lvl = a.v >= 100 ? `${fmtNum(a.v / 100, 1)} times their 2020 average` : `${fmtNum(100 - a.v, 0)}% less than their 2020 average`;
+  setNote(c, `Memory chips cost ${lvl} in ${monthLab(a.t)}${y ? `, ${pctF1(y.v)} on a year` : ''}. ` + MEM_WHAT);
+  setSource(c, MEM_SRC);
+}
+function renderMemLead(c) {
+  const m = MEM_MAKERS.find(x => x[0] === state.memMaker) || MEM_MAKERS[0];
+  if (!has(m[0], 'JP_MEM_IMP')) return setEmpty(c, 'Memory makers’ share prices arrive with the next data refresh.');
+  const a = [m[0], 'yoy', `${m[1]} share price, % YoY`], b = ['JP_MEM_IMP', 'yoy', 'Memory chip prices, % YoY'], pc0 = v => fmtNum(v, 0) + '%';
+  // decision 5: the link is dominated by the latest surge; say what it is without the last twelve months, at the lead shown
+  const st0 = ldBestLead(a[0], a[1], b[0], b[1]), k = state.memLead === '1' && st0 && st0.ok ? st0.k : 0;
+  const A = llSeries(a[0], a[1]), B = llSeries(b[0], b[1]), last = Math.max(...B.keys()), cut = addMonths(last, -12);
+  const r = llCorrAt(A, B, k, -Infinity, addMonths(cut, -k)), r0 = k ? llCorrAt(A, B, 0, -Infinity, cut) : null;
+  const p0 = asOf(S.JP_MEM_IMP, cut), p1 = asOf(S.JP_MEM_IMP, last), fold = p0 && p1 ? p1.v / p0.v : null;
+  const when = fold >= 1.5 ? `, when prices rose ${fmtNum(fold, 1)}-fold` : fold && fold <= 0.67 ? `, when prices fell by ${fmtNum((1 - fold) * 100, 0)}%` : '';
+  const tail = r == null ? '' : `Without the last twelve months${when}, the link is ${corrF(r)} ${k ? `at the same lead (${corrF(r0)} in the same month)` : 'in the same month'}.`;
+  const st = ldLeadPair(c, a, b, state.memLead === '1', `${m[1]}’s shares against the price of memory chips, both as % on a year: investors trade the memory cycle ahead of the contracts.`, { axisA: pc0, axisB: pc0 }, tail);
+  setSource(c, `Yahoo Finance (${{ HYNIX: '000660.KS', SAMSUNG_EL: '005930.KS', MICRON: 'MU' }[m[0]]}); ${MEM_SRC}; calculated`);
+  ldLeadLabel(c, st);
+}
+function renderMemKr(c) {
+  if (!has('JP_MEM_IMP', 'KR_EXP_YOY')) return setEmpty(c, 'Waiting for data.');
+  const pc0 = v => fmtNum(v, 0) + '%';
+  ldLeadPair(c, ['JP_MEM_IMP', 'yoy', 'Memory chip prices, % YoY'], ['KR_EXP_YOY', 'level', 'Korea exports, % YoY'], false,
+    'Chips are Korea’s largest export and most of them are memory, so memory prices show up in the value of Korea’s exports.', { fmtB: pctF1, axisA: pc0, axisB: pc0 });
+  setSource(c, `${MEM_SRC}; ${srcOf(['KR_EXP_YOY'])}`);
 }
 // Ramp vs OpenRouter
 function renderAiRamp(c) {
@@ -1852,7 +1894,10 @@ function aiExtraTiles() {
     tile(`${g} rent`, '$' + fmtNum(a.v, 2) + '/hr', y && a.t - y.t > 300 * DAY ? `${pctF1((a.v / y.v - 1) * 100)} since ${monthLab(y.t)}` : 'on-demand median', 'GetDeploying · ' + nice(a.t)); }
   if (has('VAST_H100')) { const a = asOf(S.VAST_H100, state.latest); tile('Vast H100 marketplace', '$' + fmtNum(a.v, 2) + '/hr', 'daily median', 'Vast.ai · ' + nice(a.t)); }
   if (has('KR_CHIP_EXP')) { const y = asOf(yoyOf('KR_CHIP_EXP'), state.latest); if (y) tile('Korea chip exports', pctF1(y.v) + ' YoY', '⚠ Comtrade, months behind', monthLab(y.t)); }
-  const hx = TICK && TICK_SYM['000660.KS']; if (hx) { const s = S[hx], a = asOf(s, state.latest), b = asOf(s, addMonths(a.t, -3)); if (b) tile('SK hynix, 3M', pctF1((a.v / b.v - 1) * 100), 'memory bellwether', nice(a.t)); }
+  if (has('JP_MEM_IMP')) { const s = S.JP_MEM_IMP, a = asOf(s, state.latest), y = asOf(yoyOf('JP_MEM_IMP'), state.latest), b = asOf(s, addMonths(a.t, -3));
+    if (y) tile('Memory chip prices', pctF1(y.v) + ' YoY', 'Bank of Japan index', monthLab(a.t));
+    if (b && b.t < a.t) tile('Memory prices, 3M', pctF1((a.v / b.v - 1) * 100), `index ${fmtNum(a.v, 0)} (2020 = 100)`, monthLab(a.t)); }
+  const hx = has('HYNIX') ? 'HYNIX' : TICK && TICK_SYM['000660.KS']; if (hx) { const s = S[hx], a = asOf(s, state.latest), b = asOf(s, addMonths(a.t, -3)); if (b) tile('SK hynix, 3M', pctF1((a.v / b.v - 1) * 100), 'memory bellwether', nice(a.t)); }
 }
 state.krLead = '0';
 
@@ -1902,6 +1947,11 @@ function buildChip() {
   makeCard(g, { key: 'chip_my', title: 'Malaysian tech vs the global chip cycle', wide: true, defaultRange: '3Y', render: renderChipMy });
   makeCard(g, { key: 'chip_korea', title: 'Korea chip exports vs KOSPI', defaultRange: '5Y', seg: { key: 'krLead', options: [['0', 'As measured'], ['2', 'Lead +2m']] }, render: renderChipKorea });
   makeCard(g, { key: 'chip_mem', title: 'Memory makers vs KOSPI and SOX', defaultRange: '1Y', render: renderChipMem });
+  // Design plan 8: AI → Memory
+  makeCard(g, { key: 'mem_px', title: 'Memory chip prices', defaultRange: '10Y', earliest: Date.UTC(2000, 0, 1), seg: { key: 'memView', options: [['idx', 'Index'], ['yoy', '% on a year']] }, render: renderMemPx });
+  makeCard(g, { key: 'mem_lead', title: 'Memory makers lead memory prices', defaultRange: 'MAX', earliest: Date.UTC(2005, 0, 1), seg: { key: 'memMaker', options: MEM_MAKERS },
+    seg2: { key: 'memLead', options: [['0', 'As measured'], ['1', 'Lead']] }, render: renderMemLead });
+  makeCard(g, { key: 'mem_kr', title: 'Memory prices and Korea’s exports', defaultRange: 'MAX', earliest: Date.UTC(2000, 0, 1), render: renderMemKr });
   makeCard(g, { key: 'ai_ramp', title: 'Business AI adoption (Ramp)', wide: true, defaultRange: '3Y', render: renderAiRamp });
   makeCard(g, { key: 'tm_share', title: 'Token spend and volume by maker', wide: true, range: false, seg: { key: 'tmView', options: [['now', 'Latest week'], ['trend', 'Weekly trend']] }, render: renderTmShare });
   makeCard(g, { key: 'ai_vendor', title: 'Who is winning, two ways', range: false, render: renderAiVendor });
@@ -3584,7 +3634,7 @@ function buildAI() {
 }
 function renderAI() {
   aiKpis(); aiExtraTiles();
-  ['ai_usage', 'ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr', 'ai_bench', 'ai_rev', 'ai_dc', 'ai_chips', 'ai_eq', 'chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_mem', 'ai_ramp', 'ai_vendor', 'ai_tokprice', 'ai_rampspend', 'ai_rampsize', 'tm_share', 'tm_premium', 'tm_models', 'gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok'].forEach(k => cards[k].render());
+  ['ai_usage', 'ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr', 'ai_bench', 'ai_rev', 'ai_dc', 'ai_chips', 'ai_eq', 'chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_mem', 'mem_px', 'mem_lead', 'mem_kr', 'ai_ramp', 'ai_vendor', 'ai_tokprice', 'ai_rampspend', 'ai_rampsize', 'tm_share', 'tm_premium', 'tm_models', 'gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok'].forEach(k => cards[k].render());
 }
 
 // ------------------------------------------------------------------ VALUATION
@@ -5042,6 +5092,7 @@ const LL_PAIRS = [
   ['PALM', 'yoy', 'MY_PLANT', 'yoy', 'Palm oil → Malaysian plantation stocks'],
   ['KR_CHIP_EXP', 'yoy', 'KOSPI', 'yoy', 'Korea chip exports → KOSPI'],
   ['KR_CHIP_EXP', 'yoy', 'SOX', 'yoy', 'Korea chip exports → SOX (chip stocks)'],
+  ['HYNIX', 'yoy', 'JP_MEM_IMP', 'yoy', 'SK hynix shares → memory chip prices'],   // Design plan 8
   ['BAA_10Y', 'level', 'LH_SPX', 'yoy', 'Credit spreads (Baa − 10Y) → S&P 500 (inverse)'],
   ['ISM_PMI', 'level', 'IPMAN', 'yoy', 'ISM manufacturing → factory output'],
   ['ISM_PMI', 'level', 'SRVPRD', 'yoy', 'ISM manufacturing → services payrolls'],
@@ -6494,10 +6545,10 @@ const SUBTABS = {
     ['Currency', ['#sa_my_fx', 'myrfx', 'myrtbl', 'fx_my']], ['Economy', ['mylead', 'mygrowth', 'mytrade', 'myprices', 'mymoney']]],
   sg: [['Equities', ['#sig_sg', 'eq_sg', 'br_hl_SG', 'br_trend_SG', 'br_table_SG']], ['Rates & bonds', ['#sa_sg_rates', 'sgrates', 'sgust', 'sghedge']], ['Currency', ['#sa_sg_fx', 'sneer', 'fx_sg']], ['Economy', ['sginfl', 'sggrowth']]],
   cn: [['Equities', ['#sig_cn', 'eq_cn']], ['Rates & bonds', ['#sa_cn_rates', 'cn_rates', 'cn_spread']], ['Currency', ['#sa_cn_fx', 'fx_cn']], ['Economy', ['cn_infl', 'cn_trade', 'cn_conf']]],
-  kr: [['Equities', ['#sig_kr', '#sa_kr_eq', 'kr_mkt', 'kr_lead']], ['Rates & bonds', ['#sa_kr_rates', 'kr_rates']], ['Currency', ['#sa_kr_fx', 'fx_kr']], ['Economy', ['kr_trade', 'kr_infl', 'kr_act']]],
+  kr: [['Equities', ['#sig_kr', '#sa_kr_eq', 'kr_mkt', 'kr_lead']], ['Rates & bonds', ['#sa_kr_rates', 'kr_rates']], ['Currency', ['#sa_kr_fx', 'fx_kr']], ['Economy', ['#sa_kr_econ', 'kr_trade', 'kr_infl', 'kr_act']]],
   tw: [['Equities', ['#sig_tw', '#sa_tw_eq', 'tw_mkt', 'tw_lead', 'tw_money']], ['Currency', ['#sa_tw_fx', 'fx_tw']], ['Economy', ['tw_trade', 'tw_growth', 'tw_infl']]],
   in: [['Equities', ['#sig_in', 'in_mkt', 'in_lead']], ['Rates & bonds', ['#sa_in_rates', 'in_rates', 'in_oil']], ['Currency', ['#sa_in_fx', 'fx_in']], ['Economy', ['in_infl', 'in_act']]],
-  ai: [['Adoption', ['ai_usage', 'ai_share', 'ai_hist']], ['Prices & cost', ['ai_frontier', 'ai_cpr']], ['Build-out', ['ai_bench', 'ai_rev', 'ai_dc', 'ai_chips']], ['AI stocks', ['ai_eq']], ['Business adoption', ['ai_ramp', 'ai_rampspend', 'ai_rampsize']], ['Token market', ['tm_share', 'ai_vendor', 'tm_premium', 'ai_tokprice', 'tm_models']], ['Compute prices', ['gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok']], ['Chip cycle', ['chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_mem']]],
+  ai: [['Adoption', ['ai_usage', 'ai_share', 'ai_hist']], ['Prices & cost', ['ai_frontier', 'ai_cpr']], ['Build-out', ['ai_bench', 'ai_rev', 'ai_dc', 'ai_chips']], ['AI stocks', ['ai_eq']], ['Business adoption', ['ai_ramp', 'ai_rampspend', 'ai_rampsize']], ['Token market', ['tm_share', 'ai_vendor', 'tm_premium', 'ai_tokprice', 'tm_models']], ['Compute prices', ['gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok']], ['Chip cycle', ['chip_rs', 'chip_kr', 'chip_my', 'chip_korea']], ['Memory', ['mem_px', 'mem_lead', 'chip_mem', 'mem_kr']]],
   valuation: [['Scorecard', ['val_table']], ['US equities', ['val_cape', 'val_fwd', 'val_erp']], ['Bonds, FX & global', ['val_tp', 'val_reer', 'val_stretch']]],
   posvol: [['Volatility', ['vol_ts', 'vol_x', 'vol_ratio', 'vol_ivrv']], ['Positioning (CFTC)', ['pos_table', 'pos_ext', 'pos_hist']], ['Sentiment', ['sent_fg', 'sent_aaii', 'sent_naaim', 'sent_table']]],
   stress: [['Stress composite', ['st_hist', 'st_heat', 'st_ofr']], ['Where everything stands', ['st_table']], ['Peak signposts', ['sg_grid', 'sg_share', 'sg_rules']], ['Uncertainty', ['unc_us', 'unc_global', 'unc_gpr']]],
@@ -6520,6 +6571,7 @@ function buildSeeAlso() {
   seeAlso('sa_mkt_cm', $('#cmGrid'), [['Palm oil vs Malaysian planters', 'my', 'Sectors'], ['Iron ore vs the Australian dollar', 'australia', 'Currency']]);
   seeAlso('sa_fi_sp', cards.sp_credit.root.parentElement, [['Euro periphery vs Germany', 'europe', 'Rates & bonds']]);
   seeAlso('sa_kr_eq', $('#krGrid'), [['Chip cycle (AI)', 'ai', 'Chip cycle'], ['What leads in Asia', 'asia', 'What leads']]);
+  seeAlso('sa_kr_econ', $('#krGrid'), [['Memory chip prices (AI)', 'ai', 'Memory']]);   // Design plan 8
   seeAlso('sa_tw_eq', $('#twGrid'), [['Chip cycle (AI)', 'ai', 'Chip cycle'], ['What leads in Asia', 'asia', 'What leads']]);
   seeAlso('sa_my_sec', $('#myGrid'), [['Malaysian tech in the chip cycle (AI)', 'ai', 'Chip cycle'], ['Commodities', 'markets', 'Commodities']]);
   for (const [t, cb] of [['my', 'BNM'], ['australia', 'RBA'], ['japan', 'BoJ'], ['europe', 'ECB'], ['us', 'Path vs dots']])
@@ -7333,6 +7385,7 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     'Token market': ['Anthropic share of token spend', 'Anthropic share of token volume', 'Ramp blended price', 'OpenRouter blended price', 'OpenRouter weekly tokens'],
     'Compute prices': ['H100 rent', 'H200 rent', 'B200 rent', 'Vast H100 marketplace'],
     'Chip cycle': ['Korea chip exports', 'SK hynix', 'AI equity basket'],
+    'Memory': ['Memory chip prices', 'Memory prices, 3M', 'SK hynix', 'Korea chip exports'],
   },
 };
 function fitTiles(tab) {
@@ -7478,8 +7531,8 @@ async function init() {
   const pill = $('#status');
   if (META.total) {
     pill.hidden = false;
-    pill.textContent = fredOk ? `${META.ok}/${META.total} series live` : `${META.ok}/${META.total} series · FRED pending`;
-    if (HEALTH && HEALTH.n_bad) { pill.textContent += ` · ${HEALTH.n_bad} stale`; pill.classList.add('warn'); }
+    pill.textContent = fredOk ? `${META.ok}/${META.total} live` : `${META.ok}/${META.total} · FRED pending`;   // one line in the menu's foot
+    if (HEALTH && HEALTH.n_bad) { pill.textContent += ` · ${HEALTH.n_bad} late`; pill.classList.add('warn'); }
     pill.style.cursor = 'pointer'; pill.addEventListener('click', () => setTab('health'));
     pill.title = 'Open Data health';
     const bad = Object.entries(META.status || {}).filter(([, v]) => v !== 'ok').map(([k, v]) => `${k}: ${v}`);

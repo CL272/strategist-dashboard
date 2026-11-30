@@ -22,6 +22,7 @@ const ALLOW = [
   ['alloc', 'Evidence board', 'rows'],           // Design plan 3: one grouped table of 13 assets (16 rows with the group rows)
   ['us', '*', 'first300'],                       // Design plan 2, Step 5: a group row sits above the sub-tab bar (limit 300px)
   ['regime', '*', 'first300'],
+  ['overview', 'Today', 'first300'],             // Design plan 8: the week in one sentence (a 21px headline) takes two lines on a busy week
 ];
 const allowed = (t, sub, rule) => ALLOW.some(([a, b, r]) => a === t && (b === '*' || b === sub) && r === rule);
 

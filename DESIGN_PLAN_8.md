@@ -322,6 +322,26 @@ The menu and its groups; region and country pages; card keys; the lead test's ru
 Jan 2000 and reads 472.2 for Oct 2026 (+309.5% on a year); the export index starts Jan 2010 and reads 332.5 (+392.6%); the
 three share series start on 3 Jan 2005.
 
+**Step 2 (30 Nov 2026).** AI → Memory, last on the page: "Memory chip prices" (`mem_px`, Index · % on a year, 10Y from 2000,
+dashed 100 line), "Memory makers lead memory prices" (`mem_lead`, SK hynix · Samsung · Micron, As measured · Lead),
+"Memory makers vs KOSPI and SOX" (`chip_mem`, moved from Chip cycle; it now reads the long share series, the ticker file
+only as a fallback) and "Memory prices and Korea’s exports" (`mem_kr`). Tiles: memory chip prices (% on a year), memory
+prices over 3 months, SK hynix (from the long series), Korea chip exports. `LL_PAIRS` has SK hynix → memory chip prices;
+Korea → Economy has a "See also" row to it. The AI bar holds nine sub-tabs without hiding any at 1440 and 1280, so the AI
+order waits for Step 3 as planned. Where the build differs from the plan:
+1. **The measured lead is 2 months, not 3**: SK hynix passes at 2 months (+0.91 against +0.82 in the same month, halves
+   +0.62 / +0.93) and at 3 (+0.90); the test picks 2. The planning figure (3 months, +0.77 in the same month) was measured on
+   Yahoo's raw time stamps rather than the pipeline's local trading dates. The card shows what the test finds, as the rules
+   require. Samsung: Lead +2m (+0.89 against +0.80); Micron: "moves together", drawn as measured.
+2. **The caveat**, worked out live: "Without the last twelve months, when prices rose 4.1-fold, the link is +0.63 at the
+   same lead (+0.53 in the same month)." Korea's exports: "Not a reliable lead … +0.64 at 2 months against +0.64 in the same
+   month", read as moving together.
+3. **Three header fixes the design check asked for once the data were refreshed** (all live faults, not caused by this
+   step): the Liquidity signal chips are shorter (full sentence on hover), so four stay on one line at 1440; the status
+   pill reads "1098/1103 live · 10 late" on one line, which brings the menu back under its 200px scroll limit; and
+   Strategist View → Today may start its first card at 300px (`first300`), because the week sentence, a 21px headline,
+   takes two lines on a busy week.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Bank of Korea DRAM and flash export prices, if a key can be had.
