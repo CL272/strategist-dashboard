@@ -85,6 +85,10 @@ YAHOO = [
     ("META",     "META",      "Meta",                 "Equities · AI",        "price", "USD"),
     ("SMH",      "SMH",       "Semiconductors ETF (SMH)", "Equities · AI",    "price", "USD"),
     ("SOX",      "^SOX",      "Philadelphia Semiconductor index (SOX)", "Equities · AI", "price", "USD"),
+    # Design plan 8: the memory makers with history from 2005 (the ticker file holds three years; the lead test needs twelve)
+    ("HYNIX",    "000660.KS", "SK hynix",             "Equities · AI",        "price", "KRW"),
+    ("SAMSUNG_EL", "005930.KS", "Samsung Electronics", "Equities · AI",       "price", "KRW"),
+    ("MICRON",   "MU",        "Micron Technology",    "Equities · AI",        "price", "USD"),
     # Bonds / credit (ETF total return proxies)
     ("TLT",      "TLT",       "UST 20Y+ (TLT)",       "Bonds & credit",       "price", "USD"),
     ("IEF",      "IEF",       "UST 7-10Y (IEF)",      "Bonds & credit",       "price", "USD"),

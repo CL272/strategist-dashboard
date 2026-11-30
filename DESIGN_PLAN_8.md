@@ -317,6 +317,11 @@ The menu and its groups; region and country pages; card keys; the lead test's ru
 6. **Guardrails**: the design check fails on `dup-fn` (a function declared twice across the page's scripts; it flags the old
    `port.js` at once) and `stuck` (a card still saying "Loading" after 8 seconds; it flags the old Playbook chart at once).
 
+**Step 1 (30 Nov 2026).** `JP_MEM_IMP` and `JP_MEM_EXP` in `BOJ_SERIES` (group "Macro · Chips"); `HYNIX`, `SAMSUNG_EL` and
+`MICRON` in the Yahoo list from 2005; `JP_MEM` in `LAG1`. Checked from the build session: the import index has 322 months from
+Jan 2000 and reads 472.2 for Oct 2026 (+309.5% on a year); the export index starts Jan 2010 and reads 332.5 (+392.6%); the
+three share series start on 3 Jan 2005.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Bank of Korea DRAM and flash export prices, if a key can be had.

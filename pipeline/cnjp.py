@@ -140,6 +140,10 @@ BOJ_SERIES = [
     ("JP_IMPPX_YOY",   "PR01", "PRCG20_2600000000%",   "Japan import prices YoY (yen basis)",         "%",   "Macro · Japan"),
     ("JP_MB_YOY",      "MD01", "MABS1AN11@",           "Japan monetary base YoY",                     "%",   "Macro · Japan"),
     ("JP_BOJ_ASSETS",  "BS01", "MABJMTA",              "Bank of Japan total assets",                  "JPY 100mn", "Macro · Japan"),
+    # Design plan 8: the Bank of Japan's price index for MOS memory integrated circuits (DRAM and flash together, contract
+    # currency, so mostly US dollars; 2020 = 100). Contract prices, monthly: never call it a DRAM or a TrendForce price.
+    ("JP_MEM_IMP",     "PR01", "PRCG20_2500850005",    "Memory chips: import price index (Japan, contract currency)", "idx", "Macro · Chips"),
+    ("JP_MEM_EXP",     "PR01", "PRCG20_2300550006",    "Memory chips: export price index (Japan, contract currency)", "idx", "Macro · Chips"),
 ]
 
 
