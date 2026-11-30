@@ -2,13 +2,11 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Open design work:** `DESIGN_PLAN_8.md` (planned 30 Nov 2026, waiting for the owner's go-ahead; seven steps, Step 0 first, one
-commit each; Step 0 repairs a live fault: `renderPbChart` is declared in both `more.js` and `port.js`, so the Playbook chart
-does not draw):
-AI → Memory from the Bank of Japan's memory-chip price index (DRAM and flash together; never a DRAM or TrendForce price),
-search that finds every series (`docs/find.json`, other names, a quick look, `tools/search-check.js`), seven small
-sections folded into their neighbours (and what is shown twice removed), and a finish pass (no cut-off text, words left and numbers right in tables, no
-axis bars on two-axis charts). No overhaul of pages and no new look.
+**Design plan 8** (`DESIGN_PLAN_8.md`, approved and built 30 Nov 2026, Steps 0 to 6, one commit each): repairs first (the
+Playbook chart, broken by a second `renderPbChart` in `port.js`; dead code; an honest note while Cboe refuses automated readers;
+late series checked against their sources), AI → Memory from the Bank of Japan's memory-chip price index, a light tidy of
+sections with what was shown twice removed, search that finds every series (with a quick look), and a finish pass (no cut-off
+text, words left and numbers right, no axis bars). No overhaul of pages and no new look. Its rules are folded into the list below.
 
 **Design plan 7** (`DESIGN_PLAN_7.md`, approved and built 27 Nov 2026, Steps 1 and 2, one commit each): US → Labour leads,
 factory overtime and the quits rate drawn and tested as a trailing 3-month average, with "As published" one click away; the
@@ -48,8 +46,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Pair half-width cards** side by side; use `wide` only for charts that need it, and avoid `tall`.
 - **Long lists are capped**: a table shows at most 16 rows at rest. Ranked tables use `capRows(tb, key)` ("Show all");
   lists people browse use view chips (Markets → Performance, Watchlist). Never dump hundreds of rows open.
-- **Tiles: at most 5 per sub-tab, one slim strip.** Pick them per sub-tab in `TILE_SETS` (label prefixes); `fitTiles` runs
-  after every render, falls back to the first five, and puts the full change and date in each tile's tooltip.
+- **Tiles: at most 5 per sub-tab, one slim strip.** Pick them per sub-tab in `TILE_SETS` (label prefixes, keyed by the
+  sub-tab labels as shown, i.e. after the merges); `fitTiles` runs after every render, falls back to the first five, and puts
+  the full change and date in each tile's tooltip. **Nothing ends in "…"** (Design plan 8): write a tile's second line in
+  about 20 characters, with any extra after " · "; `fitTileLines` drops trailing " · " parts that do not fit and hides a line
+  that still does not (the tooltip keeps it). Labels must fit at 1280 (about 22 characters). Design check: `cut`.
 - **Page frame (redesign, Nov 2026):** one sticky header row (`.pagebar`: title and section left; the greeting only on the
   Strategist View). The page-wide date bar was removed (owner, 19 Nov 2026): each card's range pill sets its dates, cards
   without their own `defaultRange` use 3Y; then the sub-tab bar (underlined text on one line, scrolls sideways, never
@@ -76,9 +77,14 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   from the series the card read (`idxLE`/`pts` record them), one date per frequency, with each series listed in the date's
   tooltip. Cards drawn from a data file rather than the series store get a date from `ASOF_FILES`; a render can also call
   `setAsOf(c, t)`. A card drawn outside `c.render` must call `showAsOf` itself (see `renderMktCharts`). Both go into CSV downloads.
-  Text columns in tables use class `l` so they
-  wrap; numbers never wrap. On phones the first table column stays put while the rest scrolls.
-- **Card headers stay quiet**: toggles (`seg`) are visible; everything else goes in the "⋯" menu (`c.menuEl`). A card
+  A long line never cuts a word (Design plan 8, `fitSource`, run by `showAsOf`, after each render and on resize): the date
+  drops trailing " · " parts, then the source names its publishers only (`srcPublishers`), then "+ n more"; a click, the "⋯"
+  menu and the CSV keep the full text. **Words left, numbers right**: text columns in tables use class `l` so they wrap;
+  `alignTables` (after every card render) marks any other column of mostly words `l la` (left, keeping its width; `cellKind`
+  counts dates and ranges such as "12–18 m" as words, "95th pct" and "+12bp" as numbers); design check `text-right`. A
+  number column shows "–" for a value not yet in (the reason on hover). On phones the first table column stays put.
+- **Card headers stay quiet**: toggles (`seg`) are visible; everything else goes in the "⋯" menu (`c.menuEl`); the focus and
+  "⋯" buttons show at a third strength at rest and in full on hover or keyboard focus, so headers line up. A card
   that needs two toggles (a "vs" picker plus "As measured / Lead") passes `seg2`; both sit in one `.tool-row` group, and
   `ldLeadLabel` writes the measured months on the lead button ("Best fit +Nm" when the link fails the test). The
   date range is the header pill (`range: false` for cards that follow the page range). Notes lead with one takeaway
@@ -106,13 +112,26 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   first three merge into one **Markets** sub-tab (Singapore: "Rates & currency"), keeping that order; `mergeMarkets`
   (`MARKETS_MERGE`) does it at start-up, each card there shows its asset class above the title (`CARD_CLASS`,
   `labelAssetCards`), the "See also" rows join (`mergeSeeAlso`), and old labels still work in `goSub` and in links
-  (`SUB_ALIAS`, `subIndexOf`; URLs carry `v=4`, older ones are mapped). Keep writing new cards into the asset-class
+  (`SUB_ALIAS`, `subIndexOf`; URLs carry `v=5`, older ones are mapped: `SUB_V3`, and `SUB_V4` for the five pages Design plan 8
+  tidied). Keep writing new cards into the asset-class
   lists in `SUBTABS`; the merge places them. A sub-tab should hold at least three cards.
 - **Markets-group pages (Markets, Fixed Income, Valuation, Positioning & Vol, Correlation) are cross-market tools**:
   tables and charts that compare places or asset classes. Anything about a single place lives on that place's page.
 - **One home per card.** A card is never shown in two places. Where a reader would look for it elsewhere, add a
   "See also" row at the top of that sub-tab (`seeAlso(id, grid, [[label, tab, sub], …])` in `buildSeeAlso`, then list
   `'#id'` first in the sub-tab). Theme pages stay whole (AI → Chip cycle keeps its Korea and Malaysia cards).
+- **Sections folded by Design plan 8** (owner's approval, 30 Nov 2026): AI reads usage, then supply: Adoption (with the two
+  price cards) · Business adoption · Token market · Compute prices · Build-out · Chip cycle (with the AI equity basket) ·
+  Memory; Signals "Track record & method"; Correlation "Matrix & shifts" holds the rolling correlation; Markets "Breadth &
+  trend" (one tile strip: the trend tiles go into `#brKpis`); Fixed Income "Curves & yields". Old labels work through
+  `TIDY_ALIAS` (merged into `SUB_ALIAS` at start-up). Shown once: one most-used-models card (the table on Token market), one
+  currency picker on Markets → Performance (the chart's), one Bund card per euro country (`y10_fr/it/es`, "Yields ·
+  Spread"), and the Fixed Income card is "Credit spreads by rating".
+- **AI → Memory** (Design plan 8): the Bank of Japan's price indices for MOS memory chips (`JP_MEM_IMP` from 2000, `JP_MEM_EXP`
+  from 2010; `BOJ_SERIES`, `PR01`): **DRAM and flash together, contract prices in the contracts' currency, monthly**; never call
+  them a DRAM price, a spot price or a TrendForce / DRAMeXchange figure. Memory makers' shares from 2005 (`HYNIX`, `SAMSUNG_EL`,
+  `MICRON`, Yahoo). Cards: `mem_px`, `mem_lead` (lead measured live with `ldLeadPair`; the note says what the link is
+  without the last twelve months), `chip_mem`, `mem_kr`. Bank of Korea DRAM-only prices need a resident's key: not built.
 - **Sidebar tree**: country pages are child buttons (`data-parent`) under their region (Asia ex-Japan: `my`, `sg`,
   `cn`, `kr`, `tw`, `in`; Europe: `de`, `fr`, `it`, `es`, `uk`, built from `EUC`). A new page id must be registered in `index.html` (button and panel),
   `TAB_TITLES`, the `renderTab` map, the `init` validation array, `SUBTABS`, `TILE_SETS`, and `loadTickers` if it uses
@@ -123,12 +142,19 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `sigDirLab`/`sigSide` (a rising yield reads as bearish for bonds) and state bearish odds as "down X%". `signals.py` writes
   `off_since` (first month off); rules with a record that ended in the last three months are the exit prompts in
   "Signals that just ended". The Strategist View shows them in two columns (`ov_signals`, sell-side first).
-  Signals are research prompts, never recommendations.
+  Signals are research prompts, never recommendations. A rule whose input has stopped (older than Data health allows:
+  `stopped` in `signals.py`, sharing `allowed_for` and `classify` with `health.py`) is not read on its frozen figure: it
+  shows "no recent data" (`no_recent`), logs nothing and keeps its record.
 - **Structured products** live in `docs/sp.js` (page), `docs/sp-model.js` (pricing maths, shared with the Monte Carlo worker
   `docs/sp-worker.js`) and `pipeline/structured.py` (data). Generic structure names only, never issuer or product brand
   names; every figure says "indicative … not a quote". The upfront commission (`comm`, owner's request 20 Nov 2026) is applied
   after pricing (`spWithComm`): the client pays 100 and only 100 − comm buys the note, so the note's coupon and participation
-  stay as priced while the client's yield, break-even, protection, payoff, back-test and "Worth today" are per 100 paid. Run `node tools/sp-check.js` after any change to the model or the
+  stay as priced while the client's yield, break-even, protection, payoff, back-test and "Worth today" are per 100 paid.
+  **Cboe refuses automated readers of its delayed option quotes** (since 19 Nov 2026; Design plan 8): do not try to get past
+  it. `structured.py` records `_meta.chain_last` and `chain_why`; while no chain is read the put/call card, the underlyings
+  table, the volatility-by-tenor card and the pricer say "Listed option prices unavailable since …" (date from the data,
+  `spChainLine`), Data health shows one line (`CBOE_CHAINS`), and `sp-check.js` skips the listed-price comparison (the
+  identities must still pass). Cboe's index histories (VIX1Y, SKEW, COR3M …) still read fine. Run `node tools/sp-check.js` after any change to the model or the
   surfaces: it checks identities and listed put prices (within 15%) and must pass before pushing. The owner's notes stay
   in the private vault (`sd-notes-v1`), never in the repository.
 - **Later packages** (Income menu, Playbook, earnings, model stress, credit cycle, gold, country funds) live in
@@ -304,20 +330,36 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   from `pipeline/rba.py` (RBA tables) and `pipeline/abs_au.py` (ABS Data API). The RBA's NAIRU and forecasts have no feed:
   after each Statement on Monetary Policy (Feb, May, Aug, Nov) update `RBA_SMP` in `pipeline/config.py`, including
   `asof`; data health flags it after 100 days. The lean rules in `AU_DRIVERS` are printed in the card's note: change both together.
-- New cards, sections and markets are found by search (Ctrl+K) automatically; give cards a real title at build time.
+- **Search** (Ctrl+K; Design plan 8) finds pages, sections, cards, markets and every series in the store ("Data": Enter opens
+  the card that draws it, or a **quick look**, one standard card in a dialog, when none does). Give cards a real title at build
+  time; other names go in one table, `SEARCH_ALIAS`, or on the card as `kw: [...]`. A passing design check writes
+  `docs/find.json` (each card's series and table rows): commit it with the code. Matching: every word must match; a whole
+  word beats the start of a word, which beats letters inside a word; exact names, then pages and sections, come first.
+  When a search comes up empty, add an alias or a `kw`, then a pair to `tools/search-check.js`.
 - **Before every push**: serve `docs/` and run `node tools/design-check.js`. It fails on height, tiles, rows, title
   wrapping, header controls, a wrapping sub-tab bar, the first card starting more than 260px down, and script errors;
   then repeats at phone width (390px: bar, first card within 380px, no sideways scroll, no squeezed titles).
   Since Design plan 2 it also fails on a lone half-width card (`lone`), a desktop sub-tab bar that hides tabs (`bar-hidden`),
   the Strategist View over 1,350px or the Weekly brief over 1,500px (at 1440 and 1280), and a brief that prints on more than
-  one A4 page. Deliberate exceptions are listed in its `ALLOW` table (`first300` for the two pages with a group row).
+  one A4 page. Deliberate exceptions are listed in its `ALLOW` table (`first300` for the two pages with a group row, and since
+  Design plan 8 for Strategist View → Today, whose week sentence takes two lines on a busy week).
   Since Design plan 3 it also fails on a menu list that scrolls more than 200px and on advice words on the Evidence board
-  (since Design plan 4 also on Allocation → Portfolio, since Design plan 6 with each tab of its right-hand card open). Model
-  checks run beside it when their code changes:
+  (since Design plan 4 also on Allocation → Portfolio, since Design plan 6 with each tab of its right-hand card open).
+  Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
+  share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
+  source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
+  Also before every push: `node tools/search-check.js` (81 queries reach their target in the first three, the quick look,
+  phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
+  links, each date-range choice, each "⋯" item, focus) and fails on a script error or a control that changes nothing (its
+  `ALLOW` lists the deliberate ones): run it for the pages a change touches, and in full (about 35 minutes) before a plan's
+  last push. Model checks run beside them when their code changes:
   `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`.
 - Theme: navy + red tokens in `docs/style.css` (inspired by UOB colours; never use UOB's name or logo; the site is
   public). Chart palette was validated with the dataviz palette checker; keep series colours from the tokens.
-- Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`).
+- Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`). The axis numbers carry each series'
+  colour (weight 600); there are no coloured axis bars (Design plan 8).
+- **The status pill** in the menu's foot reads "1098/1103 live · 10 late" on one line; its warning border shows only when a
+  data file failed or more than 2% of series are late (a few always are).
 
 ## Data and privacy
 
@@ -325,7 +367,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Licensed or private data: never scraped or shown**: S&P Global PMIs; Robinhood, JPMorgan and Vanda retail-flow data; the
   Redbook index; the Conference Board's consumer confidence index and its party split; Bloomberg's own indices and its
   excess-liquidity series; forward earnings; China's daily property sales, developers' sales, land sales and developer bond
-  prices (Wind, CRIC, CREIS). Where a free equivalent exists, the dashboard shows that and says what it is.
+  prices (Wind, CRIC, CREIS); TrendForce / DRAMeXchange memory prices. Where a free equivalent exists, the dashboard shows
+  that and says what it is.
 - The repository and site are public. Everything the owner writes (watchlist, saved portfolios, signal watch and dismiss,
   structured notes) goes through `pstore()`, which is the **private vault**
   (`docs/vault.js`) once it is set up: AES-256-GCM with a key derived from the owner's passphrase (PBKDF2-SHA-256,

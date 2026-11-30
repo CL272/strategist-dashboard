@@ -1,7 +1,7 @@
 # Design plan 8: memory chip prices under AI, search that finds every series, and a light tidy of sections
 
-**Status (30 Nov 2026): approved by the owner ("go with the defaults": all eight decisions as recommended) and being built,
-one commit per step, Step 0 first. See "As built" at the end.**
+**Status (30 Nov 2026): approved by the owner ("go with the defaults": all eight decisions as recommended) and built the
+same day, Steps 0 to 6, one commit each. See "As built" at the end.**
 Written after the owner asked: "check if there is any way to get DRAM prices and park it under the AI theme", and "do you
 think an overhaul of the tab / sections is necessary? … I want to keep it clean and professional, while making sure my
 data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a step changes a standing rule it says so.
@@ -396,6 +396,20 @@ compared at 1440). How:
 5. **Card headers**: the focus and "⋯" buttons show at a third strength at rest, full on hover or keyboard focus.
 6. **Status pill**: neutral unless a data file failed or more than 2% of series are late (today 10 of 1,123: neutral).
 7. **Design check**: `cut` (at 1440 on every sub-tab and again at 1280) and `text-right`.
+
+**Step 6 (30 Nov 2026).** `tools/click-check.js` is the planning crawler kept as a tool: every control on the pages named,
+then each date-range choice, "⋯" item and focus button on every card; prompts are answered "Click check", confirms declined;
+downloads, printing and new tabs are counted rather than performed. It fails on a script error or a control that changes
+nothing, except the five in its `ALLOW` list (Copy where the browser refuses the clipboard, Delete when the check declines the
+confirm, "＋ Add a holding" with its tab already open, the linked Inflation toggle, "Add note" with an empty form). First runs: AI, Allocation and Markets
+pass (159 controls, 515 date-range, menu and focus presses); the full run's result follows below. `CLAUDE.md` carries the plan's rules: the memory series and their wording, the folded sections and
+`TIDY_ALIAS`/`SUB_V4`/`v=5`, search (`find.json`, `SEARCH_ALIAS`, `kw`, the quick look), the finish rules, the Cboe note,
+signals on stopped inputs, the status pill, and in "Before every push" `dup-fn`, `stuck`, `cut`, `text-right`,
+`search-check.js` and `click-check.js`; the licensed list gains TrendForce / DRAMeXchange.
+
+**On the live site after the build (30 Nov 2026, 08:39 UTC run):** the memory indices and the three share series are in;
+Cboe is recorded as "refused" with the last read on 19 Nov; Data health lists 1 late line (`CBOE_CHAINS`) where it listed 13
+late and 1 missing; the two put/call signal rules read "no recent data" (2 of 124 rules).
 
 ## Later, if wanted (not in this plan's steps)
 
