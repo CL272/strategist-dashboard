@@ -24,7 +24,8 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from fetch import ARCHIVE_DIR, OUT, load_existing, unpack, write
+from fetch import ARCHIVE_DIR, EPOCH, OUT, load_existing, unpack, write
+from health import allowed_for, classify   # one rule for "this series has stopped", shared with Data health
 
 FILES = ["yahoo.json", "fred.json", "derived.json", "asia.json", "cbwatch.json", "korea.json", "taiwan.json", "gpu.json", "ramp.json", "leads.json", "structured.json"]
 HORIZONS = (1, 3, 6, 12)
@@ -97,6 +98,15 @@ def monthly(s: pd.Series, sid: str = "", now: pd.Timestamp | None = None) -> pd.
         m = m[~m.index.duplicated(keep="last")]
     full = pd.date_range(m.index.min(), m.index.max(), freq="ME")
     return m.reindex(full).ffill(limit=3)
+
+
+def stopped(sid: str, s: pd.Series, now: pd.Timestamp) -> str | None:
+    """The date of the last reading when a series is older than Data health allows (Design plan 8), else None. A rule that
+    reads a stopped series is not evaluated on its frozen last figure: it shows "no recent data" until the series resumes."""
+    if not len(s):
+        return None
+    days = ((s.index - EPOCH) // pd.Timedelta(days=1)).astype(int).tolist()
+    return str(s.index[-1].date()) if (now.normalize() - s.index[-1]).days > allowed_for(sid, classify(days)[1]) else None
 
 
 def chg(m, k):
@@ -537,7 +547,12 @@ def build(status: dict) -> None:
                     res["tier"] = DOWN.get(res["tier"], res["tier"])
                     res["downgrades"].append("failed out-of-sample")
                 active = res["on"] and res["best_h"] is not None and months_on is not None and months_on <= res["best_h"]
-                sigs.append(dict(id=r["id"], family=r["family"], name=r["name"], rule=r["rule"], inputs=r["inputs"], inputs_now=now_vals, share_prices=sp,
+                no_recent = {i: d for i in r["inputs"] if i in S for d in [stopped(i, S[i], now)] if d}
+                if no_recent:   # the track record stays; the current reading is not taken from a frozen figure
+                    res["on"], active, months_on = False, False, None
+                    for i, d in no_recent.items():
+                        now_vals[i] = [d, float(S[i].dropna().iloc[-1])]
+                sigs.append(dict(no_recent=no_recent, id=r["id"], family=r["family"], name=r["name"], rule=r["rule"], inputs=r["inputs"], inputs_now=now_vals, share_prices=sp,
                                  target=r["target"], target_name=NAMES.get(r["target"], r["target"]), dir=r["dir"], kind=r["kind"],
                                  revised=any(i.startswith("CLI_") or i == "REG_QUAD" for i in r["inputs"]),
                                  lags={i: lag_of(i) for i in r["inputs"]}, months_on=months_on, active=bool(active), moved=moved, **res))

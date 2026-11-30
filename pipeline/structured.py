@@ -64,12 +64,18 @@ BASKETS = [
 ]
 
 
+_CODES: dict[str, int] = {}   # last HTTP status per address (Design plan 8: to tell "refused" from "no answer")
+
+
 def _get(url, params=None, tries=2, timeout=60):
     for i in range(tries):
         try:
             r = requests.get(url, params=params, headers=UA, timeout=timeout)
+            _CODES[url] = r.status_code
             if r.status_code == 200:
                 return r
+            if r.status_code in (401, 403):   # refused: asking again will not help
+                return None
         except requests.RequestException:
             pass
         time.sleep(1.5 * (i + 1))
@@ -492,14 +498,23 @@ def build(status: dict) -> None:
               for pair, sym in FX_CHAINS.items() if sym in surfs}
         if len(rows) < 20:
             raise RuntimeError("too few underlyings")
+        # Design plan 8: say when the listed option prices stopped, and why. Since about 19 Nov 2026 Cboe answers automated
+        # readers of its delayed quotes with 403 (refused); the dashboard does not try to get past that.
+        n_chain = sum(1 for x in rows.values() if x.get("src") == "chain")
+        om = (old or {}).get("_meta") or {}
+        pc_last = ((old or {}).get("SP_PC_EQUITY") or {}).get("d") or [None]
+        refused = sum(1 for sym in chains_wanted if _CODES.get(CBOE_CHAIN.format(sym)) in (401, 403))
+        chain_last = date.today().isoformat() if n_chain else (om.get("chain_last") or (
+            (pd.Timestamp("1970-01-01") + pd.Timedelta(days=pc_last[-1])).date().isoformat() if pc_last[-1] is not None else None))
+        chain_why = "" if n_chain else ("refused" if refused >= len(chains_wanted) // 2 else "no answer")
         out = {"_meta": {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "tenors": TENORS, "mny": MNY, "barriers": BARRIERS,
-                         "horiz": HORIZ, "endk": ENDK, "ratio": round(ratio, 3), "n_chain": sum(1 for x in rows.values() if x.get("src") == "chain")},
+                         "horiz": HORIZ, "endk": ENDK, "ratio": round(ratio, 3), "n_chain": n_chain, "chain_last": chain_last, "chain_why": chain_why},
                "under": rows, "baskets": baskets, "earnings": er, "fx": fx, **idx}
         write("structured.json", out)
         H = {uid: {"d": [int((t - pd.Timestamp("1970-01-01")).days) for t in s.index], "v": [float(f"{v:.5g}") for v in s.values]} for uid, s in hist.items()}
         write("structured_hist.json", H)
         status["STRUCTURED"] = "ok"
-        print(f"  wrote {len(rows)} underlyings ({out['_meta']['n_chain']} with option prices)")
+        print(f"  wrote {len(rows)} underlyings ({n_chain} with option prices)" + ("" if n_chain else f"; option chains {chain_why} ({refused} of {len(chains_wanted)} refused), last read {chain_last}"))
     except Exception as e:
         print(f"  failed ({type(e).__name__}: {e}); kept previous")
         if old:

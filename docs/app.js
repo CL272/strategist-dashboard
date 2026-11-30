@@ -3926,7 +3926,6 @@ const AAII_AVG = { bull: 37.5, neut: 31.5, bear: 31.0 };   // AAII's published l
 function sentUpd(src) { const m = SENT && SENT.meta && SENT.meta[src]; if (!m) return 'Source not loaded';
   const d = m.fetched_utc ? nice(dayMs(m.fetched_utc.slice(0, 10))) : '–';
   return m.ok ? `Source last read ${d}` : `⚠ Source failed on the last try; last read ${d}`; }
-function sentStale(id, days) { const a = has(id) ? asOf(S[id], state.latest) : null; return a && state.latest - a.t > days * DAY; }
 function aaiiSpread() { if (!has('AAII_BULL', 'AAII_BEAR')) return null; return combine(S.AAII_BULL, S.AAII_BEAR, (a, b) => a - b, { label: 'AAII bulls − bears', unit: 'pts' }, 3 * DAY); }
 function sentRows() {
   const rows = [], at = (id, t) => has(id) ? asOf(S[id], t) : null;
@@ -4357,7 +4356,6 @@ function foldableGroups(tbody, table, foldDefault = null) {
   }
   wire(head, kids);
 }
-function foldAll(tbody, open) { tbody.querySelectorAll('tr.foldable').forEach(h => h.foldTo(open)); }
 function hexA(hex, a) {
   const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(x => x + x).join('') : h, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})`;
@@ -5495,7 +5493,7 @@ function renderSigTable(c) {
   if (!state.sigSel && L.length) state.sigSel = L[0].id;
   for (const x of L) { const st = x.best_h ? x.stats[String(x.best_h)] : null;
     tb.append(el('tr', { class: 'row' + (x.id === state.sigSel ? ' sel' : ''), style: 'cursor:pointer', title: x.rule + (x.revised ? ' · uses revised data' : '') + ' · click for detail', onclick: () => { state.sigSel = x.id; c.render(); cards.sig_detail.render(); } },
-      el('td', { text: x.name + (x.share_prices ? ' ⓢ' : ''), title: (x.share_prices ? 'Contains share prices (OECD leading index or the dashboard’s US leading index). ' : '') + sigOos(x) + sigWhy(x) }), el('td', { class: 'num ' + (x.on ? (x.dir > 0 ? 'up' : 'dn') : 'muted'), text: x.on ? (sigSide(x) > 0 ? '▲ ' : '▼ ') + (x.since ? 'on · ' + sinceF(dayMs(x.since)) : 'on') : 'off' }),
+      el('td', { text: x.name + (x.share_prices ? ' ⓢ' : ''), title: (x.share_prices ? 'Contains share prices (OECD leading index or the dashboard’s US leading index). ' : '') + sigOos(x) + sigWhy(x) }), sigNoData(x) ? el('td', { class: 'num muted', text: 'no recent data', title: sigNoData(x) }) : el('td', { class: 'num ' + (x.on ? (x.dir > 0 ? 'up' : 'dn') : 'muted'), text: x.on ? (sigSide(x) > 0 ? '▲ ' : '▼ ') + (x.since ? 'on · ' + sinceF(dayMs(x.since)) : 'on') : 'off' }),
       el('td', {}, sigChip(x.tier)), el('td', { class: 'num', text: x.best_h ? x.best_h + 'm' : '–' }),
       el('td', { class: 'num', text: st ? `${sigMove(x.kind, st.med)} · ${fmtNum(st.hit, 0)}% up · n${st.n}` : '–' }), el('td', { class: 'num muted', text: st ? `${sigMove(x.kind, st.base_med)} · ${fmtNum(st.base_hit, 0)}% up` : '–' })));
     csv.push([x.name, x.family, x.on, x.since || '', x.tier, x.best_h || '', st ? st.n : '', st ? st.med : '', st ? st.hit : '', st ? st.base_med : '', st ? st.base_hit : '']); }
@@ -5503,6 +5501,8 @@ function renderSigTable(c) {
   setNote(c, `${SIG.signals.length} rules. Best = the horizon (3, 6 or 12 months) where the record differs most from normal. "After signal" = median move of the target after the rule switched on, share of rises, number of times; "All months" = the same for every month in the period. Click a row for the detail. ⓢ = built on a leading index that contains share prices (circular with equity markets and revised after the fact), so graded down one tier.`);
   setSource(c, 'Dashboard signal engine; calculated');
 }
+// Design plan 8: a rule whose input has stopped (older than Data health allows) is not read on the frozen figure
+const sigNoData = x => { const n = Object.entries(x.no_recent || {}); return n.length ? `No recent data: ${n.map(([k, d]) => `${(S[k] && (S[k].short || S[k].label)) || k} last read ${nice(dayMs(d))}`).join('; ')}. The record stays; the rule is read again when the data resume.` : ''; };
 function renderSigDetail(c) {
   const x = SIG && sigById(state.sigSel); if (!x) return setEmpty(c, 'Pick a signal in the table.');
   c.root.querySelector('.card-head h2').textContent = x.name;
@@ -5511,7 +5511,8 @@ function renderSigDetail(c) {
   drawLines(c, [{ name: x.target_name, data: pts(t, state.from, state.to), extra: { markLine: { silent: true, symbol: 'none', lineStyle: { color: tok(x.dir > 0 ? '--pos' : '--neg'), type: 'dashed', width: 1 }, label: { show: false }, data: evs.map(d => ({ xAxis: d })) } } }],
     { fmt: v => fmtNum(v, isRatio(x.target) ? 3 : 2), axisFmt: v => fmtNum(v, isRatio(x.target) ? 2 : 0), endLabels: false });
   const rows = (SIG.horizons || [1, 3, 6, 12]).map(h => { const st = x.stats[String(h)]; return st ? `${h}m: ${sigMove(x.kind, st.med)} (middle half ${sigMove(x.kind, st.p25)} to ${sigMove(x.kind, st.p75)}), up ${fmtNum(st.hit, 0)}% vs ${fmtNum(st.base_hit, 0)}% normally; first half of history ${st.h1 == null ? '–' : sigMove(x.kind, st.h1)} vs normal, second ${st.h2 == null ? '–' : sigMove(x.kind, st.h2)}` : null; }).filter(Boolean);
-  const inputs = Object.entries(x.inputs_now || {}).map(([k, [d, v]]) => `${(S[k] && S[k].label) || k} ${fmtNum(v, 2)} (as known ${monthLab(dayMs(d))}${x.lags[k] ? `, ${x.lags[k]}-month publication delay applied` : ''})`).join('; ');
+  const inputs = Object.entries(x.inputs_now || {}).map(([k, [d, v]]) => (x.no_recent || {})[k] ? `${(S[k] && S[k].label) || k} ${fmtNum(v, 2)} (last reading ${nice(dayMs(d))}: no recent data, so the rule is not read now)`
+    : `${(S[k] && S[k].label) || k} ${fmtNum(v, 2)} (as known ${monthLab(dayMs(d))}${x.lags[k] ? `, ${x.lags[k]}-month publication delay applied` : ''})`).join('; ');
   setNote(c, `Rule: ${x.rule}. Dashed lines = past switch-ons. ${x.tier}${sigWhy(x)}. ${sigOos(x)} ${rows.join('. ')}. Latest inputs: ${inputs}.${x.revised ? ' Uses data that is revised after the fact, so the live record may be weaker.' : ''}`);
   setSource(c, 'Dashboard signal engine; ' + srcOf(x.inputs.filter(i => S[i])));
 }
@@ -5622,15 +5623,6 @@ async function loadTickers() {
   }
   addBasket('MY_PLANT', CM_PLANT, 'Malaysia plantation basket', 'MYR'); addBasket('MY_TECH', CHIP_MY, 'Malaysia tech basket', 'MYR'); buildMySectorBaskets();
   if (['overview', 'weekly', 'correlation', 'markets', 'ai', 'asia', 'my', 'sg', 'us'].includes(state.tab)) renderTab();
-}
-function tickerFromText(txt) {   // "$AAPL", "aapl", "1155.KL", "MYX:1155", "Maybank" -> S id or null
-  let t = (txt || '').trim().toUpperCase().replace(/^\$/, '');
-  const m = t.match(/^([A-Z]+):(.+)$/);
-  if (m) { const suf = { MYX: '.KL', KLSE: '.KL', SGX: '.SI', HKEX: '.HK', TSE: '.T', TYO: '.T', ASX: '.AX', KRX: '.KS', TWSE: '.TW' }[m[1]];
-    t = suf ? (m[1] === 'HKEX' && /^\d+$/.test(m[2]) ? m[2].padStart(4, '0') : m[2]) + suf : m[2]; }
-  if (TICK_SYM[t]) return TICK_SYM[t];
-  const hits = Object.values(TICK_SYM).filter(id => S[id].short.toUpperCase().includes(t));
-  return t.length >= 3 && hits.length === 1 ? hits[0] : null;
 }
 const WATCH_KEY = 'sd-watch-v1';
 function getWatch() { try { return JSON.parse(pstore().getItem(WATCH_KEY) || '[]'); } catch (e) { return state.watchMem || []; } }
@@ -5962,7 +5954,6 @@ function cbSpreadSeries(k, tid) {   // tenor rate minus policy rate, bp, daily
   const sp = combine(S[tid], S[C.policy], (a, b) => (a - b) * 100, { label: `${S[tid].label} − ${C.policyLab}`, unit: 'bp' }, 40 * DAY);
   cbSpread.set(key, sp); return sp;
 }
-function avgWindow(s, t, days) { let x = 0, n = 0; for (let i = 0; i < s.t.length; i++) if (s.t[i] <= t && s.t[i] > t - days * DAY) { x += s.v[i]; n++; } return n >= 20 ? x / n : null; }
 function cbStats(k, t = state.latest) {
   const C = CBS[k]; if (!has(C.policy)) return null;
   const p = asOf(S[C.policy], t), sp = cbSpreadSeries(k, C.head), a = sp && asOf(sp, t);
@@ -6331,7 +6322,6 @@ function buildFedPath() {
     source: 'FRED (DGS2, EFFR); recession shading NBER (USREC)', render: renderFp2y });
   for (const k of ['fp_table']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
 }
-function renderFedPath() { fpKpis(); ['fp_path', 'fp_years', 'fp_table', 'fp_bars', 'fp_hist', 'fp_2y'].forEach(k => cards[k].render()); }
 
 // ------------------------------------------------------------------ ECONOMIC CALENDAR
 let CAL = null;
@@ -6569,7 +6559,6 @@ function mergeMarkets() {   // runs once in init, after every script has added i
   for (const [tab, list] of Object.entries(SUB_MERGES)) for (const [name, labels] of list) mergeSubs(tab, name, labels, false);
   for (const x of SUBTABS.us) if (!x[2]) x[2] = 'Markets';   // two-level bars (Step 5): every sub-tab belongs to a group
   for (const x of SUBTABS.regime) if (['Household saving', 'PMIs & surveys'].includes(x[0])) x[2] = 'Surveys';
-  if (TILE_SETS.us) TILE_SETS.us['Inflation'] = ['CPI', 'Core PCE', '10Y breakeven', 'Prices paid', 'Asking rents'];
   for (const [tab, name] of Object.entries(MARKETS_MERGE)) {
     if (!SUBTABS[tab] || SUBTABS[tab].some(x => x[0] === name)) continue;
     mergeSubs(tab, name, name === 'Markets' ? ['Equities', 'Rates & bonds', 'Currency'] : ['Rates & bonds', 'Currency'], true);
@@ -7291,7 +7280,7 @@ const OLD_SUBS = {
 };
 // ---- tiles: at most 5 per sub-tab, chosen for that sub-tab (label prefixes, in order); no set = the first 5
 const TILE_MAX = 5;
-const TILE_SETS = {
+const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarkets: "Markets", "Rates & dollar", …)
   overview: { '*': ['Macro regime', 'Fed net liquidity', 'Stress composite', 'Equity breadth', 'US dollar'] },
   regime: {
     'Regime now': ['Confirmed regime', 'Growth momentum', 'Inflation momentum', 'Latest signal', 'Signal strength'],
@@ -7311,17 +7300,15 @@ const TILE_SETS = {
   us: {
     'Equities': ['S&P 500', 'US: above 200-day', 'UST 10Y', 'US dollar', 'GDPNow'],
     'Sectors & styles': ['S&P 500', 'US: above 200-day', 'UST 10Y', 'US dollar', 'GDPNow'],
-    'Rates & bonds': ['UST 2Y', 'UST 10Y', '10Y breakeven', 'Core PCE', 'US dollar'],
-    'Currency': ['US dollar', 'UST 2Y', 'UST 10Y', 'S&P 500'],
-    'Growth & jobs': ['Unemployment rate', 'Payrolls', 'GDPNow', 'Initial claims', 'S&P 500'],
-    'Inflation': ['CPI', 'Core PCE', '10Y breakeven', 'UMich 1Y expectations'],
+    'Rates & dollar': ['UST 2Y', 'UST 10Y', '10Y breakeven', 'Core PCE', 'US dollar'],
+    'Growth & recession': ['Unemployment rate', 'Payrolls', 'GDPNow', 'Initial claims', 'S&P 500'],
+    'Inflation': ['CPI', 'Core PCE', '10Y breakeven', 'Prices paid', 'Asking rents'],
     'ISM': ['ISM manufacturing', 'Manufacturing output', 'Services payrolls'],
     'Housing & consumer': ['Housing starts', 'Home prices', 'Mortgage rate', 'Consumer sentiment'],
-    'Recession watch': ['Sahm rule', 'Recession odds', 'GDPNow', 'Unemployment rate', 'Initial claims'],
   },
-  europe: { 'Countries compared': ['Euro Stoxx 50', 'ECB deposit rate', 'Euro HICP', 'Italy − Germany', 'EUR/USD'], 'Equities': ['Euro Stoxx 50', 'EUR/USD', 'ECB deposit rate', 'Italy − Germany', 'Euro HICP'], '*': ['ECB deposit rate', 'Euro HICP', 'Euro unemployment', 'Italy − Germany', 'EUR/USD'] },
-  japan: { 'Equities': ['Nikkei 225', 'USD/JPY', 'JGB 10Y', 'BoJ call rate', 'Japan core CPI'], '*': ['BoJ call rate', 'Japan core CPI', 'Tankan', 'JGB 10Y', 'USD/JPY'] },
-  australia: { 'Equities': ['ASX 200', 'AUD/USD', 'RBA cash rate', 'Australia 10Y', 'Trimmed-mean CPI'], '*': ['RBA cash rate', 'Trimmed-mean CPI', 'Unemployment rate', 'Australia 10Y', 'AUD/USD'] },
+  europe: { 'Countries compared': ['Euro Stoxx 50', 'ECB deposit rate', 'Euro HICP', 'Italy − Germany', 'EUR/USD'], 'Markets': ['Euro Stoxx 50', 'EUR/USD', 'ECB deposit rate', 'Italy − Germany', 'Euro HICP'], '*': ['ECB deposit rate', 'Euro HICP', 'Euro unemployment', 'Italy − Germany', 'EUR/USD'] },
+  japan: { 'Markets': ['Nikkei 225', 'USD/JPY', 'JGB 10Y', 'BoJ call rate', 'Japan core CPI'], '*': ['BoJ call rate', 'Japan core CPI', 'Tankan', 'JGB 10Y', 'USD/JPY'] },
+  australia: { 'Markets': ['ASX 200', 'AUD/USD', 'RBA cash rate', 'Australia 10Y', 'Trimmed-mean CPI'], '*': ['RBA cash rate', 'Trimmed-mean CPI', 'Unemployment rate', 'Australia 10Y', 'AUD/USD'] },
   asia: {
     'Across Asia': ['FBM KLCI', 'KOSPI', 'Taiwan Weighted', 'Nifty 50', 'USD/MYR'],
     'Asian FX': ['USD/MYR', 'USD/SGD', 'USD/KRW', 'USD/TWD', 'USD/INR'],

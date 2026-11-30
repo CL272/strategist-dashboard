@@ -1,6 +1,7 @@
 // Checks the structured-products model (docs/sp-model.js) before any coupon is shown. Run: node tools/sp-check.js
 // 1. textbook identities (put-call parity, barrier limits, Monte Carlo vs closed form)
-// 2. the model with the published surfaces reproduces listed 3-month put prices within 15% (docs/data/structured.json)
+// 2. the model with the published surfaces reproduces listed 3-month put prices within 15% (docs/data/structured.json);
+//    skipped when no listed prices were read
 const fs = require('fs'), path = require('path');
 const M = require('../docs/sp-model.js');
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); else console.log('  ok  ' + msg); };
@@ -37,6 +38,9 @@ for (const id of ['SPX', 'NDX', 'NVDA', 'AAPL', 'MSFT', 'TSLA', 'AMZN', 'GOLD'])
   ok(err <= 0.15, `${id}: listed ${days}-day put at ${(k * 100).toFixed(0)}%: market mid ${mid.toFixed(3)}%, model ${model.toFixed(3)}% (${(err * 100).toFixed(1)}% apart)`);
   n++;
 }
-ok(n >= 5, `${n} underlyings checked against listed prices (need at least 5)`);
+// Design plan 8: when no option chain could be read (Cboe refuses automated readers since 19 Nov 2026), there is nothing
+// listed to compare with: say so and skip the comparison; the identities above must still pass
+if (sd._meta.n_chain === 0) console.log(`  skipped: no listed prices (no option chain read${sd._meta.chain_last ? `; last read ${sd._meta.chain_last}` : ''}); the comparison runs again when they return`);
+else ok(n >= 5, `${n} underlyings checked against listed prices (need at least 5)`);
 if (fails.length) { console.log(`\nModel check FAILED (${fails.length}):\n- ` + fails.join('\n- ')); process.exit(1); }
 console.log('\nModel check passed.');

@@ -24,7 +24,12 @@ SLOW.update({k: 200 for k in ("MY_ALR", "MY_BR", "MY_FD12", "MY_M2", "MY_M3", "M
 SLOW.update({f"REER_{c}": 190 for c in ("USD", "EUR", "JPY", "CNY", "GBP", "SGD", "MYR", "KRW", "INR", "AUD", "IDR")})
 SLOW["ID_IP_YOY"] = 200
 SLOW["EPU_GLOBAL"] = 200   # global policy uncertainty is published about four months late
-SLOW.update({"MY_NR_DEBT": 230, "MY_FED_BAL": 230, "MY_FED_REV": 230, "MY_RESERVES": 75, "MY_MGS_2Y_M": 75, "MY_MGS_10Y_M": 75})   # BNM bulletin (Design plan 3)
+# BNM bulletin (Design plan 3; limits widened in Design plan 8 after checking the API on 30 Nov 2026): the monthly tables for a
+# month appear about two months after it (October on 30 Nov), table 3.7 about five months after the quarter (Q3 on 30 Nov) and
+# table 3.1, the federal finances, about six (Q2 on 15 Oct)
+SLOW.update({"MY_NR_DEBT": 260, "MY_FED_BAL": 300, "MY_FED_REV": 300, "MY_RESERVES": 100, "MY_MGS_2Y_M": 100, "MY_MGS_10Y_M": 100})
+# Bank Negara lists an interbank tenor only on days it traded: the 1-month and 6-month rates can go weeks without one
+SLOW.update({"MY_IB_1M": 35, "MY_IB_6M": 120})
 SLOW.update({k: 21 for k in ("GPR_DAILY", "GPR_MA30", "GPR_ACTS", "GPR_THREATS")})   # the daily GPR file is posted one to two weeks after the last day it covers
 SLOW["MMF_RETAIL"] = 50
 SLOW["UK_UNEMP"] = 170   # ONS labour data reach the OECD feed about four months after the month
@@ -50,8 +55,8 @@ def allowed_for(sid: str, default: int) -> int:
         return 400   # IMF soundness indicators arrive two to three quarters after the quarter
     if sid.startswith("MY_HH_"):
         return 200   # Bank Negara's household-loan figures reach data.gov.my about four months late
-    if sid.startswith("SAVA_"):
-        return 900   # OECD annual household saving: national accounts arrive one to two years after the year (stamped 1 Jan)
+    if sid.startswith("SAVA_"):   # OECD annual household saving, stamped 1 Jan: year Y arrives late in Y + 1 or in Y + 2, and
+        return 1600 if sid == "SAVA_CHN" else 1200   # stays the latest for a year after that (China a year later still)
     if sid.startswith(("SAVQ_", "SAVQN_")):
         return 290 if sid != "SAVQ_CHN" else 200   # OECD quarterly saving reaches the dashboard table about two quarters late
     return SLOW.get(sid, default)
@@ -87,6 +92,20 @@ def build_health(status: dict) -> dict:
             state = "stale" if age > allowed else ("kept previous" if st.startswith("stale") else ("missing" if st == "missing" else "ok"))
             rows.append({"id": sid, "label": s.get("label", sid), "source": s.get("source", ""), "file": fname, "freq": freq,
                          "last": last.isoformat(), "age_days": age, "allowed_days": allowed, "state": state})
+    # Design plan 8: when no option chain could be read, one line says so in place of the two put/call rows built from them
+    try:
+        meta = json.loads((OUT / "structured.json").read_text()).get("_meta") or {}
+        if meta and not meta.get("n_chain"):
+            pc = [r for r in rows if r["id"] in ("SP_PC_EQUITY", "SP_PC_INDEX")]
+            rows = [r for r in rows if r not in pc]
+            last = meta.get("chain_last") or (pc[0]["last"] if pc else "")
+            age = (today - datetime.strptime(last, "%Y-%m-%d").date()).days if last else None
+            why = {"refused": "Cboe refuses automated readers", "no answer": "Cboe did not answer"}.get(meta.get("chain_why"), "none read")
+            rows.append({"id": "CBOE_CHAINS", "label": f"Listed option prices: {why} (put/call ratios stopped; structured products use estimated volatility)",
+                         "source": "Cboe delayed quotes", "file": "structured.json", "freq": "daily", "last": last, "age_days": age,
+                         "allowed_days": 10, "state": "stale" if age is None or age > 10 else "ok"})
+    except Exception:
+        pass
     # the RBA Statement figures kept by hand in config.RBA_SMP (NAIRU, forecasts): refresh after each quarterly Statement
     try:
         from config import RBA_SMP

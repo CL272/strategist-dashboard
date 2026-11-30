@@ -214,8 +214,7 @@ SUB_PREV.australia = SUBTABS.australia.map(x => x[0] === 'Economy' ? 'Inflation 
 { const A = SUBTABS.australia, e = A.find(x => x[0] === 'Economy'); e[0] = 'Inflation & growth'; e[2] = 'Economy';
   A.push(['Labour market', ['au_nairu', 'au_tight', 'au_wages', 'au_lf'], 'Economy'], ['Housing & households', ['au_house_px', 'au_loans', 'au_hcredit', 'au_build', 'au_spend', 'au_buffers'], 'Economy']);
   const r = A.find(x => x[0] === 'Rates & bonds')[1]; r.splice(r.indexOf('#sa_australia_rates') + 1, 0, 'au_drivers'); }
-Object.assign(TILE_SETS.australia, { 'Rates & bonds': ['RBA cash rate', 'RBA drivers', 'Trimmed-mean CPI', 'Unemployment rate', 'Australia 10Y'],
-  'Labour market': ['Unemployment rate', 'RBA full-employment line', 'Underemployment', 'Wage growth', 'Participation'],
+Object.assign(TILE_SETS.australia, { 'Labour market': ['Unemployment rate', 'RBA full-employment line', 'Underemployment', 'Wage growth', 'Participation'],
   'Housing & households': ['New home loans', 'House prices', 'Household spending', 'Consumer sentiment', 'Mortgage rate'] });
 EXTRA_HOOKS.australia = [auTiles];
 // lead tests (Correlation → Lead-lag)

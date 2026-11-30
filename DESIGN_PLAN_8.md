@@ -1,6 +1,7 @@
 # Design plan 8: memory chip prices under AI, search that finds every series, and a light tidy of sections
 
-**Status (30 Nov 2026): planned, waiting for the owner's go-ahead. Seven steps (Step 0 first), one commit each.**
+**Status (30 Nov 2026): approved by the owner ("go with the defaults": all eight decisions as recommended) and being built,
+one commit per step, Step 0 first. See "As built" at the end.**
 Written after the owner asked: "check if there is any way to get DRAM prices and park it under the AI theme", and "do you
 think an overhaul of the tab / sections is necessary? … I want to keep it clean and professional, while making sure my
 data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a step changes a standing rule it says so.
@@ -286,6 +287,35 @@ A new sub-tab **Memory**, last on the AI page (appended, so no link moves in thi
 ## Do not change
 
 The menu and its groups; region and country pages; card keys; the lead test's rule; the vault; licensed-data rules.
+
+## As built
+
+**Step 0 (30 Nov 2026).**
+1. The four portfolio functions are `renderPoHold`, `renderPoChart`, `renderPoSrc`, `renderPoStress`; the Playbook's main
+   chart draws again (17 lines) on a fresh visit and after Portfolio has been opened.
+2. The five unused functions are deleted. The nine "stale" tile sets were not dead: `mergeSubs` copies them onto the merged
+   sections at start-up. They are now written under the names shown ("Rates & dollar", "Growth & recession", "Markets"), the
+   copies that were never used are gone, and the US "Inflation" set no longer needs its override in `mergeMarkets`. The tiles
+   on all 131 sub-tabs are the same as before (compared one by one).
+3. **Cboe**: not probed further. A request dressed as a browser to get past Cboe's refusal was itself refused in the build
+   session, and rightly: the block is deliberate, so the dashboard respects it. `structured.py` now notes each address's HTTP
+   status, stops asking on 401/403, and writes `_meta.chain_last` (last day a chain was read, carried between runs; until the
+   next run the page takes it from the end of the put/call series) and `_meta.chain_why` ("refused" or "no answer"). The
+   put/call card, the underlyings table, the volatility-by-tenor card and the pricer open their notes with "Listed option
+   prices unavailable since 19 Nov 2026: Cboe now refuses automated readers." Data health shows one line, `CBOE_CHAINS`, in
+   place of the two put/call rows. `sp-check.js` prints "skipped: no listed prices" and passes on the identities.
+4. **Signals**: a rule whose input is older than Data health allows (`stopped`, sharing `allowed_for` and `classify` with
+   `health.py`) is not read on the frozen figure: `no_recent` names the input and its last date, the rule is off, nothing is
+   logged, the track record stays, and the table shows "no recent data". On today's data this affects the two put/call
+   rules only (2 of 124).
+5. **Late series, checked against Bank Negara's API on 30 Nov**: none was a broken read. The 1-month interbank rate has not
+   been published since 17 Nov (the tenor did not trade; the 6-month rate has gone up to 155 days without one), and the
+   October bulletin (tables 3.8, 3.7 with Q3, 2.5) was posted at about 07:00 UTC on 30 Nov, after that morning's run. Limits
+   now: interbank 1M 35 days, 6M 120; bulletin monthly 100, table 3.7 260, table 3.1 300; OECD annual saving 1,200 days
+   (China 1,600). `MY_MGS_15Y` is dropped: Bank Negara's benchmark list has never had a 15-year line (checked on days from
+   2019 to 2026). The FINRA and Philadelphia Fed rows marked "kept previous" are within their limits and unchanged.
+6. **Guardrails**: the design check fails on `dup-fn` (a function declared twice across the page's scripts; it flags the old
+   `port.js` at once) and `stuck` (a card still saying "Loading" after 8 seconds; it flags the old Playbook chart at once).
 
 ## Later, if wanted (not in this plan's steps)
 

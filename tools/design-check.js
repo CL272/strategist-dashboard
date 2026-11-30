@@ -2,6 +2,7 @@
 // Usage: serve docs/ (e.g. `cd docs && python3 -m http.server 8765`), then `node tools/design-check.js [url]`.
 // Needs Playwright with Chromium. Exit code 1 when a rule is broken.
 const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
 
 const URL = process.argv[2] || 'http://localhost:8765/';
 const LIMITS = { height: 2300, tiles: 5, rows: 16, titleLines: 2, controls: 4, subtabBar: 48, firstCard: 260, phoneFirstCard: 380 };
@@ -24,6 +25,21 @@ const ALLOW = [
 ];
 const allowed = (t, sub, rule) => ALLOW.some(([a, b, r]) => a === t && (b === '*' || b === sub) && r === rule);
 
+// Design plan 8, Step 0 (dup-fn): the page's scripts share one global scope, so a function declared twice is silently replaced
+// by the later file (renderPbChart in port.js replaced the Playbook's, and its chart stopped drawing for five days)
+function dupFunctions() {
+  const DOCS = path.join(__dirname, '..', 'docs'), html = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8'), seen = {}, out = [];
+  for (const [, src] of html.matchAll(/<script src="([^"]+)"/g)) {
+    if (/^vendor\//.test(src) || !fs.existsSync(path.join(DOCS, src))) continue;
+    fs.readFileSync(path.join(DOCS, src), 'utf8').split('\n').forEach((line, i) => {
+      const m = line.match(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/); if (!m) return;
+      if (seen[m[1]]) out.push(`dup-fn: function ${m[1]} is declared in ${seen[m[1]]} and again in ${src}:${i + 1} (the later one replaces the first everywhere)`);
+      else seen[m[1]] = `${src}:${i + 1}`;
+    });
+  }
+  return out;
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -33,7 +49,7 @@ const allowed = (t, sub, rule) => ALLOW.some(([a, b, r]) => a === t && (b === '*
   await page.goto(URL + '#tab=overview');
   await page.waitForTimeout(6000);
   const tabs = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabs button[data-tab]:not([data-pin])')].map(b => b.dataset.tab))]);
-  const problems = [];
+  const problems = [...dupFunctions()];
   for (const t of tabs) {
     await page.evaluate(t => setTab(t), t);
     await page.waitForTimeout(700);
@@ -42,6 +58,14 @@ const allowed = (t, sub, rule) => ALLOW.some(([a, b, r]) => a === t && (b === '*
       if (subs.length > 1) {
         await page.evaluate(([t, i]) => { if (SUBTABS[t]) setSub(t, i); else { state.sub[t] = i; renderTab(); } }, [t, i]);
         await page.waitForTimeout(600);
+      }
+      // Design plan 8, Step 0 (stuck): a card still saying "Loading" after eight seconds is stuck
+      let stuck = [];
+      for (let w = 0; w <= 16; w++) {
+        stuck = await page.evaluate(t => [...document.querySelectorAll('#tab-' + t + ' .card')].filter(c => c.offsetParent)
+          .filter(c => [...c.querySelectorAll('.empty')].some(e => e.offsetParent && /^\s*Loading/i.test(e.textContent)))
+          .map(c => (c.querySelector('.card-head h2') || {}).textContent || '(untitled)'), t);
+        if (!stuck.length) break; await page.waitForTimeout(500);
       }
       const m = await page.evaluate(t => {
         const P = document.querySelector('#tab-' + t), vis = e => e.offsetParent !== null && !e.hidden;
@@ -64,6 +88,7 @@ const allowed = (t, sub, rule) => ALLOW.some(([a, b, r]) => a === t && (b === '*
         };
       }, t);
       const where = `${t} › ${subs[i]}`;
+      for (const title of stuck) if (!allowed(t, subs[i], 'stuck')) problems.push(`${where}: stuck: card "${title}" still says "Loading" after 8 seconds`);
       if (m.height > LIMITS.height) problems.push(`${where}: page is ${m.height}px tall (limit ${LIMITS.height})`);
       const cap = PAGE_CAPS[`${t}|${subs[i]}`]; if (cap && m.height > cap) problems.push(`${where}: page is ${m.height}px tall (Design plan 2 cap ${cap})`);
       if (m.tiles > LIMITS.tiles) problems.push(`${where}: ${m.tiles} tiles (limit ${LIMITS.tiles})`);

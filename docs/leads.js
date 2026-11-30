@@ -759,7 +759,9 @@ function renderSentPc(c) {
   if (!L.length) return setEmpty(c, 'Waiting for data.');
   drawLines(c, L.map(([id, n]) => ({ name: n, data: pts(S[id], state.from, state.to), extra: S[id].v.length < 3 ? { showSymbol: true, symbolSize: 7 } : {} })), { fmt: v => fmtNum(v, 2), axisFmt: v => fmtNum(v, 1), hlines: [{ y: 1, label: '1 = as many puts as calls' }], endLabels: false });
   const e = has('SP_PC_EQUITY') ? asOf(S.SP_PC_EQUITY, state.latest) : null, x = has('SP_PC_INDEX') ? asOf(S.SP_PC_INDEX, state.latest) : null, n = has('SP_PC_EQUITY') ? S.SP_PC_EQUITY.v.length : 0;
-  setNote(c, `${e ? `Puts per call traded: ${fmtNum(e.v, 2)} on single shares and ${x ? fmtNum(x.v, 2) : '–'} on index options (${nice(e.t)}).` : 'The dashboard’s own count starts with the next full run.'} `
+  const gone = spChainGone();   // Design plan 8: no option chain read (Cboe refuses automated readers)
+  setNote(c, (gone ? `${spChainLine()}The dashboard’s own count has stopped; CNN’s 5-day average carries on. ` : '')
+    + `${e ? `Puts per call traded: ${fmtNum(e.v, 2)} on single shares and ${x ? fmtNum(x.v, 2) : '–'} on index options (${nice(e.t)}).` : 'The dashboard’s own count starts with the next full run.'} `
     + 'A very high ratio means heavy buying of protection (fear), which has often come near market lows; a very low one means complacency. Index options are mostly hedges, so they run higher than single shares. '
     + `The dashboard began counting volumes from the Cboe option chains it already reads in November 2026 (${n} day${n === 1 ? '' : 's'} so far); a 10-day average and percentiles follow once there is enough history. Until then CNN’s 5-day average gives the longer view.`);
   setSource(c, 'Cboe (delayed) option volumes, summed by the dashboard; CNN Business Fear & Greed (put/call component)');
@@ -913,7 +915,7 @@ Object.assign(TILE_SETS.regime, { 'Global breadth & money': ['Leading indices ri
   U.splice(j + 1, 0, ['Inflation pipeline', ['inf_pipe', 'inf_rents', 'inf_paid'], 'Economy']); }
 Object.assign(TILE_SETS.regime, { 'Leading board': ['Tested leads improving', 'US growth & jobs leads', 'Inflation leads rising', 'Global & Asia leads', 'Market canaries'] });
 Object.assign(TILE_SETS.us, { 'Cycle sequence': ['Leading basket', 'Cyclical basket', 'Aggregate basket', 'Single-family permits', 'Months’ supply'],
-  'Labour leads': ['Overtime hours', 'Quits rate', 'Temp help jobs', 'Job postings', 'Continuing claims'], 'Inflation pipeline': ['Prices paid', 'Asking rents', 'Wage tracker', 'CPI', 'Core PCE'] });
+  'Labour leads': ['Overtime hours', 'Quits rate', 'Temp help jobs', 'Job postings', 'Continuing claims'] });
 function buildLeads() {
   setTimeout(() => loadLeads().then(() => { if (['weekly', 'overview', 'regime', 'us', 'asia', 'my', 'cn'].includes(state.tab)) renderTab(); }), 500);   // small file (~200 KB): loaded after the first page is drawn
   const rg = $('#regGrid');

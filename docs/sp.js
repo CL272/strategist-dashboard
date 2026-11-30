@@ -19,6 +19,14 @@ async function loadSP() {
   }).catch(() => { SPD = { under: {}, baskets: [], earnings: {}, fx: {}, _meta: {} }; return SPD; });
   return spLoading;
 }
+// Design plan 8: Cboe's delayed quotes refuse automated readers (since 19 Nov 2026). When no option chain was read, the cards
+// that would use listed prices say so, with the date of the last good read taken from the data (never typed).
+function spChainGone() {
+  const m = SPD && SPD._meta; if (!m || !('n_chain' in m) || m.n_chain) return null;
+  const pc = S.SP_PC_EQUITY, t = m.chain_last ? dayMs(m.chain_last) : pc && pc.t.length ? pc.t[pc.t.length - 1] : null;
+  return { t, why: m.chain_why === 'no answer' ? 'Cboe did not answer' : 'Cboe now refuses automated readers' };
+}
+const spChainLine = () => { const g = spChainGone(); return g ? `Listed option prices unavailable${g.t ? ` since ${nice(g.t)}` : ''}: ${g.why}. ` : ''; };
 async function loadSPH() {
   if (SPH) return SPH;
   if (!sphLoading) sphLoading = loadJSON('data/structured_hist.json').then(d => {
@@ -277,7 +285,7 @@ function renderSpScreen(c) {
   b.append(chips, el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table sp-screen' }, el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { text: h, class: i ? '' : 'l' })))), tb)));
   capRows(tb, 'sp_screen', 14);
   c.csv = csv;
-  setNote(c, `Ranked by premium per unit of risk (Score): the 3-month put 10% below spot as a yield a year (90% put/yr), divided by how often the price has touched 70% of a start level within 12 months (12M ≤70%). Pct = volatility percentile of 10 years; I − R = implied minus realised vol, points; Skew = 90%-strike vol minus at-the-money; 6M <80% = share of 6-month periods ending below 80%; Earn. = US earnings date inside 3 months (history since ${state.spView === 'index' ? '2006' : 'listing or 2006'}). est. = no listed options: implied vol estimated as realised × ${fmtNum(SPD._meta.ratio || 1.2, 2)} (the median ratio of names that have options), with the index skew shape. m = model price. * = realised-volatility percentile until a year of implied history has built up. Weekly closes understate daily barrier touches slightly. Click a row for its coupon grid. ` + SP_LBL);
+  setNote(c, (spChainGone() ? `${spChainLine()}Every volatility below is estimated from price history. ` : '') + `Ranked by premium per unit of risk (Score): the 3-month put 10% below spot as a yield a year (90% put/yr), divided by how often the price has touched 70% of a start level within 12 months (12M ≤70%). Pct = volatility percentile of 10 years; I − R = implied minus realised vol, points; Skew = 90%-strike vol minus at-the-money; 6M <80% = share of 6-month periods ending below 80%; Earn. = US earnings date inside 3 months (history since ${state.spView === 'index' ? '2006' : 'listing or 2006'}). est. = no listed options: implied vol estimated as realised × ${fmtNum(SPD._meta.ratio || 1.2, 2)} (the median ratio of names that have options), with the index skew shape. m = model price. * = realised-volatility percentile until a year of implied history has built up. Weekly closes understate daily barrier touches slightly. Click a row for its coupon grid. ` + SP_LBL);
   setSource(c, SPX_SRC_ALL + '; Nasdaq (earnings dates)');
 }
 function renderSpGrid(c) {
@@ -308,7 +316,7 @@ function renderSpTerm(c) {
     el('td', { class: 'num', text: pc1(x.surf[ti][i9] * 100) }), el('td', { class: 'num', text: pc1(x.surf[ti][i8] * 100) }),
     el('td', { class: 'num', text: '+' + fmtNum((x.surf[ti][i8] - x.surf[ti][i1]) * 100, 1) }), el('td', { class: 'num muted', text: ix && ix.surf ? pc1(ix.surf[ti][i1] * 100) : '–' }))));
   b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...['Tenor', 'ATM', '90%', '80%', 'Skew', ix ? 'Index ATM' : ''].map((h, i) => el('th', { text: h, class: i ? '' : 'l' })))), tb)));
-  setNote(c, `Implied volatility by tenor and strike for ${SP_SHORT(state.spSel)}${x.src === 'chain' ? '' : ' (estimated: no listed options)'}. Steeper skew = protection below the market costs more, so barrier notes pay more for deep barriers. Realised volatility over 3 months: ${pc1(x.rv3m)}; over a year: ${pc1(x.rv1y)}.`);
+  setNote(c, `${x.src === 'chain' ? '' : spChainLine()}Implied volatility by tenor and strike for ${SP_SHORT(state.spSel)}${x.src === 'chain' ? '' : spChainGone() ? ', estimated from price history' : ' (estimated: no listed options)'}. Steeper skew = protection below the market costs more, so barrier notes pay more for deep barriers. Realised volatility over 3 months: ${pc1(x.rv3m)}; over a year: ${pc1(x.rv1y)}.`);
   setSource(c, x.src === 'chain' ? `Cboe delayed option prices (${x.asof || ''})` : 'Estimated from Yahoo Finance prices');
 }
 function renderSpBaskets(c) {
@@ -502,7 +510,7 @@ function renderSpTerms(c) {
     b.append(el('p', { class: 'muted small', text: f.kind === 'eln' ? 'Coupon after margin by strike (rows) and tenor (columns)' : 'Coupon after margin by strike (rows) and knock-in (columns)' }),
       el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, el('th', { class: 'l', text: 'Strike' }), ...cols.map(cv => el('th', { text: f.kind === 'eln' ? cv + 'M' : 'KI ' + cv + '%' })))), tb));
   }
-  setNote(c, `${R.note} Rates: ${R.rsrc}, ${pc2(R.r * 100)} for the tenor; note currency ${R.ccy}.${R.comm ? ` Upfront commission ${cm}%: the client pays 100 and ${inNote} buys the note; coupons and protection apply to the ${inNote}, so the client's yield and break-even are worse than the note's.` : ''}${R.est ? ' Uses an estimated volatility (no listed options): treat as a rough guide.' : ''} ${SP_LBL}`);
+  setNote(c, `${R.est ? spChainLine() : ''}${R.note} Rates: ${R.rsrc}, ${pc2(R.r * 100)} for the tenor; note currency ${R.ccy}.${R.comm ? ` Upfront commission ${cm}%: the client pays 100 and ${inNote} buys the note; coupons and protection apply to the ${inNote}, so the client's yield and break-even are worse than the note's.` : ''}${R.est ? ` Uses an estimated volatility${spChainGone() ? '' : ' (no listed options)'}: treat as a rough guide.` : ''} ${SP_LBL}`);
   setSource(c, 'Model: Black-Scholes with the implied vol at the strike or barrier; Monte Carlo for autocallables and worst-of notes; ' + SPX_SRC_ALL);
 }
 // payoff at maturity against the worst underlying's final level

@@ -235,7 +235,7 @@ function poStepper(id, w, onSet) {
   const b = (t, lab, d) => el('button', { type: 'button', text: t, 'aria-label': `${lab} ${poLabel(id)}`, title: `${lab}: one point`, onclick: () => onSet(Math.min(100, Math.max(0, Math.round((w + d) * 10) / 10))) });
   return el('span', { class: 'po-step' }, b('−', 'Less', -1), i, b('+', 'More', 1));
 }
-function renderPbHold(c) {   // key idea_model (kept from the old Model portfolio card): the holdings, edited as a draft
+function renderPoHold(c) {   // key idea_model (kept from the old Model portfolio card): the holdings, edited as a draft
   if (poWait(c)) return;
   const R = poCompute(), p = R.p, b = htmlBody(c), work = poWorkRows(p), saved = poScaledRows(p.rows), sb = poScaled(p.bench.rows);
   const w0 = id => (saved.find(r => r[0] === id) || [, 0])[1], w1 = id => (work.find(r => r[0] === id) || [, 0])[1], locks = p.locks || [];
@@ -278,7 +278,7 @@ function renderPbHold(c) {   // key idea_model (kept from the old Model portfoli
     + `− and + move a weight one point; type a weight to one decimal (Enter keeps it, Esc cancels). The difference comes from the other holdings as chosen under the table, so the total stays 100%; a locked holding is left alone. Every change is a draft, shown as was → now, until you press Save. Active = the portfolio's weight minus the benchmark's, in points, with the benchmark's weight beneath ("of 60").${thin}`);
   setSource(c, 'Your weights, kept in your private vault once it is set up'); poAsOf(c, st ? st.to : null);
 }
-function renderPbChart(c) {   // key idea_modelchart; with a draft, the saved portfolio is the dashed line
+function renderPoChart(c) {   // key idea_modelchart; with a draft, the saved portfolio is the dashed line
   if (poWait(c)) return;
   const R = poCompute(), p = R.p; if (!R.st) return poEmpty(c, R.reason || 'Waiting for data.');
   const st = R.st, s0 = R.st0, d = R.A.dates, view = state.poView, dash = { lineStyle: { type: 'dashed', width: 1.5 } };
@@ -305,7 +305,7 @@ function renderPbChart(c) {   // key idea_modelchart; with a draft, the saved po
   c.csv = [['Week to', 'Portfolio (= 100 at start)', 'Benchmark (= 100 at start)', ...(s0 ? ['Portfolio as saved (= 100 at start)'] : [])], ...d.map((t, i) => [iso(t), st.cumP[i].toFixed(3), st.cumB[i].toFixed(3), ...(s0 ? [s0.cumP[i].toFixed(3)] : [])])];
   setSource(c, PO_SRC); poAsOf(c, st.to);
 }
-function renderPbSrc(c) {   // where the tracking error comes from; with a draft, each share as saved → with your changes
+function renderPoSrc(c) {   // where the tracking error comes from; with a draft, each share as saved → with your changes
   if (poWait(c)) return;
   const R = poCompute(); if (!R.st) return poEmpty(c, R.reason || 'Waiting for data.');
   const st = R.st, s0 = R.st0, rows = R.ids.map((id, i) => ({ id, act: st.active[i], sh: st.share[i], sh0: s0 ? s0.share[i] : null })).filter(r => Math.abs(r.act) > 1e-9 || (r.sh0 != null && Math.abs(r.sh0) > 0.05) || Math.abs(r.sh) > 0.05).sort((a, b) => b.sh - a.sh);
@@ -325,7 +325,7 @@ function renderPbSrc(c) {   // where the tracking error comes from; with a draft
     + ` Share = the holding's active weight times its covariance with the whole gap, over the tracking error squared; the shares sum to 100%. ${R.yrs ? R.yrs + '-year' : 'Whole'} window, weekly returns.`);
   setSource(c, PO_SRC); poAsOf(c, st.to);
 }
-function renderPbStress(c) {   // key idea_stress (moved from the old model portfolio, WP47): past sell-offs and where the risk sits; reads the draft
+function renderPoStress(c) {   // key idea_stress (moved from the old model portfolio, WP47): past sell-offs and where the risk sits; reads the draft
   if (poWait(c)) return;
   const R = poCompute(), p = R.p, rows = poWorkRows(p).filter(([, w]) => +w > 0.005), b = htmlBody(c);
   setCount(c, p.draft ? 'with your changes' : '');
@@ -427,11 +427,11 @@ function poHook() {   // only while a portfolio sub-tab is open: nothing to load
   poBar(); poTiles(); poChangesBar();
 }
 function buildPortfolio(g) {
-  makeCard(g, { key: 'idea_model', title: 'Holdings', range: false, render: renderPbHold });
+  makeCard(g, { key: 'idea_model', title: 'Holdings', range: false, render: renderPoHold });
   makeCard(g, { key: 'po_side', title: 'Change or compare', range: false, render: renderPoSide });
-  makeCard(g, { key: 'idea_modelchart', title: 'Portfolio vs benchmark', range: false, seg: { key: 'poView', options: [['value', 'Value'], ['gap', 'Gap'], ['te', 'Rolling TE']] }, render: renderPbChart });
-  makeCard(g, { key: 'po_src', title: 'Where the tracking error comes from', range: false, render: renderPbSrc });
-  makeCard(g, { key: 'idea_stress', title: 'Stress test and risk', wide: true, range: false, render: renderPbStress });
+  makeCard(g, { key: 'idea_modelchart', title: 'Portfolio vs benchmark', range: false, seg: { key: 'poView', options: [['value', 'Value'], ['gap', 'Gap'], ['te', 'Rolling TE']] }, render: renderPoChart });
+  makeCard(g, { key: 'po_src', title: 'Where the tracking error comes from', range: false, render: renderPoSrc });
+  makeCard(g, { key: 'idea_stress', title: 'Stress test and risk', wide: true, range: false, render: renderPoStress });
   for (const k of ['idea_model', 'po_side', 'po_src', 'idea_stress']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
 }
 SUB_ALIAS.alloc = { ...(SUB_ALIAS.alloc || {}), 'Model portfolio': 'Portfolio', 'Add a fund': 'Portfolio' };   // old links, the Idea log mapping, and Add a fund (folded into Portfolio, Design plan 6)

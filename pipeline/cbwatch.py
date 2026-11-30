@@ -100,14 +100,14 @@ def bnm_interbank(old: dict) -> dict[str, pd.Series]:
 # Malaysian Treasury bill yields (owner's request, 23 Nov 2026): Bank Negara's API, gov-sec-yield?date=YYYY-MM-DD
 # ("short-terms_bills", from Jan 2019, one trading day per call). Each run reads recent days first, then a weekly sample of
 # older days, then the rest, within a budget; days with no trading (holidays) are remembered so they are not asked again.
-# The same call carries the MGS benchmark closes ("malaysian_government_securities": 3Y, 5Y, 7Y, 10Y, 15Y, 20Y, 30Y; no 2Y
-# benchmark), kept as MY_MGS_* (owner's request, 23 Nov 2026). Days read before the MGS were added are read again.
+# The same call carries the MGS benchmark closes ("malaysian_government_securities": 3Y, 5Y, 7Y, 10Y, 20Y, 30Y; no 2Y and no
+# 15Y benchmark: Bank Negara's list has never carried a 15Y, checked 30 Nov 2026 on days from 2019 to 2026), kept as MY_MGS_* (owner's request, 23 Nov 2026). Days read before the MGS were added are read again.
 BNM_GSY = "https://api.bnm.gov.my/public/gov-sec-yield"
 BILL_TENORS = [("3M", "up to 3 months", "up_to_three_month"), ("6M", "3 to 6 months", "above_three_to_six_month"),
                ("12M", "6 to 12 months", "above_six_to_twelve_month")]
 BILL_START = "2019-01-02"
 BILL_MAX_CALLS = 600   # about 3 KB and ~1.2 s each, four at a time: ~3 minutes while the history fills in, then a few calls a day
-MGS_TENORS = ["3Y", "5Y", "7Y", "10Y", "15Y", "20Y", "30Y"]
+MGS_TENORS = ["3Y", "5Y", "7Y", "10Y", "20Y", "30Y"]
 
 
 def _bill_day(day: str):

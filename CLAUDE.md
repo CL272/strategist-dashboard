@@ -176,8 +176,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `gov-sec-yield?date=` ("short-terms_bills", from Jan 2019) into `MY_MTB_3M/6M/12M`, up to 200 days per full run (recent
   days, then a weekly sample, then the rest; holidays remembered in `no_trading`). Central banks → BNM's spread card adds
   the 3M bill − OPR and its premium in the three months after the last OPR move (`billPremium`).
-  The same call carries the **MGS benchmark closes** (`MY_MGS_3Y/5Y/7Y/10Y/15Y/20Y/30Y`; "0.00" = not traded, dropped;
-  no 2Y benchmark exists). Days read before MGS were added are read again (four calls at a time, 600 per full run).
+  The same call carries the **MGS benchmark closes** (`MY_MGS_3Y/5Y/7Y/10Y/20Y/30Y`; "0.00" = not traded, dropped;
+  no 2Y or 15Y benchmark exists in Bank Negara's list). Days read before MGS were added are read again (four calls at a time, 600 per full run).
   Malaysia → Rates & bonds: "MGS yields" (`my_mgs`) and "Rate gap vs USD/MYR" (`my_gap`: US 3Y − MGS 3Y, 10Y − MGS 10Y,
   "2Y (monthly)" = US 2Y at month-end − the bulletin's MGS 2Y (`MY_MGS_2Y_M`), or US 2Y − OPR, with the level correlation
   over the shown range in the note).
