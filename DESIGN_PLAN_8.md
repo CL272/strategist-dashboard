@@ -342,6 +342,22 @@ order waits for Step 3 as planned. Where the build differs from the plan:
    Strategist View → Today may start its first card at 300px (`first300`), because the week sentence, a 21px headline,
    takes two lines on a busy week.
 
+**Step 3 (30 Nov 2026).** As planned: AI reads Adoption · Business adoption · Token market · Compute prices · Build-out ·
+Chip cycle · Memory (Adoption holds the two price cards, Chip cycle the AI equity basket); Signals → "Track record & method";
+Correlation → "Matrix & shifts" holds the rolling correlation; Markets → "Breadth & trend"; Fixed Income → "Curves & yields".
+Six fewer sub-tabs (with Memory, 131 → 126 on the plan's count; 122 entries in `SUBTABS`). Heights at 1440 and at 1280:
+Adoption 1,722, Chip cycle 2,100, Track record & method 1,391 (1,433), Matrix & shifts 1,602, Breadth & trend 1,910,
+Curves & yields 1,696, the France, Italy and Spain Markets sections 1,326; none over budget, so no pair was left apart.
+Shown twice, now once: the "Most-used models this week" bars are gone (the table on Token market stays); Markets →
+Performance has one currency picker (the chart's, which sets the table too); France, Italy and Spain have one card,
+"… : 10Y vs the Bund" (key `y10_*` kept), with "Yields · Spread" and the spread's level and 20-year percentile in its note;
+the Fixed Income card is "Credit spreads by rating". Breadth & trend shows one tile strip: the trend tiles now go into the
+breadth strip and `TILE_SETS.markets` picks five (Malaysia, Singapore and US above their 200-day, equity indices above
+theirs, assets in an uptrend). Old labels go through `TIDY_ALIAS` (merged into `SUB_ALIAS` at start-up); links carry `v=5`;
+links with `v=4` or `v=3` and a numeric sub on the five pages are read through `SUB_V4`. Checked: `#tab=ai&sub=3&v=4` opens
+Chip cycle, `#tab=ai&sub=1&v=4` Adoption, `#tab=markets&sub=1&v=4` and `sub=2` Breadth & trend, `#tab=markets&sub=6&v=4`
+Watchlist, `#tab=ai&sub=8&v=4` Memory; `goSub` with each of the seven old labels lands on its new section.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Bank of Korea DRAM and flash export prices, if a key can be had.

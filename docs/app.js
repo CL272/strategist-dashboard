@@ -2615,7 +2615,7 @@ function buildFixedIncome() {
   makeCard(g, { key: 'real', title: 'US real yields & breakeven', sub: 'TIPS real par yields and 10Y breakeven inflation, %.', source: 'US Treasury', render: renderReal });
   makeCard(g, { key: 'diff', title: 'Rate differentials vs FX', wide: true, tall: true, source: 'US Treasury, MOF Japan, ECB, Yahoo Finance',
     seg: { key: 'fiDiff', options: [['JP', 'US − Japan vs USD/JPY'], ['EA', 'US − Euro vs EUR/USD']] }, render: renderDiff });
-  makeCard(g, { key: 'sp_credit', title: 'Credit spreads', wide: true, defaultRange: '3Y', seg: { key: 'spSet', options: Object.entries(SP_SETS).map(([k, v]) => [k, v.lab]) }, render: renderSpCredit });
+  makeCard(g, { key: 'sp_credit', title: 'Credit spreads by rating', wide: true, defaultRange: '3Y', seg: { key: 'spSet', options: Object.entries(SP_SETS).map(([k, v]) => [k, v.lab]) }, render: renderSpCredit });
   makeCard(g, { key: 'sp_ladder', title: 'Rating ladder', range: false, render: renderSpLadder });
   makeCard(g, { key: 'sp_table', title: 'Where spreads stand', range: false, render: renderSpTable });
   makeCard(g, { key: 'sp_eq', title: 'High-yield spreads vs stocks', defaultRange: '3Y', render: renderSpEq });
@@ -3537,12 +3537,6 @@ function aiKpis() {
     tile('AI equity basket, YTD', sign(bk) + fmtNum(Math.abs(bk) * 100, 1) + '%', `S&P 500 ${sign(sp)}${fmtNum(Math.abs(sp) * 100, 1)}%`, 'equal-weight, 8 stocks');
   }
 }
-function renderAiUsage(c) {
-  const o = AI && AI.openrouter; if (!o || !o.week || !o.week.length) return setEmpty(c, 'Waiting for OpenRouter data (next daily run).');
-  c.subEl.textContent = `Tokens processed through OpenRouter in the week to ${o.week_date}, top 20 models. OpenRouter is one marketplace (mostly developers and apps), not the whole AI market.`;
-  hbar(c, o.week.map(r => ({ name: r.name, v: r.tokens, tip: `${r.org} · input $${r.price_in != null ? fmtNum(r.price_in, 3) : '–'}/M · ${r.cpr_cents != null ? fmtNum(r.cpr_cents, 2) + '¢ per request' : ''}` })), { valFmt: fmtTok, label: 'Model' });
-  setSource(c, OR_SRC);
-}
 function renderAiShare(c) {
   const o = AI && AI.openrouter; if (!o || !o.week || !o.week.length) return setEmpty(c, 'Waiting for OpenRouter data.');
   const by = {}; let tot = 0; for (const r of o.week) { by[r.org] = (by[r.org] || 0) + r.tokens; tot += r.tokens; }
@@ -3598,7 +3592,6 @@ function epochLines(c, obj, { fmt, axisFmt, log = false, dashed = {} }) {
 function buildAI() {
   const g = $('#aiGrid');
   g.append(el('h3', { class: 'section', text: 'Adoption: who is using what (OpenRouter)' }));
-  makeCard(g, { key: 'ai_usage', title: 'Most-used models this week', range: false, render: renderAiUsage });
   makeCard(g, { key: 'ai_share', title: 'Share by model maker', range: false, render: renderAiShare });
   makeCard(g, { key: 'ai_hist', title: 'Token volume and price paid over time', wide: true, render: renderAiHistory });
   g.append(el('h3', { class: 'section', text: 'Prices and cost per task' }));
@@ -3634,7 +3627,7 @@ function buildAI() {
 }
 function renderAI() {
   aiKpis(); aiExtraTiles();
-  ['ai_usage', 'ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr', 'ai_bench', 'ai_rev', 'ai_dc', 'ai_chips', 'ai_eq', 'chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_mem', 'mem_px', 'mem_lead', 'mem_kr', 'ai_ramp', 'ai_vendor', 'ai_tokprice', 'ai_rampspend', 'ai_rampsize', 'tm_share', 'tm_premium', 'tm_models', 'gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok'].forEach(k => cards[k].render());
+  ['ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr', 'ai_bench', 'ai_rev', 'ai_dc', 'ai_chips', 'ai_eq', 'chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_mem', 'mem_px', 'mem_lead', 'mem_kr', 'ai_ramp', 'ai_vendor', 'ai_tokprice', 'ai_rampspend', 'ai_rampsize', 'tm_share', 'tm_premium', 'tm_models', 'gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok'].forEach(k => cards[k].render());
 }
 
 // ------------------------------------------------------------------ VALUATION
@@ -4518,8 +4511,8 @@ function renderRsChart(c) {
   setNote(c, `Rising = ${p[3]}. Rebased to 100 at the start of the range.`);
   setSource(c, 'Yahoo Finance; calculated');
 }
-function trendTiles() {
-  const box = $('#trKpis'); if (!box) return; box.replaceChildren();
+function trendTiles() {   // Design plan 8: into the Breadth strip (one strip on Breadth & trend); brKpis() has just cleared it
+  const box = $('#brKpis'); if (!box) return;
   const tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
   const all = Object.values(TREND_SETS).flat().filter(id => has(id)).map(id => [id, trendStats(id)]).filter(x => x[1]);
   const up = all.filter(([, x]) => x.up).length; tile('Assets in an uptrend', `${up} of ${all.length}`, '50-day above 200-day average', 'as of ' + nice(state.latest));
@@ -4533,7 +4526,7 @@ function trendTiles() {
 }
 function buildTrend() {
   const g = el('div', { class: 'grid', id: 'trGrid' });
-  $('#tab-markets').append(el('div', { class: 'kpis', id: 'trKpis' }), g);
+  $('#tab-markets').append(g);
   makeCard(g, { key: 'tr_table', title: 'Trend and momentum', wide: true, range: false, seg: { key: 'trSet', options: Object.keys(TREND_SETS).map(k => [k, k]) }, render: renderTrendTable });
   makeCard(g, { key: 'rs_table', title: 'Leadership ratios', range: false, render: renderRsTable });
   makeCard(g, { key: 'rs_chart', title: 'Ratio chart', defaultRange: '3Y', render: renderRsChart });
@@ -4543,11 +4536,7 @@ function buildTrend() {
 function buildMarkets() {
   const g = $('#mktCharts');
   makeCard(g, { key: 'rebased', title: 'Relative performance', wide: true, range: false, source: 'Yahoo Finance, FRED', render: renderMktCharts,
-    seg: { key: 'mktCcy', select: true, label: 'Currency', options: CCY_CHOICES, onchange: () => { syncMktCcy(); renderMarkets(); } } });
-  const sel = el('select', { class: 'mini-select', id: 'perfCcy', 'aria-label': 'Currency' });
-  CCY_CHOICES.forEach(([v, l]) => sel.append(el('option', { value: v, text: l })));
-  sel.addEventListener('change', () => { state.mktCcy = sel.value; syncMktCcy(); renderMarkets(); });
-  $('#perfCsv').before(sel);
+    seg: { key: 'mktCcy', select: true, label: 'Currency', options: CCY_CHOICES, onchange: renderMarkets } });   // one picker for the chart and the table (Design plan 8)
   // asset-class chips, a second row of region chips, a search box and a column picker
   const nav = el('div', { class: 'seg-chips', id: 'perfNav', role: 'tablist', 'aria-label': 'Asset class' });
   PERF_CLASSES.forEach(k => nav.append(el('button', { type: 'button', role: 'tab', text: k, onclick: () => { state.perfClass = k; state.perfSub = 'Key'; state.perfAll = false; renderPerfTable(); } })));
@@ -4568,7 +4557,6 @@ function buildMarkets() {
   cards.rebased.subEl.after(cards.rebased.pinEl);
   makeCard(g, { key: 'yields', title: 'Selected rates & spreads', wide: true, range: false, sub: 'Levels, %.', source: 'FRED', render: renderMktCharts });
 }
-function syncMktCcy() { if (cards.rebased.segSel) cards.rebased.segSel.value = state.mktCcy; const p = $('#perfCcy'); if (p) p.value = state.mktCcy; }
 function renderBreadth() { brKpis(); ['br_cross', 'br_ew'].forEach(k => cards[k].render()); }
 function renderMarkets() { ['idea_watch', 'idea_chart'].forEach(k => cards[k] && subActive(cards[k].root) && cards[k].render()); state.mktSel.forEach(assignSlot); renderMktCharts(); if (subActive($('#perfCard'))) renderPerfTable(); renderBreadth(); renderCommod(); trendTiles(); ['tr_table', 'rs_table', 'rs_chart'].forEach(k => cards[k].render()); renderSeasonality(); }
 
@@ -6522,7 +6510,7 @@ const SUBTABS = {
   overview: [['Today', ['#ovLead', 'moved', 'changes', 'ov_signals', 'fragile', 'cal_next', 'headlines', 'points']], ['Where we are', ['where']]],
   liquidity: [['Fed & reserves', ['netliq', 'comp', 'fund', 'scarcity', 'gcb']], ['Credit, money & rates', ['credit', 'nfci', 'm2', 'rates']]],
   alloc: [['Portfolio', ['#poBar', '#poKpis', '#poChanges', 'idea_model', 'po_side', 'idea_modelchart', 'po_src', 'idea_stress']]],   // Design plan 4 (was "Model portfolio"); Design plan 6 folded "Add a fund" in
-  markets: [['Performance', ['rebased', 'yields', '#perfCard']], ['Breadth', ['#brKpis', '#sa_mkt_br', 'br_cross', 'br_ew']], ['Trend', ['#trKpis', 'tr_table', 'rs_table', 'rs_chart']], ['Seasonality', ['sea_chart', 'sea_path', 'sea_table']], ['Commodities', ['#sa_mkt_cm', 'cm_rebased', 'cm_curve', 'cm_table']]],
+  markets: [['Performance', ['rebased', 'yields', '#perfCard']], ['Breadth & trend', ['#brKpis', '#sa_mkt_br', 'br_cross', 'br_ew', 'tr_table', 'rs_table', 'rs_chart']], ['Seasonality', ['sea_chart', 'sea_path', 'sea_table']], ['Commodities', ['#sa_mkt_cm', 'cm_rebased', 'cm_curve', 'cm_table']]],
   cbwatch: [['Policy monitor', ['cb_table', 'cb_rates', 'cb_real']],
     ['Path vs dots', ['fp_path', 'fp_years'], 'Fed'], ['By meeting', ['fp_table', 'fp_bars'], 'Fed'], ['Pricing history', ['fp_hist', 'fp_2y'], 'Fed'],
     ...Object.keys(CBS).map(k => [CBS[k].sub, [`cb_path_${k}`, `cb_spread_${k}`, `cb_info_${k}`], 'Asia & Europe'])],
@@ -6533,13 +6521,13 @@ const SUBTABS = {
     ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
   europe: [['Equities', ['#sig_europe', 'eu_eq']], ['Rates & bonds', ['#sa_europe_rates', 'eu_yields', 'eu_spread', 'eu_hy', 'eu_ecb']], ['Currency', ['#sa_europe_fx', 'eu_fx']], ['Economy', ['eu_infl', 'eu_unemp', 'eu_gdp', 'eu_bci', 'eu_m3']], ['Countries compared', ['#sa_eu_cmp', 'eu_cmp']]],
   de: [['Equities', ['#sig_de', 'eq_de', 'lead_de']], ['Rates & bonds', ['#sa_de_rates', 'y10_de', 'de_ecb']], ['Economy', ['infl_de', 'jobs_de', 'gdp_de', 'act_de', 'conf_de']]],
-  fr: [['Equities', ['#sig_fr', 'eq_fr', 'lead_fr']], ['Rates & bonds', ['#sa_fr_rates', 'y10_fr', 'spr_fr']], ['Economy', ['infl_fr', 'jobs_fr', 'gdp_fr', 'act_fr', 'conf_fr']]],
-  it: [['Equities', ['#sig_it', 'eq_it', 'lead_it']], ['Rates & bonds', ['#sa_it_rates', 'y10_it', 'spr_it']], ['Economy', ['infl_it', 'jobs_it', 'gdp_it', 'act_it', 'conf_it']]],
-  es: [['Equities', ['#sig_es', 'eq_es', 'lead_es']], ['Rates & bonds', ['#sa_es_rates', 'y10_es', 'spr_es']], ['Economy', ['infl_es', 'jobs_es', 'gdp_es', 'act_es', 'conf_es']]],
+  fr: [['Equities', ['#sig_fr', 'eq_fr', 'lead_fr']], ['Rates & bonds', ['#sa_fr_rates', 'y10_fr']], ['Economy', ['infl_fr', 'jobs_fr', 'gdp_fr', 'act_fr', 'conf_fr']]],
+  it: [['Equities', ['#sig_it', 'eq_it', 'lead_it']], ['Rates & bonds', ['#sa_it_rates', 'y10_it']], ['Economy', ['infl_it', 'jobs_it', 'gdp_it', 'act_it', 'conf_it']]],
+  es: [['Equities', ['#sig_es', 'eq_es', 'lead_es']], ['Rates & bonds', ['#sa_es_rates', 'y10_es']], ['Economy', ['infl_es', 'jobs_es', 'gdp_es', 'act_es', 'conf_es']]],
   uk: [['Equities', ['#sig_uk', 'eq_uk', 'lead_uk']], ['Rates & bonds', ['#sa_uk_rates', 'y10_uk', 'uk_boe']], ['Currency', ['#sa_uk_fx', 'fx_uk', 'uk_eurgbp']], ['Economy', ['infl_uk', 'jobs_uk', 'gdp_uk', 'act_uk', 'conf_uk']]],
   japan: [['Equities', ['#sig_japan', 'jp_eq']], ['Rates & bonds', ['#sa_japan_rates', 'jp_policy', 'jp_boj', 'jp_bojsum']], ['Currency', ['#sa_japan_fx', 'fx_jp']], ['Economy', ['jp_infl', 'jp_tankan', 'jp_act']]],
   australia: [['Equities', ['#sig_australia', 'au_eq']], ['Rates & bonds', ['#sa_australia_rates', 'aurates', 'au_rba']], ['Currency', ['#sa_australia_fx', 'audiff', 'cm_iron']], ['Economy', ['auinfl', 'augrowth', 'autot']]],
-  fixed: [['Curves', ['curve', 'xcurve', 'slopes']], ['Yields', ['teny', 'real']], ['Spreads', ['#sa_fi_sp', 'sp_credit', 'sp_ladder', 'sp_table', 'sp_eq']], ['FX & hedging', ['diff', 'hedged']]],
+  fixed: [['Curves & yields', ['curve', 'xcurve', 'slopes', 'teny', 'real']], ['Spreads', ['#sa_fi_sp', 'sp_credit', 'sp_ladder', 'sp_table', 'sp_eq']], ['FX & hedging', ['diff', 'hedged']]],
   asia: [['Across Asia', ['ax_cpi', 'ax_exp', 'ax_10y', 'ax_short', 'ax_ip', 'ax_conf']], ['Asian FX', ['fx_carry', 'asiafx', 'asiaidx']], ['What leads', ['asia_now', 'asia_ll', 'asia_llchart', 'asia_mktlead', 'asia_oil']]],
   my: [['Equities', ['#sig_my', 'eq_my', 'br_hl_MY', 'br_trend_MY', 'br_table_MY']], ['Sectors', ['#sa_my_sec', 'my_sec_table', 'my_sec_rs', 'my_sec_drv', 'cm_palm']], ['Rates & bonds', ['#sa_my_rates', 'myrates', 'my_bnm', 'mylend', 'my_mgs', 'my_gap']],
     ['Currency', ['#sa_my_fx', 'myrfx', 'myrtbl', 'fx_my']], ['Economy', ['mylead', 'mygrowth', 'mytrade', 'myprices', 'mymoney']]],
@@ -6548,12 +6536,12 @@ const SUBTABS = {
   kr: [['Equities', ['#sig_kr', '#sa_kr_eq', 'kr_mkt', 'kr_lead']], ['Rates & bonds', ['#sa_kr_rates', 'kr_rates']], ['Currency', ['#sa_kr_fx', 'fx_kr']], ['Economy', ['#sa_kr_econ', 'kr_trade', 'kr_infl', 'kr_act']]],
   tw: [['Equities', ['#sig_tw', '#sa_tw_eq', 'tw_mkt', 'tw_lead', 'tw_money']], ['Currency', ['#sa_tw_fx', 'fx_tw']], ['Economy', ['tw_trade', 'tw_growth', 'tw_infl']]],
   in: [['Equities', ['#sig_in', 'in_mkt', 'in_lead']], ['Rates & bonds', ['#sa_in_rates', 'in_rates', 'in_oil']], ['Currency', ['#sa_in_fx', 'fx_in']], ['Economy', ['in_infl', 'in_act']]],
-  ai: [['Adoption', ['ai_usage', 'ai_share', 'ai_hist']], ['Prices & cost', ['ai_frontier', 'ai_cpr']], ['Build-out', ['ai_bench', 'ai_rev', 'ai_dc', 'ai_chips']], ['AI stocks', ['ai_eq']], ['Business adoption', ['ai_ramp', 'ai_rampspend', 'ai_rampsize']], ['Token market', ['tm_share', 'ai_vendor', 'tm_premium', 'ai_tokprice', 'tm_models']], ['Compute prices', ['gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok']], ['Chip cycle', ['chip_rs', 'chip_kr', 'chip_my', 'chip_korea']], ['Memory', ['mem_px', 'mem_lead', 'chip_mem', 'mem_kr']]],
+  ai: [['Adoption', ['ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr']], ['Business adoption', ['ai_ramp', 'ai_rampspend', 'ai_rampsize']], ['Token market', ['tm_share', 'ai_vendor', 'tm_premium', 'ai_tokprice', 'tm_models']], ['Compute prices', ['gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok']], ['Build-out', ['ai_bench', 'ai_rev', 'ai_dc', 'ai_chips']], ['Chip cycle', ['chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'ai_eq']], ['Memory', ['mem_px', 'mem_lead', 'chip_mem', 'mem_kr']]],   // Design plan 8: usage, then supply
   valuation: [['Scorecard', ['val_table']], ['US equities', ['val_cape', 'val_fwd', 'val_erp']], ['Bonds, FX & global', ['val_tp', 'val_reer', 'val_stretch']]],
   posvol: [['Volatility', ['vol_ts', 'vol_x', 'vol_ratio', 'vol_ivrv']], ['Positioning (CFTC)', ['pos_table', 'pos_ext', 'pos_hist']], ['Sentiment', ['sent_fg', 'sent_aaii', 'sent_naaim', 'sent_table']]],
   stress: [['Stress composite', ['st_hist', 'st_heat', 'st_ofr']], ['Where everything stands', ['st_table']], ['Peak signposts', ['sg_grid', 'sg_share', 'sg_rules']], ['Uncertainty', ['unc_us', 'unc_global', 'unc_gpr']]],
-  signals: [['Ideas to investigate', ['sig_ideas', 'sig_exits', 'sig_divtop', 'sig_context']], ['All signals', ['sig_table', 'sig_detail']], ['Divergences', ['sig_div', 'sig_divchart']], ['Track record', ['sig_log']], ['How it works', ['sig_how']]],
-  correlation: [['Matrix & shifts', ['matrix', 'shifts']], ['Rolling correlation', ['pair']], ['Lead-lag', ['ll_chart', 'll_bars', 'll_table']], ['Sensitivities', ['sens_table']]],
+  signals: [['Ideas to investigate', ['sig_ideas', 'sig_exits', 'sig_divtop', 'sig_context']], ['All signals', ['sig_table', 'sig_detail']], ['Divergences', ['sig_div', 'sig_divchart']], ['Track record & method', ['sig_log', 'sig_how']]],
+  correlation: [['Matrix & shifts', ['matrix', 'shifts', 'pair']], ['Lead-lag', ['ll_chart', 'll_bars', 'll_table']], ['Sensitivities', ['sens_table']]],
 };
 state.sub = {};
 function subActive(node) {
@@ -6593,6 +6581,13 @@ const MARKETS_MERGE = { de: 'Markets', fr: 'Markets', it: 'Markets', es: 'Market
 // Design plan 2, Step 5: thin US sub-tabs join a neighbour (12 → 9). [new name, [labels merged, in order]]
 const SUB_MERGES = { us: [['Rates & dollar', ['Rates & bonds', 'Currency']], ['Growth & recession', ['Growth & jobs', 'Recession watch']], ['Inflation', ['Inflation', 'Inflation pipeline']]] };
 const SUB_ALIAS = {}, SUB_V3 = {}, CARD_CLASS = {}, MERGED = {};
+// Design plan 8, Step 3: seven small sections folded into their neighbours. Old labels still work (goSub, "See also", links);
+// links made before carry v=4 (or v=3) and a numeric sub, read through the orders they were made with (SUB_V4)
+const TIDY_ALIAS = { ai: { 'Prices & cost': 'Adoption', 'AI stocks': 'Chip cycle' }, signals: { 'Track record': 'Track record & method', 'How it works': 'Track record & method' },
+  correlation: { 'Rolling correlation': 'Matrix & shifts' }, markets: { 'Breadth': 'Breadth & trend', 'Trend': 'Breadth & trend' }, fixed: { 'Curves': 'Curves & yields', 'Yields': 'Curves & yields' } };
+const SUB_V4 = { ai: ['Adoption', 'Prices & cost', 'Build-out', 'AI stocks', 'Business adoption', 'Token market', 'Compute prices', 'Chip cycle', 'Memory'],
+  signals: ['Ideas to investigate', 'All signals', 'Divergences', 'Track record', 'How it works'], correlation: ['Matrix & shifts', 'Rolling correlation', 'Lead-lag', 'Sensitivities'],
+  markets: ['Performance', 'Breadth', 'Trend', 'Seasonality', 'Commodities', 'Gold', 'Watchlist'], fixed: ['Curves', 'Yields', 'Spreads', 'FX & hedging', 'Income menu'] };
 function mergeSubs(tab, name, labels, eyebrows) {   // one merged sub-tab at the place of the first part; strips, then "See also", then cards
   const G = SUBTABS[tab]; if (!G) return;
   if (!SUB_V3[tab]) SUB_V3[tab] = G.map(x => x[0]);   // the order old (v=3) bookmarks were made with
@@ -6615,6 +6610,7 @@ function mergeMarkets() {   // runs once in init, after every script has added i
     if (!SUBTABS[tab] || SUBTABS[tab].some(x => x[0] === name)) continue;
     mergeSubs(tab, name, name === 'Markets' ? ['Equities', 'Rates & bonds', 'Currency'] : ['Rates & bonds', 'Currency'], true);
   }
+  for (const [tab, m] of Object.entries(TIDY_ALIAS)) SUB_ALIAS[tab] = { ...(SUB_ALIAS[tab] || {}), ...m };   // Design plan 8, Step 3
 }
 const subIndexOf = (tab, lab) => { const G = SUBTABS[tab] || []; let i = G.findIndex(x => x[0] === lab);
   if (i < 0 && SUB_ALIAS[tab] && SUB_ALIAS[tab][lab]) i = G.findIndex(x => x[0] === SUB_ALIAS[tab][lab]); return i; };
@@ -7062,13 +7058,17 @@ function buildEuroCountries() {
           (nx ? ` Next BoE decision: ${dShort(dayMs(nx.d))}${nx.sgt ? ' · ' + nx.sgt + ' SGT' : ''}.` : '') + ' A market-implied BoE path has no free public source here.');
         setSource(c, 'OECD Main Economic Indicators (GBR IRSTCI, CP); dates: Bank of England'); } });
     } else {
-      makeCard(g, { key: 'y10_' + t, title: `${n}: 10Y yield vs the Bund`, defaultRange: '10Y', render: c => { lines(c, [X.y10, 'DE_10Y'], p2, v => fmtNum(v, 1) + '%'); setSource(c, srcOf([X.y10, 'DE_10Y']) + ' (monthly)'); } });
-      makeCard(g, { key: 'spr_' + t, title: `${n}: spread over Bunds`, defaultRange: 'MAX', render: c => {
-        const sp = bundSpread(t); if (!sp || !sp.t.length) return setEmpty(c, 'Waiting for data.');
-        const q = pctRank(sp, state.latest, 20), a = asOf(sp, state.to);
-        drawLines(c, [{ name: `${n} − Germany 10Y, bp`, data: pts(sp, state.from, state.to) }], { fmt: v => fmtNum(v, 0) + 'bp', axisFmt: v => fmtNum(v, 0), zero: true });
-        setNote(c, `${a ? fmtNum(a.v, 0) + 'bp' : '–'} (${monthLab(a.t)}), ${q ? ordinal(Math.max(1, q.p)) + ' percentile of 20 years' : ''}.` + (t === 'it' || t === 'es' ? ' The extra yield investors demand over Germany: the euro area’s stress gauge (it blew out in 2011–12 and in 2018 for Italy).' : ' The extra yield investors demand over Germany.'));
-        setSource(c, 'OECD via FRED (10-year government bond yields, monthly); calculated'); } });
+      // Design plan 8: one card for the Bund comparison (the spread is the difference of the two yields), yields or spread
+      state['bund_' + t] = state['bund_' + t] || 'y';
+      makeCard(g, { key: 'y10_' + t, title: `${n}: 10Y vs the Bund`, defaultRange: '10Y', seg: { key: 'bund_' + t, options: [['y', 'Yields'], ['s', 'Spread']] }, render: c => {
+        const sp = bundSpread(t), a = sp && sp.t.length ? asOf(sp, state.to) : null, q = a ? pctRank(sp, state.latest, 20) : null;
+        if (state['bund_' + t] === 's') {
+          if (!a) return setEmpty(c, 'Waiting for data.');
+          drawLines(c, [{ name: `${n} − Germany 10Y, bp`, data: pts(sp, state.from, state.to) }], { fmt: v => fmtNum(v, 0) + 'bp', axisFmt: v => fmtNum(v, 0), zero: true });
+        } else lines(c, [X.y10, 'DE_10Y'], p2, v => fmtNum(v, 1) + '%');
+        setNote(c, (a ? `Spread over the Bund ${fmtNum(a.v, 0)}bp (${monthLab(a.t)})${q ? `, ${ordinal(Math.max(1, q.p))} percentile of 20 years` : ''}.` : '')
+          + (t === 'it' || t === 'es' ? ' The extra yield investors demand over Germany: the euro area’s stress gauge (it blew out in 2011–12 and in 2018 for Italy).' : ' The extra yield investors demand over Germany.'));
+        setSource(c, srcOf([X.y10, 'DE_10Y']) + ' (monthly)' + (state['bund_' + t] === 's' ? '; calculated' : '')); } });
     }
     // Currency (UK only)
     if (t === 'uk') {
@@ -7318,7 +7318,7 @@ function syncFilterUI() {
     cb.textContent = on ? `${sh(state.from)} – ${sh(state.to)} ▾` : 'Custom ▾'; cb.classList.toggle('on', on); }
   $('#fromDate').max = $('#toDate').max = iso(state.latest);
   $('#fromDate').min = $('#toDate').min = iso(state.earliest);
-  const h = new URLSearchParams({ tab: state.tab, ...(state.sub[state.tab] ? { sub: state.sub[state.tab], v: 4 } : {}), ...(state.preset === 'custom' ? { from: iso(state.from), to: iso(state.to) } : { range: state.preset }) });
+  const h = new URLSearchParams({ tab: state.tab, ...(state.sub[state.tab] ? { sub: state.sub[state.tab], v: 5 } : {}), ...(state.preset === 'custom' ? { from: iso(state.from), to: iso(state.to) } : { range: state.preset }) });
   history.replaceState(null, '', '#' + h.toString());
 }
 // sub-tab order before 12 Nov 2026 (WP32/33), so old bookmarks land in the right place: index -> [page, sub-tab label]
@@ -7334,6 +7334,7 @@ const OLD_SUBS = {
 const TILE_MAX = 5;
 const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarkets: "Markets", "Rates & dollar", …)
   overview: { '*': ['Macro regime', 'Fed net liquidity', 'Stress composite', 'Equity breadth', 'US dollar'] },
+  markets: { 'Breadth & trend': ['Malaysia: above 200-day', 'Singapore: above 200-day', 'US: above 200-day', 'Equity indices above 200d', 'Assets in an uptrend'] },
   regime: {
     'Regime now': ['Confirmed regime', 'Growth momentum', 'Inflation momentum', 'Latest signal', 'Signal strength'],
     'Indicators': ['Confirmed regime', 'Growth level', 'Growth momentum', 'Recession odds'],
@@ -7377,10 +7378,8 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
   tw: { '*': ['Taiwan Weighted', 'USD/TWD', 'Taiwan exports', 'Taiwan CPI', 'Taiwan GDP'] },
   in: { '*': ['Nifty 50', 'USD/INR', 'India 10Y yield', 'India CPI', 'India GDP'] },
   ai: {
-    'Adoption': ['OpenRouter weekly tokens', 'Avg price paid', 'Avg cost per request', 'Frontier model'],
-    'Prices & cost': ['Avg price paid', 'Avg cost per request', 'Cheapest near-frontier', 'Frontier model'],
+    'Adoption': ['OpenRouter weekly tokens', 'Avg price paid', 'Avg cost per request', 'Cheapest near-frontier', 'Frontier model'],
     'Build-out': ['Frontier model', 'OpenRouter weekly tokens', 'AI equity basket'],
-    'AI stocks': ['AI equity basket'],
     'Business adoption': ['Businesses paying for AI', 'Anthropic share of token spend', 'OpenRouter weekly tokens'],
     'Token market': ['Anthropic share of token spend', 'Anthropic share of token volume', 'Ramp blended price', 'OpenRouter blended price', 'OpenRouter weekly tokens'],
     'Compute prices': ['H100 rent', 'H200 rent', 'B200 rent', 'Vast H100 marketplace'],
@@ -7557,19 +7556,22 @@ async function init() {
   mergeMarkets();   // Design plan 2, Step 4: the indexes below are the merged ones
   if (['ideas', 'notebook'].includes(h.get('tab'))) {   // Design plan 3, Step 2: the Idea log and the Notebook were removed
     const s = h.get('tab') === 'ideas' ? +h.get('sub') || 0 : -1, to = s === 1 ? ['markets', 'Watchlist'] : s === 5 ? ['alloc', 'Model portfolio'] : ['overview', ''];
-    h.set('tab', to[0]); h.set('sub', String(to[1] ? Math.max(0, subIndexOf(to[0], to[1])) : 0)); h.set('v', '4');
+    h.set('tab', to[0]); h.set('sub', String(to[1] ? Math.max(0, subIndexOf(to[0], to[1])) : 0)); h.set('v', '5');
   }
-  if (h.get('tab') === 'cnjp') { if (+h.get('sub') === 1) { h.set('tab', 'japan'); h.set('sub', '0'); } else { h.set('tab', 'cn'); h.set('sub', String(subIndexOf('cn', 'Economy'))); } h.set('v', '4'); }
+  if (['3', '4'].includes(h.get('v')) && SUB_V4[h.get('tab')] && +h.get('sub') > 0) {   // Design plan 8, Step 3: links made before the tidy
+    const lab = SUB_V4[h.get('tab')][+h.get('sub')]; if (lab) h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
+  }
+  if (h.get('tab') === 'cnjp') { if (+h.get('sub') === 1) { h.set('tab', 'japan'); h.set('sub', '0'); } else { h.set('tab', 'cn'); h.set('sub', String(subIndexOf('cn', 'Economy'))); } h.set('v', '5'); }
   if (h.get('tab') === 'alloc' && +h.get('sub') === OLD_SUBS.alloc.length - 1) h.set('sub', String(subIndexOf('alloc', 'Portfolio')));   // Add a fund, folded into Portfolio (Design plan 6)
   if (OLD_SUBS[h.get('tab')] && +h.get('sub') > 0 && !h.has('v')) {   // links made before the pages were split by asset class
     const [t, lab] = OLD_SUBS[h.get('tab')][+h.get('sub')] || [h.get('tab')];
-    h.set('tab', t); h.set('sub', String(Math.max(0, subIndexOf(t, lab)))); h.set('v', '4');
+    h.set('tab', t); h.set('sub', String(Math.max(0, subIndexOf(t, lab)))); h.set('v', '5');
   }
-  if (typeof SUB_PREV !== 'undefined' && SUB_PREV[h.get('tab')] && +h.get('sub') > 0 && !['3', '4'].includes(h.get('v'))) {   // links made before WP52 inserted sub-tabs
-    const lab = SUB_PREV[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '4');
+  if (typeof SUB_PREV !== 'undefined' && SUB_PREV[h.get('tab')] && +h.get('sub') > 0 && !['3', '4', '5'].includes(h.get('v'))) {   // links made before WP52 inserted sub-tabs
+    const lab = SUB_PREV[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
   }
   if (h.get('v') === '3' && SUB_V3[h.get('tab')] && +h.get('sub') > 0) {   // links made before the Markets merge (25 Nov 2026)
-    const lab = SUB_V3[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '4');
+    const lab = SUB_V3[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
   }
   if (h.get('tab') === 'fedpath') { h.set('tab', 'cbwatch'); h.set('sub', String(1 + (+h.get('sub') || 0))); }
   const nSub = t => (SUBTABS[t] || (t === 'calendar' ? CAL_VIEWS : [])).length;
