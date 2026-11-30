@@ -1,12 +1,13 @@
 # Design plan 8: memory chip prices under AI, search that finds every series, and a light tidy of sections
 
-**Status (30 Nov 2026): planned, waiting for the owner's go-ahead. Six steps, one commit each.**
+**Status (30 Nov 2026): planned, waiting for the owner's go-ahead. Seven steps (Step 0 first), one commit each.**
 Written after the owner asked: "check if there is any way to get DRAM prices and park it under the AI theme", and "do you
 think an overhaul of the tab / sections is necessary? … I want to keep it clean and professional, while making sure my
 data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a step changes a standing rule it says so.
 The owner then asked: "How about the designs? Do you think there is any changes to beautify it further?" (answer 3 and Step 5).
+And then: "can you also review if the buttons are working as expected, and there is no duplicate functions" (answer 4 and Step 0).
 
-## The three answers
+## The four answers
 
 1. **DRAM prices: yes, as an official memory-chip price index; not as a DRAM-only series.** The Bank of Japan publishes a
    monthly price index for memory chips (DRAM and flash together) that is free, already reachable by the pipeline and
@@ -14,11 +15,17 @@ The owner then asked: "How about the designs? Do you think there is any changes 
    Korean residents. The trade price services (TrendForce / DRAMeXchange and the like) are licensed and stay out.
 2. **An overhaul of pages and sections: no.** The structure is sound and measures well. What is weak is *finding* data:
    one search in five for things a strategist would type returns nothing, and half of those are for data the dashboard
-   already holds. So the plan fixes search and folds six near-empty sections into their neighbours, and leaves the pages where they are.
+   already holds. So the plan fixes search and folds seven small sections into their neighbours, and leaves the pages where they are.
 3. **Beautify: no new look; finish what is there.** The design is already clean and consistent (flat cards, one type
    family, colour kept for data, light and dark). Adding colour, shadows, icons or motion would make it look less
    professional, not more. What would lift it is finish: text that is never cut off, tables that line up, calmer
    two-axis charts. These are measured below and fixed in Step 5.
+
+4. **Buttons: they work; one chart is broken by a duplicate function.** Every button, toggle, list and menu item on
+   every section was pressed by a test (about 6,500 presses): no script errors and no dead buttons. The review did find
+   one real fault, live since 25 Nov: two functions share one name, so the Playbook's main chart shows "Loading fund
+   prices…" for ever. It also found a few things shown twice, and that Cboe has blocked the option prices the
+   structured-products page relies on. Step 0 repairs these before anything new is built.
 
 ## What the planning checks found (30 Nov 2026)
 
@@ -85,6 +92,59 @@ The owner then asked: "How about the designs? Do you think there is any changes 
 17. **The status pill is always orange**: its warning border shows whenever any series is late, and five of 809 are late
     on a normal day.
 
+**Buttons and duplicates** (the page's scripts scanned; every control pressed in a test browser)
+
+18. **One name, two functions.** `renderPbChart` is declared in `docs/more.js` (the Playbook's chart) and again in
+    `docs/port.js` (Portfolio vs benchmark). The later file wins, so Regime & Leading → Playbook → "Playbook: around past
+    events" runs the portfolio code: "Loading fund prices…" on a fresh visit, or the portfolio chart once Portfolio has
+    been opened. Live since Design plan 4, Step 3 (25 Nov). `port.js` also has `renderPbHold`, `renderPbSrc` and
+    `renderPbStress`, against the rule that the allocator's prefix is `po`, never `pb`. No other name is declared twice
+    among 1,323 top-level names, and no two functions have the same body.
+19. **Every control works.** 1,990 controls on the 131 sub-tabs, then the ones behind pop-ups: 2,871 date-range choices,
+    1,184 "⋯" menu items, 366 focus buttons, 31 Y-axis panels; 48 links in the 15 signal strips and 85 "See also" links; the
+    menu (34 pages), 127 sub-tab buttons, pagers, the `[` `]` and search keys, pins, theme, links that reopen a section,
+    and the phone menu. No script error. Three controls change nothing visible, by design: "Delete" with one portfolio
+    (it says why), "＋ Add a holding" when its tab is already open (it moves the cursor), and "Copy" where the browser
+    refuses the clipboard (it then shows the text).
+    Not pressed by this test: typing in boxes and number fields, dragging on charts, legend clicks. The vault, the vault
+    sync and the portfolio maths passed their own checks the same day.
+20. **Dead code**: five functions are never called (`sentStale`, `foldAll`, `tickerFromText`, `avgWindow`,
+    `renderFedPath`), and nine tile sets name sections that no longer exist (US "Rates & bonds", "Currency", "Growth &
+    jobs", "Recession watch", "Inflation pipeline"; Europe, Japan and Australia "Equities"; Australia "Rates & bonds").
+    The registries are otherwise clean: no card in two sections, no section pointing at a missing card.
+21. **Shown twice.** (a) AI: "Most-used models this week" (bars, Adoption) and "Most-used models" (table, Token market)
+    rank the same week of the same data. (b) Markets → Performance has two currency pickers that set one setting.
+    (c) France, Italy and Spain → Markets each have "10Y yield vs the Bund" and "spread over Bunds": the same two series,
+    the second card being the difference of the first. (d) Two cards are both titled "Credit spreads" (Liquidity: high
+    yield and investment grade; Fixed Income: by rating). Left as they are, on purpose: the Growth / Inflation switch
+    shared by two cards on Regime → What's driving it; a country's own copy of a chart that an Asia-wide picker can also show.
+22. **Cboe has stopped answering.** `cdn.cboe.com` now sends the reader to `cdn-api.cboe.com`, which answers 403 to
+    automated requests. The put/call ratios last updated on 19 Nov, and all 175 structured-product underlyings are on
+    estimated volatility (`n_chain` 0; the page does say "estimated"). `tools/sp-check.js` therefore fails its
+    listed-price comparison (0 underlyings; the model identities pass), although `CLAUDE.md` says it must pass.
+23. **Data health** on the live site: 13 series late and 1 missing. Besides the two Cboe ratios: seven Bank Negara
+    series (1-month interbank last 17 Nov; bulletin tables last Sep or Apr), four annual OECD saving rates (annual data
+    against a limit that is too tight), and `MY_MGS_15Y` missing.
+
+## Step 0. Repairs first (`docs/port.js`, `docs/app.js`, `pipeline/structured.py`, `pipeline/health.py`, `tools/`)
+
+- **The Playbook chart**: rename the four `renderPb*` functions in `docs/port.js` to `renderPo*` (and their uses in
+  `buildPortfolio`). Acceptance: Regime & Leading → Playbook → "Playbook: around past events" draws its lines on a fresh
+  visit and after Portfolio has been opened; Portfolio is unchanged.
+- **Dead code**: delete the five unused functions and the nine stale tile sets.
+- **Cboe**: find out from GitHub's runner whether any free route to delayed option prices still answers (the redirect
+  target with a browser-like request, Cboe's other public pages). If one does, read it; if none does, say so plainly:
+  the put/call cards and the structured-products surfaces carry "listed option prices unavailable: Cboe now refuses
+  automated readers" with the date of the last good read taken from the data (the put/call series end on 19 Nov; never
+  a typed date), Data health shows one line for it, and `sp-check.js` reports the listed-price comparison as "skipped:
+  no listed prices" instead of failing (the identities still must pass). Check that the signal rule on `SP_PC_EQUITY`
+  (`signals.py`) reads as "no recent data" and is not evaluated on the frozen figure. No licensed source.
+- **Late series**: check the Bank Negara reads (`MY_IB_1M`, the bulletin tables) against the source: a late publication
+  gets a longer limit, a broken read gets fixed; give the annual saving rates a limit that fits annual data; drop or
+  restore `MY_MGS_15Y`.
+- **Guardrails so these cannot come back** (also listed in Step 6): the design check fails on a function name declared
+  twice across the page's scripts (`dup-fn`) and on a card still loading after eight seconds (`stuck`).
+
 ## Step 1. Memory data (`pipeline/cnjp.py`, `pipeline/config.py`, `pipeline/signals.py`)
 
 - `BOJ_SERIES`: `("JP_MEM_IMP", "PR01", "PRCG20_2500850005", "Memory chips: import price index (Japan, contract currency)",
@@ -126,19 +186,25 @@ A new sub-tab **Memory**, last on the AI page (appended, so no link moves in thi
 
 ## Step 3. A light tidy of sections (`docs/app.js` `SUBTABS`, `SUB_ALIAS`, link mapping)
 
-- **AI**: fold the one-card "AI stocks" into Chip cycle (it takes the place `chip_mem` left) and put usage before supply:
-  **Adoption · Business adoption · Token market · Prices & cost · Compute prices · Build-out · Chip cycle · Memory** (eight).
+- **AI**: fold the one-card "AI stocks" into Chip cycle (it takes the place `chip_mem` left), fold "Prices & cost" into
+  Adoption (see "Say each thing once" below) and put usage before supply:
+  **Adoption · Business adoption · Token market · Compute prices · Build-out · Chip cycle · Memory** (seven).
 - **Signals**: "Track record" + "How it works" → **"Track record & method"**.
 - **Correlation**: "Rolling correlation" joins **"Matrix & shifts"** (label kept).
 - **Markets**: "Breadth" + "Trend" → **"Breadth & trend"**.
 - **Fixed Income**: "Yields" + "Curves" → **"Curves & yields"**.
-- With Memory added in Step 2 that is 131 → 127 sub-tabs. Measure each merged sub-tab at 1440 and 1280: if one is over 2,300px, leave that pair as it
+- **Say each thing once** (finding 21): AI keeps one most-used-models card (the table on Token market, which also
+  carries share and prices; the bars on Adoption go). Adoption is then two cards, under the three-card minimum, so it
+  takes the two "Prices & cost" cards (four cards). Markets → Performance keeps one currency picker. France, Italy and
+  Spain → Markets get one Bund card each with a "Yields · Spread" toggle (card key of the yield card kept; if that leaves
+  a lone half-width card, `layoutLone` widens it). The Fixed Income card becomes "Credit spreads by rating".
+- With Memory added in Step 2 that is 131 → 126 sub-tabs. Measure each merged sub-tab at 1440 and 1280: if one is over 2,300px, leave that pair as it
   is and record it. Tile sets follow the merged labels.
 - **Old links**: every old label goes into `SUB_ALIAS` for its page; links carry `v=5` from now, and links with `v=4` and a
-  numeric `sub` on these five pages are mapped through a `SUB_V4` table of the old orders (as `SUB_V3` did on 25 Nov).
+  numeric `sub` on these five pages (AI, Signals, Correlation, Markets, Fixed Income) are mapped through a `SUB_V4` table of the old orders (as `SUB_V3` did on 25 Nov).
 - Not changed: every other page; the menu and its four groups; card keys.
 - Acceptance: design check passes (no lone card, no hidden tabs); `goSub` with each old label lands on the new section;
-  `#tab=ai&sub=3&v=4` (AI stocks) opens Chip cycle; `#tab=markets&sub=1&v=4` (Breadth) opens Breadth & trend.
+  `#tab=ai&sub=3&v=4` (AI stocks) opens Chip cycle and `#tab=ai&sub=1&v=4` (Prices & cost) opens Adoption; `#tab=markets&sub=1&v=4` (Breadth) opens Breadth & trend.
 
 ## Step 4. Search that finds every series (`docs/app.js` search code, `tools/design-check.js`, new `tools/search-check.js`)
 
@@ -192,8 +258,12 @@ A new sub-tab **Memory**, last on the AI page (appended, so no link moves in thi
 
 ## Step 6. Guardrails and notes
 
-- `CLAUDE.md`: the finish rules (no cut-off text, words left and numbers right, no axis bars, the two new design-check
-  failures); the memory series and their wording (a memory-chip price index, DRAM and flash together, never a DRAM or
+- **`tools/click-check.js`**: the planning test kept as a tool. It presses every control on the pages named (all pages
+  with no argument, about 35 minutes), including the pop-up choices, and fails on a script error or a control that
+  changes nothing (three allowed, finding 19). Run it for the pages a change touches, and in full before a plan's last push.
+- `CLAUDE.md`: Step 0's guardrails (`dup-fn`, `stuck`) and `tools/click-check.js` in "Before every push"; what the
+  dashboard says while Cboe refuses readers; the finish rules (no cut-off text, words left and numbers right, no axis
+  bars, the design-check failures `cut` and `text-right`); the memory series and their wording (a memory-chip price index, DRAM and flash together, never a DRAM or
   TrendForce price); the AI page's order; the merged sections; `find.json`, `SEARCH_ALIAS`, `kw`, the quick look and
   `tools/search-check.js` in "Before every push"; the licensed list gains TrendForce / DRAMeXchange.
 - `DESIGN_PLAN_8.md`: status and an "As built" list.
@@ -202,13 +272,16 @@ A new sub-tab **Memory**, last on the AI page (appended, so no link moves in thi
 
 1. **Memory prices from the Bank of Japan's index, labelled "memory chips (DRAM and flash together)".** [Yes. If you can
    get a Bank of Korea ECOS key, DRAM-only and flash-only lines can be added later in about an hour.]
-2. **No overhaul of pages; fold six near-empty sections into their neighbours and put the AI page in usage-then-supply
+2. **No overhaul of pages; fold seven small sections into their neighbours and put the AI page in usage-then-supply
    order.** [Yes.]
 3. **Search finds every series, knows other names, and offers a quick look.** [Yes.]
 4. **The new section is called "Memory" and sits last on the AI page.** [Yes.]
 5. **Show the caveat on the lead card** (the link is weaker without the 2026 surge). [Yes.]
 6. **Finish rather than restyle**: no cut-off text, tables aligned, calmer two-axis charts, even card headers, a quiet
    status pill; no new colours, shadows, icons or motion. [Yes.]
+7. **Repairs first** (the Playbook chart, dead code, the honest note on Cboe), before anything new. [Yes.]
+8. **Remove what is shown twice** (AI most-used models, the second currency picker, the paired Bund cards, the
+   duplicate title). [Yes.]
 
 ## Do not change
 

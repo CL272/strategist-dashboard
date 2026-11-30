@@ -2,10 +2,12 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Open design work:** `DESIGN_PLAN_8.md` (planned 30 Nov 2026, waiting for the owner's go-ahead; six steps, one commit each):
+**Open design work:** `DESIGN_PLAN_8.md` (planned 30 Nov 2026, waiting for the owner's go-ahead; seven steps, Step 0 first, one
+commit each; Step 0 repairs a live fault: `renderPbChart` is declared in both `more.js` and `port.js`, so the Playbook chart
+does not draw):
 AI → Memory from the Bank of Japan's memory-chip price index (DRAM and flash together; never a DRAM or TrendForce price),
-search that finds every series (`docs/find.json`, other names, a quick look, `tools/search-check.js`), six near-empty
-sections folded into their neighbours, and a finish pass (no cut-off text, words left and numbers right in tables, no
+search that finds every series (`docs/find.json`, other names, a quick look, `tools/search-check.js`), seven small
+sections folded into their neighbours (and what is shown twice removed), and a finish pass (no cut-off text, words left and numbers right in tables, no
 axis bars on two-axis charts). No overhaul of pages and no new look.
 
 **Design plan 7** (`DESIGN_PLAN_7.md`, approved and built 27 Nov 2026, Steps 1 and 2, one commit each): US → Labour leads,
