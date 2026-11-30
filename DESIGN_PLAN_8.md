@@ -6,7 +6,7 @@ think an overhaul of the tab / sections is necessary? … I want to keep it clea
 data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a step changes a standing rule it says so.
 The owner then asked: "How about the designs? Do you think there is any changes to beautify it further?" (answer 3 and Step 5).
 
-## The two answers
+## The three answers
 
 1. **DRAM prices: yes, as an official memory-chip price index; not as a DRAM-only series.** The Bank of Japan publishes a
    monthly price index for memory chips (DRAM and flash together) that is free, already reachable by the pipeline and
@@ -15,7 +15,6 @@ The owner then asked: "How about the designs? Do you think there is any changes 
 2. **An overhaul of pages and sections: no.** The structure is sound and measures well. What is weak is *finding* data:
    one search in five for things a strategist would type returns nothing, and half of those are for data the dashboard
    already holds. So the plan fixes search and folds six near-empty sections into their neighbours, and leaves the pages where they are.
-
 3. **Beautify: no new look; finish what is there.** The design is already clean and consistent (flat cards, one type
    family, colour kept for data, light and dark). Adding colour, shadows, icons or motion would make it look less
    professional, not more. What would lift it is finish: text that is never cut off, tables that line up, calmer
