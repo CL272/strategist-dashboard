@@ -1,9 +1,10 @@
 # Design plan 8: memory chip prices under AI, search that finds every series, and a light tidy of sections
 
-**Status (30 Nov 2026): planned, waiting for the owner's go-ahead. Five steps, one commit each.**
+**Status (30 Nov 2026): planned, waiting for the owner's go-ahead. Six steps, one commit each.**
 Written after the owner asked: "check if there is any way to get DRAM prices and park it under the AI theme", and "do you
 think an overhaul of the tab / sections is necessary? … I want to keep it clean and professional, while making sure my
 data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a step changes a standing rule it says so.
+The owner then asked: "How about the designs? Do you think there is any changes to beautify it further?" (answer 3 and Step 5).
 
 ## The two answers
 
@@ -14,6 +15,11 @@ data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a st
 2. **An overhaul of pages and sections: no.** The structure is sound and measures well. What is weak is *finding* data:
    one search in five for things a strategist would type returns nothing, and half of those are for data the dashboard
    already holds. So the plan fixes search and folds six near-empty sections into their neighbours, and leaves the pages where they are.
+
+3. **Beautify: no new look; finish what is there.** The design is already clean and consistent (flat cards, one type
+   family, colour kept for data, light and dark). Adding colour, shadows, icons or motion would make it look less
+   professional, not more. What would lift it is finish: text that is never cut off, tables that line up, calmer
+   two-axis charts. These are measured below and fixed in Step 5.
 
 ## What the planning checks found (30 Nov 2026)
 
@@ -65,6 +71,20 @@ data is [there] whenever I need [it]". `CLAUDE.md` rules still apply; where a st
     before the Calendar page: the search matches letters inside words and ranks pages last.
 12. **Why**: the index holds 35 pages, 127 sections, 463 chart titles and 143 markets, but none of the 1,020 series the
     charts draw, no table rows and no other names for things.
+
+**Finish** (every sub-tab loaded at 1440×900 and measured; before and after pictures were shown to the owner)
+
+13. **Text cut off with "…" on 98 of 131 sub-tabs**: 83 tile lines ("3M ago: 7 of 20 improv…", "global indices above th…")
+    and the source line of 174 of 465 cards ("Source: Yahoo Finan…"). The source line is one line by design (click shows it
+    in full), but it cuts in the middle of words.
+14. **Words lined up like numbers**: 45 text columns in 28 of 96 tables are right-aligned (Leading board: Leads, Claimed,
+    Measured, Read; Signals: Tier, Status; Market canaries: Trend, Leads …), so the words have a ragged left edge.
+15. **Two-axis charts carry heavy coloured bars** on both sides (`drawPair`'s `tint`: a 2px axis line in the series colour),
+    which read as data. The coloured numbers alone say which axis is whose.
+16. **Card headers are uneven at rest**: the focus and "⋯" buttons are invisible until the mouse is over the card but keep
+    their space, so the range pill never sits at the card's edge.
+17. **The status pill is always orange**: its warning border shows whenever any series is late, and five of 809 are late
+    on a normal day.
 
 ## Step 1. Memory data (`pipeline/cnjp.py`, `pipeline/config.py`, `pipeline/signals.py`)
 
@@ -148,9 +168,33 @@ A new sub-tab **Memory**, last on the AI page (appended, so no link moves in thi
   (126 of 130; bank deposits, buybacks, Treasury auctions and tariffs find nothing, correctly); search opens in under
   half a second; phone width works.
 
-## Step 5. Guardrails and notes
+## Step 5. Finish (`docs/app.js`, `docs/style.css`, `tools/design-check.js`)
 
-- `CLAUDE.md`: the memory series and their wording (a memory-chip price index, DRAM and flash together, never a DRAM or
+- **Tiles never cut off.** Go through the 83 cut tile lines and say each in fewer words (about 24 characters at five
+  tiles: "7 of 20 three months ago"). `fitTiles` then hides a second line that still does not fit (the tooltip keeps the
+  full text) instead of ending it in "…".
+- **Source lines never cut mid-word.** After each render, when a card's source does not fit on its line, show the
+  publishers only ("Source: Yahoo Finance, FRED, OECD"), then "+ n more" if needed; the full text stays one click away and
+  in CSV downloads, as now.
+- **Tables: words left, numbers right.** One helper run after every table render gives class `l` to a column (header and
+  cells) when most of its cells are words rather than figures; dates and "12–18 m" style ranges count as words. No
+  table is edited by hand.
+- **Two-axis charts**: drop the coloured axis bars in `tint`; keep the numbers in the series colour, a little bolder
+  (600). Check that dragging an axis and "↕ Auto" still work (`axisAt`).
+- **Card headers**: the focus and "⋯" buttons show at rest, faint (about a third strength), and at full strength on
+  hover or keyboard focus.
+- **Status pill**: neutral when everything is within its normal delay; the warning border only when a data file failed or
+  more than 2% of series are late.
+- **Design check** gains two failures so the finish lasts: `cut` (a visible tile line or source line ending in "…") and
+  `text-right` (a column of words aligned right).
+- Not changed: colours, type, card style, every line in colour (the owner's request), the height budget.
+- Acceptance: no "…" in any tile or source line on any sub-tab at 1440 and 1280; no right-aligned text column; the
+  heights of all sub-tabs are unchanged or lower; light and dark; phone width passes.
+
+## Step 6. Guardrails and notes
+
+- `CLAUDE.md`: the finish rules (no cut-off text, words left and numbers right, no axis bars, the two new design-check
+  failures); the memory series and their wording (a memory-chip price index, DRAM and flash together, never a DRAM or
   TrendForce price); the AI page's order; the merged sections; `find.json`, `SEARCH_ALIAS`, `kw`, the quick look and
   `tools/search-check.js` in "Before every push"; the licensed list gains TrendForce / DRAMeXchange.
 - `DESIGN_PLAN_8.md`: status and an "As built" list.
@@ -164,6 +208,8 @@ A new sub-tab **Memory**, last on the AI page (appended, so no link moves in thi
 3. **Search finds every series, knows other names, and offers a quick look.** [Yes.]
 4. **The new section is called "Memory" and sits last on the AI page.** [Yes.]
 5. **Show the caveat on the lead card** (the link is weaker without the 2026 surge). [Yes.]
+6. **Finish rather than restyle**: no cut-off text, tables aligned, calmer two-axis charts, even card headers, a quiet
+   status pill; no new colours, shadows, icons or motion. [Yes.]
 
 ## Do not change
 
