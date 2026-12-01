@@ -2525,14 +2525,37 @@ function renderHedged(c) {
   drawLines(c, list, { fmt: v => fmtNum(v, 2) + '%', axisFmt: v => fmtNum(v, 1) + '%', zero: true, endLabels: false });
   setNote(c, 'Approximation: hedge cost ≈ short-rate differential (3-month bills; Japan uses the 1Y JGB as its shortest tenor). Ignores cross-currency basis, which can add or subtract 10–50bp. SGD-hedged view comes with the Singapore data phase.');
 }
+// "10Y split" (owner's request, 1 Dec 2026): the real 10Y yield = the New York Fed's ACM term premium + the rest. ACM splits the
+// nominal 10Y into the average short rate expected over ten years (ACM_RN10) and the term premium (ACM_TP10); real = nominal −
+// breakeven, so the rest is about ACM's expected short rates less the breakeven, i.e. the expected path of real short rates.
+// Model estimates; the rest is drawn as real − term premium so the two parts add up exactly.
+state.realView = 'yld';
+function renderRealSplit(c, r10, n10, be) {
+  if (!has('ACM_TP10')) return setEmpty(c, 'The ACM term premium arrives with the next data refresh.');
+  const tp = S.ACM_TP10, rest = combine(r10, tp, (a, b) => a - b, {}, DAY), f2 = v => fmtNum(v, 2) + '%', p2 = v => sign(v) + fmtNum(Math.abs(v), 2);
+  drawLines(c, [{ name: 'Real 10Y (TIPS)', data: pts(r10, state.from, state.to) }, { name: 'Term premium (ACM)', data: pts(tp, state.from, state.to) },
+    { name: 'Real 10Y less term premium', data: pts(rest, state.from, state.to) }], { fmt: f2, axisFmt: v => fmtNum(v, 1) + '%', zero: true, endLabels: false });
+  const L = asOf(rest, state.to); if (!L) return;
+  const r = asOf(r10, L.t), t = asOf(tp, L.t), F = rest.t.find(x => x >= state.from), r0 = F != null ? asOf(r10, F) : null, t0 = F != null ? asOf(tp, F) : null;
+  const rn = has('ACM_RN10') ? asOf(S.ACM_RN10, L.t) : null, b = asOf(be, L.t), n = asOf(n10, L.t);
+  const chg = r0 && t0 && r0.t < L.t ? ` Since ${nice(r0.t)} the real yield has moved ${p2(r.v - r0.v)} points: term premium ${p2(t.v - t0.v)}, the rest ${p2((r.v - t.v) - (r0.v - t0.v))}.` : '';
+  const chk = rn && b && n && rn.t === L.t ? ` On ${nice(L.t)} ACM’s expected short rates were ${f2(rn.v)} and the breakeven ${f2(b.v)}, so expected real short rates come to ${f2(rn.v - b.v)}; the rest drawn here is ${f2(L.v)}, the difference (${p2(L.v - (rn.v - b.v))}) being the gap between the model’s fitted zero-coupon yield and Treasury’s par yield.` : '';
+  setNote(c, `Of the real 10Y yield of ${f2(r.v)} (${nice(L.t)}), ${p2(t.v)} points is term premium and ${f2(L.v)} is the rest, the expected path of real short rates.${chg} `
+    + 'The New York Fed’s ACM model splits the nominal 10Y yield into the average short-term rate expected over the next ten years and a term premium, the extra yield for holding a ten-year bond rather than rolling short bills. Because the real yield is the nominal yield less the breakeven, the real yield less the term premium is about the expected short rates less the breakeven: the real policy-rate path the market prices.'
+    + chk + ' These are model estimates, revised when the model is refitted. The term premium covers the inflation risk premium too, and the breakeven carries the TIPS liquidity premium, so read the rest as a rough measure. The term premium is published daily with a few days’ delay.');
+  setSource(c, 'US Treasury (Daily Par Real Yield Curve and Par Yield Curve); Federal Reserve Bank of New York (ACM term premium and expected short rates, ACMTP10, ACMRNY10); calculated');
+}
 function renderReal(c) {
   const r5 = curveSeries('US_REAL', 5), r10 = curveSeries('US_REAL', 10), r30 = curveSeries('US_REAL', 30), n10 = curveSeries('US', 10);
   if (!r10 || !n10) return setEmpty(c, 'Curve data arrives with the next daily run.');
   const be = combine(n10, r10, (a, b) => a - b);
+  c.subEl.textContent = state.realView === 'split' ? 'The 10Y real (TIPS) yield split into the ACM term premium and the rest, %.' : 'TIPS real par yields and 10Y breakeven inflation, %.';
+  if (state.realView === 'split') return renderRealSplit(c, r10, n10, be);
   drawLines(c, [{ name: 'Real 5Y', data: pts(r5, state.from, state.to) }, { name: 'Real 10Y', data: pts(r10, state.from, state.to) },
     { name: 'Real 30Y', data: pts(r30, state.from, state.to) }, { name: '10Y breakeven inflation', data: pts(be, state.from, state.to) }],
     { fmt: v => fmtNum(v, 2) + '%', axisFmt: v => fmtNum(v, 1) + '%', zero: true, endLabels: false });
   setNote(c, 'Breakeven = 10Y nominal − 10Y real (TIPS) par yield: the inflation rate the bond market is pricing.');
+  setSource(c, 'US Treasury (Daily Par Real Yield Curve and Par Yield Curve); breakeven calculated');
 }
 // ------------------------------------------------------------------ SPREADS (Fixed Income → Spreads)
 // ICE BofA option-adjusted spreads (FRED keeps 3 years; this dashboard archives them so history grows), Moody's
@@ -2646,7 +2669,8 @@ function buildFixedIncome() {
   makeCard(g, { key: 'xcurve', range: false, title: 'Curves compared', sub: 'US, Japan and euro area AAA curves on the “To” date, by maturity.', source: 'US Treasury, MOF Japan, ECB', render: renderXCurve });
   makeCard(g, { key: 'teny', title: '10-year yields', sub: 'US Treasury, JGB and euro area AAA 10Y.', source: 'US Treasury, MOF Japan, ECB', render: renderTenY });
   makeCard(g, { key: 'slopes', title: 'Curve slopes', source: 'US Treasury, MOF Japan, ECB', seg: { key: 'fiSlope', options: [['US', 'US'], ['JP', 'Japan'], ['EA', 'Euro AAA']] }, render: renderSlopes });
-  makeCard(g, { key: 'real', title: 'US real yields & breakeven', sub: 'TIPS real par yields and 10Y breakeven inflation, %.', source: 'US Treasury', render: renderReal });
+  makeCard(g, { key: 'real', title: 'US real yields & breakeven', sub: 'TIPS real par yields and 10Y breakeven inflation, %.', source: 'US Treasury', kw: ['real yield breakdown', 'ACM split', 'expected real rates'],
+    seg: { key: 'realView', options: [['yld', 'Yields'], ['split', '10Y split']] }, render: renderReal });   // 10Y split: 1 Dec 2026
   makeCard(g, { key: 'diff', title: 'Rate differentials vs FX', wide: true, tall: true, source: 'US Treasury, MOF Japan, ECB, Yahoo Finance',
     seg: { key: 'fiDiff', options: [['JP', 'US − Japan vs USD/JPY'], ['EA', 'US − Euro vs EUR/USD']] }, render: renderDiff });
   makeCard(g, { key: 'sp_credit', title: 'Credit spreads by rating', wide: true, defaultRange: '3Y', seg: { key: 'spSet', options: Object.entries(SP_SETS).map(([k, v]) => [k, v.lab]) }, render: renderSpCredit });

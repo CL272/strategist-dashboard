@@ -81,15 +81,18 @@ def shiller(status: dict) -> pd.DataFrame | None:
     return df
 
 
-def acm(status: dict) -> pd.Series | None:
+def acm(status: dict) -> pd.DataFrame | None:
+    """The 10Y term premium (ACMTP10) and the 10Y expected average short rate (ACMRNY10, the risk-neutral yield); the two add
+    up to the model's fitted 10Y yield (ACMY10)."""
     r = get(ACM_URL, tries=2)
     if r is None:
         status["ACM_TP"] = "missing"
         return None
     try:
-        d = pd.read_excel(io.BytesIO(r.content), sheet_name="ACM Daily", usecols=["DATE", "ACMTP10"])
-        s = pd.Series(d["ACMTP10"].astype(float).values, index=pd.to_datetime(d["DATE"], format="%d-%b-%Y", errors="coerce")).dropna()
-        s = s[s.index >= "1990-01-01"]
+        d = pd.read_excel(io.BytesIO(r.content), sheet_name="ACM Daily", usecols=["DATE", "ACMTP10", "ACMRNY10"])
+        d.index = pd.to_datetime(d["DATE"], format="%d-%b-%Y", errors="coerce")
+        s = d[["ACMTP10", "ACMRNY10"]].astype(float)
+        s = s[s.index.notna() & (s.index >= "1990-01-01")]
         status["ACM_TP"] = "ok"
         return s
     except Exception as e:
@@ -116,9 +119,12 @@ def build(status: dict) -> dict[str, tuple[pd.Series, dict]]:
         out["SH_EPS"] = (sh["E"].dropna(), dict(label="S&P 500 trailing 12-month earnings per share (Shiller)", unit="USD", kind="level",
                          group="Valuation", source=src))   # Design plan 3, Step 6: US → Economy → Profits
         print(f"  SHILLER      {status['SHILLER']} (to {sh['CAPE'].dropna().index[-1]:%b %Y})")
-    tp = acm(status)
-    if tp is not None:
-        out["ACM_TP10"] = (tp, dict(label="10Y Treasury term premium (ACM)", unit="%", kind="yield", group="Valuation",
+    a = acm(status)
+    if a is not None:
+        out["ACM_TP10"] = (a["ACMTP10"].dropna(), dict(label="10Y Treasury term premium (ACM)", unit="%", kind="yield", group="Valuation",
                            source="Federal Reserve Bank of New York (ACM term premium, ACMTP10)"))
+        # 1 Dec 2026: the other half of ACM's split, for the "10Y split" view of US real yields & breakeven
+        out["ACM_RN10"] = (a["ACMRNY10"].dropna(), dict(label="10Y expected average short rate (ACM risk-neutral yield)", unit="%", kind="yield",
+                           group="Valuation", source="Federal Reserve Bank of New York (ACM model, ACMRNY10)"))
     print(f"  ACM_TP       {status.get('ACM_TP')}")
     return out

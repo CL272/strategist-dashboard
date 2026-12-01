@@ -351,6 +351,12 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **USD, real yields & commodities** (owner's request, 24 Nov 2026): US → Currency, `us_usd_drv`, three axes (`drawTriple`; the outer right axis drags like the others, `axisAt` picks it by its offset; the separate DXY card was removed):
   the Bloomberg Commodity Index via the iPath ETN that tracks its total return (`DJP`, Yahoo) or the S&P GSCI (`SPGSCI`), the 10Y
   TIPS yield (`REAL10Y`), and the DXY or the Fed's broad dollar (`USD_BROAD`, DTWEXBGS). Bloomberg's own indices have no free feed.
+- **US real yields & breakeven** (`real`, Fixed Income → Curves & yields; owner's request 1 Dec 2026): Yields · **10Y split**
+  (`renderRealSplit`): the real 10Y (TIPS par) yield = the New York Fed's ACM term premium (`ACM_TP10`) + the rest (real − term
+  premium, matched on the same day only; the term premium runs a few days behind). The note checks the rest against ACM's
+  expected short rates (`ACM_RN10`, ACMRNY10, read with ACMTP10 in `pipeline/valuation.py`) less the breakeven and names the
+  gap (zero-coupon fit vs par yield). Model estimates; the term premium carries the inflation risk premium, the breakeven the
+  TIPS liquidity premium: "the rest" is a rough read of expected real short rates, never called the Fed's or a forecast.
 - Several series of one country on a chart use the normal palette; `COUNTRY_TOK` colours apply only when each line is a
   different economy (`seriesCard`).
 - **Australia's RBA pages** live in `docs/au.js` (What the RBA is watching, Labour market, Housing & households) with data
