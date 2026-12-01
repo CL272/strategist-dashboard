@@ -1703,6 +1703,34 @@ function renderMemLead(c) {
   setSource(c, `Yahoo Finance (${{ HYNIX: '000660.KS', SAMSUNG_EL: '005930.KS', MICRON: 'MU' }[m[0]]}); ${MEM_SRC}; calculated`);
   ldLeadLabel(c, st);
 }
+// ------------------------------------------------------------------ AI → Chip cycle: silver miners vs chip stocks (Design plan 9)
+// Silver-mining shares through the listed fund that tracks the silver-miners index (Global X Silver Miners ETF, SIL, prices with
+// dividends), against the SOX. The lead shown is the one the dashboard's test measures on yearly changes (ldBestLead); the
+// prices view draws silver miners that many months later. Never named after a broker, never shown as the index provider's values.
+state.silView = 'px'; state.silLead = '1';
+function renderChipSilver(c) {
+  if (!has('SIL_MINERS', 'SOX')) return setEmpty(c, 'Silver miners arrive with the next data refresh.');
+  const a = ['SIL_MINERS', 'yoy', 'Silver miners, % YoY'], b = ['SOX', 'yoy', 'Chip stocks (SOX), % YoY'], pc0 = v => fmtNum(v, 0) + '%';
+  const st = ldBestLead(a[0], a[1], b[0], b[1]), k = state.silLead === '1' && st && st.k ? st.k : 0, y20 = Date.UTC(2020, 0, 1);
+  const A = llSeries(a[0], a[1]), B = llSeries(b[0], b[1]), pre = st && st.k ? llCorrAt(A, B, st.k, -Infinity, y20) : null, post = st && st.k ? llCorrAt(A, B, st.k, y20) : null;
+  const era = pre != null && post != null ? `The link is recent: at ${st.k} months the correlation was ${corrF(pre)} before 2020 and ${corrF(post)} since.` : '';
+  const what = 'Silver miners are the Global X Silver Miners ETF (SIL), which tracks the Solactive Global Silver Miners index; prices include dividends. No settled reason links the two: both rise with liquidity and risk appetite, and silver goes into electronics and solar cells.';
+  if (state.silView === 'yoy') {
+    const s2 = ldLeadPair(c, a, b, state.silLead === '1', 'Silver miners against chip stocks, both as % on a year.', { axisA: pc0, axisB: pc0 }, [era, what].join(' '));
+    setSource(c, 'Yahoo Finance (SIL, ^SOX); calculated'); ldLeadLabel(c, s2); return;
+  }
+  const s = S.SIL_MINERS, x = S.SOX, sh = k ? { ...s, t: s.t.map(t => addMonths(t, k)), _src: s } : s, xmax = k ? addMonths(state.to, k) : state.to;
+  drawPair(c, { name: k ? `Silver miners, moved forward ${k} months` : 'Silver miners', data: pts(sh, state.from, xmax) }, { name: 'Chip stocks (SOX)', data: pts(x, state.from, state.to) },
+    { fmtA: v => fmtNum(v, 2), fmtB: v => fmtNum(v, 0), axisA: v => fmtNum(v, 0), axisB: v => fmtNum(v, 0) });
+  if (k) c.inst.setOption({ xAxis: c.pairMode === 'stack' ? [{ max: xmax }, { max: xmax }] : { max: xmax } });
+  const l = asOf(s, state.latest), p = st && st.k ? asOf(s, addMonths(l.t, -st.k)) : null;
+  const lead = p ? `Silver miners have ${l.v >= p.v ? 'risen' : 'fallen'} ${fmtNum(Math.abs(l.v / p.v - 1) * 100, 0)}% in the last ${st.k} months${st.ok ? ', the stretch that chip stocks have yet to follow' : ''}.` : '';
+  const weak = k && !st.ok ? `Drawn at its best-fitting shift (${k} months), which does not pass the dashboard’s lead test: context only, not a counted lead.` : '';
+  setNote(c, [lead, st && !st.missing && !st.short ? leadNote({ ...st, a: a[0] }, 'silver miners', 'chip stocks') : '', 'The test is on yearly changes; the chart shows prices.',
+    k ? `Silver miners are drawn ${k} months later than they traded; the part past today hints at the months ahead.` : '', weak, era, what].filter(Boolean).join(' '));
+  setSource(c, 'Yahoo Finance (SIL, ^SOX); calculated');
+  ldLeadLabel(c, st);
+}
 function renderMemKr(c) {
   if (!has('JP_MEM_IMP', 'KR_EXP_YOY')) return setEmpty(c, 'Waiting for data.');
   const pc0 = v => fmtNum(v, 0) + '%';
@@ -1899,6 +1927,8 @@ function aiExtraTiles() {
   if (has('JP_MEM_IMP')) { const s = S.JP_MEM_IMP, a = asOf(s, state.latest), y = asOf(yoyOf('JP_MEM_IMP'), state.latest), b = asOf(s, addMonths(a.t, -3));
     if (y) tile('Memory chip prices', pctF1(y.v) + ' YoY', 'Bank of Japan index', monthLab(a.t));
     if (b && b.t < a.t) tile('Memory prices, 3M', pctF1((a.v / b.v - 1) * 100), `index ${fmtNum(a.v, 0)} (2020 = 100)`, monthLab(a.t)); }
+  if (has('SIL_MINERS', 'SOX')) { const s = S.SIL_MINERS, a = asOf(s, state.latest), b = asOf(s, addMonths(a.t, -3)), st = typeof ldBestLead === 'function' ? ldBestLead('SIL_MINERS', 'yoy', 'SOX', 'yoy') : null;
+    if (b) tile('Silver miners, 3M', pctF1((a.v / b.v - 1) * 100), st && st.ok ? `leads chips ${st.k} m` : 'context', nice(a.t)); }   // Design plan 9
   const hx = has('HYNIX') ? 'HYNIX' : TICK && TICK_SYM['000660.KS']; if (hx) { const s = S[hx], a = asOf(s, state.latest), b = asOf(s, addMonths(a.t, -3)); if (b) tile('SK hynix, 3M', pctF1((a.v / b.v - 1) * 100), 'memory bellwether', nice(a.t)); }
 }
 state.krLead = '0';
@@ -1949,6 +1979,8 @@ function buildChip() {
   makeCard(g, { key: 'chip_my', title: 'Malaysian tech vs the global chip cycle', wide: true, defaultRange: '3Y', render: renderChipMy });
   makeCard(g, { key: 'chip_korea', title: 'Korea chip exports vs KOSPI', defaultRange: '5Y', seg: { key: 'krLead', options: [['0', 'As measured'], ['2', 'Lead +2m']] }, render: renderChipKorea });
   makeCard(g, { key: 'chip_mem', title: 'Memory makers vs KOSPI and SOX', defaultRange: '1Y', render: renderChipMem });
+  makeCard(g, { key: 'chip_silver', title: 'Silver miners vs chip stocks', kw: ['silver stocks', 'silver miners', 'SIL', 'semis', 'SOX'], defaultRange: '3Y', earliest: Date.UTC(2010, 3, 1),
+    seg: { key: 'silView', options: [['px', 'Prices'], ['yoy', '% on a year']] }, seg2: { key: 'silLead', options: [['0', 'As measured'], ['1', 'Lead']] }, render: renderChipSilver });   // Design plan 9
   // Design plan 8: AI → Memory
   makeCard(g, { key: 'mem_px', title: 'Memory chip prices', kw: ['DRAM', 'NAND', 'flash', 'HBM', 'semiconductor prices'], defaultRange: '10Y', earliest: Date.UTC(2000, 0, 1), seg: { key: 'memView', options: [['idx', 'Index'], ['yoy', '% on a year']] }, render: renderMemPx });
   makeCard(g, { key: 'mem_lead', title: 'Memory makers lead memory prices', kw: ['DRAM', 'NAND', 'flash', 'SK hynix', 'Samsung', 'Micron'], defaultRange: 'MAX', earliest: Date.UTC(2005, 0, 1), seg: { key: 'memMaker', options: MEM_MAKERS },
@@ -3629,7 +3661,7 @@ function buildAI() {
 }
 function renderAI() {
   aiKpis(); aiExtraTiles();
-  ['ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr', 'ai_bench', 'ai_rev', 'ai_dc', 'ai_chips', 'ai_eq', 'chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_mem', 'mem_px', 'mem_lead', 'mem_kr', 'ai_ramp', 'ai_vendor', 'ai_tokprice', 'ai_rampspend', 'ai_rampsize', 'tm_share', 'tm_premium', 'tm_models', 'gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok'].forEach(k => cards[k].render());
+  ['ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr', 'ai_bench', 'ai_rev', 'ai_dc', 'ai_chips', 'ai_eq', 'chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_silver', 'chip_mem', 'mem_px', 'mem_lead', 'mem_kr', 'ai_ramp', 'ai_vendor', 'ai_tokprice', 'ai_rampspend', 'ai_rampsize', 'tm_share', 'tm_premium', 'tm_models', 'gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok'].forEach(k => cards[k].render());
 }
 
 // ------------------------------------------------------------------ VALUATION
@@ -5083,6 +5115,7 @@ const LL_PAIRS = [
   ['KR_CHIP_EXP', 'yoy', 'KOSPI', 'yoy', 'Korea chip exports → KOSPI'],
   ['KR_CHIP_EXP', 'yoy', 'SOX', 'yoy', 'Korea chip exports → SOX (chip stocks)'],
   ['HYNIX', 'yoy', 'JP_MEM_IMP', 'yoy', 'SK hynix shares → memory chip prices'],   // Design plan 8
+  ['SIL_MINERS', 'yoy', 'SOX', 'yoy', 'Silver miners → chip stocks (SOX)'],   // Design plan 9
   ['BAA_10Y', 'level', 'LH_SPX', 'yoy', 'Credit spreads (Baa − 10Y) → S&P 500 (inverse)'],
   ['ISM_PMI', 'level', 'IPMAN', 'yoy', 'ISM manufacturing → factory output'],
   ['ISM_PMI', 'level', 'SRVPRD', 'yoy', 'ISM manufacturing → services payrolls'],
@@ -6538,7 +6571,7 @@ const SUBTABS = {
   kr: [['Equities', ['#sig_kr', '#sa_kr_eq', 'kr_mkt', 'kr_lead']], ['Rates & bonds', ['#sa_kr_rates', 'kr_rates']], ['Currency', ['#sa_kr_fx', 'fx_kr']], ['Economy', ['#sa_kr_econ', 'kr_trade', 'kr_infl', 'kr_act']]],
   tw: [['Equities', ['#sig_tw', '#sa_tw_eq', 'tw_mkt', 'tw_lead', 'tw_money']], ['Currency', ['#sa_tw_fx', 'fx_tw']], ['Economy', ['tw_trade', 'tw_growth', 'tw_infl']]],
   in: [['Equities', ['#sig_in', 'in_mkt', 'in_lead']], ['Rates & bonds', ['#sa_in_rates', 'in_rates', 'in_oil']], ['Currency', ['#sa_in_fx', 'fx_in']], ['Economy', ['in_infl', 'in_act']]],
-  ai: [['Adoption', ['ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr']], ['Business adoption', ['ai_ramp', 'ai_rampspend', 'ai_rampsize']], ['Token market', ['tm_share', 'ai_vendor', 'tm_premium', 'ai_tokprice', 'tm_models']], ['Compute prices', ['gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok']], ['Build-out', ['ai_bench', 'ai_rev', 'ai_dc', 'ai_chips']], ['Chip cycle', ['chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'ai_eq']], ['Memory', ['mem_px', 'mem_lead', 'chip_mem', 'mem_kr']]],   // Design plan 8: usage, then supply
+  ai: [['Adoption', ['ai_share', 'ai_hist', 'ai_frontier', 'ai_cpr']], ['Business adoption', ['ai_ramp', 'ai_rampspend', 'ai_rampsize']], ['Token market', ['tm_share', 'ai_vendor', 'tm_premium', 'ai_tokprice', 'tm_models']], ['Compute prices', ['gpu_rent', 'gpu_table', 'gpu_vast', 'gpu_nvda', 'gpu_tok']], ['Build-out', ['ai_bench', 'ai_rev', 'ai_dc', 'ai_chips']], ['Chip cycle', ['chip_rs', 'chip_kr', 'chip_my', 'chip_korea', 'chip_silver', 'ai_eq']], ['Memory', ['mem_px', 'mem_lead', 'chip_mem', 'mem_kr']]],   // Design plan 8: usage, then supply
   valuation: [['Scorecard', ['val_table']], ['US equities', ['val_cape', 'val_fwd', 'val_erp']], ['Bonds, FX & global', ['val_tp', 'val_reer', 'val_stretch']]],
   posvol: [['Volatility', ['vol_ts', 'vol_x', 'vol_ratio', 'vol_ivrv']], ['Positioning (CFTC)', ['pos_table', 'pos_ext', 'pos_hist']], ['Sentiment', ['sent_fg', 'sent_aaii', 'sent_naaim', 'sent_table']]],
   stress: [['Stress composite', ['st_hist', 'st_heat', 'st_ofr']], ['Where everything stands', ['st_table']], ['Peak signposts', ['sg_grid', 'sg_share', 'sg_rules']], ['Uncertainty', ['unc_us', 'unc_global', 'unc_gpr']]],
@@ -7487,7 +7520,7 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     'Business adoption': ['Businesses paying for AI', 'Anthropic, token spend', 'OpenRouter tokens/week'],
     'Token market': ['Anthropic, token spend', 'Anthropic, token volume', 'Ramp blended price', 'OpenRouter blended price', 'OpenRouter tokens/week'],
     'Compute prices': ['H100 rent', 'H200 rent', 'B200 rent', 'Vast H100 marketplace'],
-    'Chip cycle': ['Korea chip exports', 'SK hynix', 'AI equity basket'],
+    'Chip cycle': ['Korea chip exports', 'SK hynix', 'Silver miners', 'AI equity basket'],
     'Memory': ['Memory chip prices', 'Memory prices, 3M', 'SK hynix', 'Korea chip exports'],
   },
 };

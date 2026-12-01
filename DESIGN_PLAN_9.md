@@ -192,6 +192,13 @@ The lead test's rule; other cards; the menu and sections; card keys; licensed-da
    peaks, −3.17 in Mar 2009, +2.12 in Apr 2021; the last turn called is the trough of Jun 2023 (called Feb 2024).
 3. `LD_GC` is in `LAG2`.
 
+**Step 2 (1 Dec 2026).** `chip_silver` "Silver miners vs chip stocks" on AI → Chip cycle, beside "Korea chip exports vs
+KOSPI" (the two now share a row): Prices (default) · % on a year, As measured · Lead. On today's data the button reads
+"Lead +4m", the note gives +0.62 against +0.44 in the same month, halves +0.28 / +0.76, and "at 4 months the correlation was
++0.28 before 2020 and +0.76 since". When the link fails the test, the prices view draws the best fit with the "context
+only" sentence, as `ldLeadPair` does. Tile "Silver miners, 3M" (second line "leads chips 4 m" or "context"); `LL_PAIRS`
+gains the pair. Chip cycle: 2,118px at 1440, 2,154px at 1280. Design, search and click checks pass.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Euro-area and China producer prices in the composite, if free current feeds are found.
