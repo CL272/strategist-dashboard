@@ -2,11 +2,10 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Open design work:** `DESIGN_PLAN_9.md` (planned 1 Dec 2026, waiting for the owner's go-ahead; four steps, one commit
-each): "Silver miners vs chip stocks" on AI → Chip cycle (the listed fund that tracks the silver-miners index; the dashboard's
-test finds a 4-month lead, recent) and a "Global cycle composite" on Regime & Leading → Global business cycle (a
-reconstruction on public data of a bank's proprietary cycle indicator: six of its seven parts, peaks and troughs called by a
-printed rule; context, not a signal). Never the broker's or the bank's name, and never the bank's own series.
+**Design plan 9** (`DESIGN_PLAN_9.md`, approved and built 1 Dec 2026, Steps 1 to 4, one commit each): "Silver miners vs chip
+stocks" on AI → Chip cycle and a "Global cycle composite" on Regime & Leading → Global business cycle, both close copies of
+exhibits the owner sent (a broker's chart and a bank's proprietary cycle indicator), built on public data. Its rules are
+folded into the list below.
 
 **Design plan 8** (`DESIGN_PLAN_8.md`, approved and built 30 Nov 2026, Steps 0 to 6, one commit each): repairs first (the
 Playbook chart, broken by a second `renderPbChart` in `port.js`; dead code; an honest note while Cboe refuses automated readers;
@@ -140,6 +139,19 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   them a DRAM price, a spot price or a TrendForce / DRAMeXchange figure. Memory makers' shares from 2005 (`HYNIX`, `SAMSUNG_EL`,
   `MICRON`, Yahoo). Cards: `mem_px`, `mem_lead` (lead measured live with `ldLeadPair`; the note says what the link is
   without the last twelve months), `chip_mem`, `mem_kr`. Bank of Korea DRAM-only prices need a resident's key: not built.
+- **Silver miners vs chip stocks** (Design plan 9; `chip_silver` in `docs/app.js`, AI → Chip cycle): silver-mining shares through the
+  listed fund that tracks the silver-miners index (`SIL_MINERS` = Yahoo `SIL`, from Apr 2010, filed under "Equities · Global"),
+  against the SOX; Prices (default) · % on a year, with the lead the dashboard's test measures (4 months on 1 Dec 2026; a recent
+  link, +0.28 before 2020 and +0.76 since, worked out live). Never named after the broker, never shown as the index provider's values.
+- **Global cycle composite** (Design plan 9; `global_cycle` in `pipeline/leads.py`, `gl_cycle` in `docs/leads.js`): a reconstruction
+  on public data of the idea behind a bank's global cycle indicator, six of its seven parts (G20 business and consumer
+  confidence, US and euro-area capacity use, G7 unemployment, US and Japan producer prices, Moody's Baa spread); the seventh,
+  analysts' earnings revisions, is licensed and left out, and so are euro-area producer prices (no current free feed). Each part
+  in standard deviations from its own average since 1990; the composite is their plain average (`LD_GC`, a month once four parts
+  have a reading). Turns: a trough once the line has risen `GC_TURN` (0.25) from its low, a peak once it has fallen 0.25 from its
+  high; the rule, parts and turns live in `leads.json` `_meta.gc` and the card, tile and two signal rules (`gc_trough`,
+  `gc_peak`, which import `GC_TURN`) read them from there. The card is dated by the composite, not by the S&P 500 its note
+  reads. It follows the market and turns are seen months late: context, never a signal. Never the bank's name or series.
 - **Sidebar tree**: country pages are child buttons (`data-parent`) under their region (Asia ex-Japan: `my`, `sg`,
   `cn`, `kr`, `tw`, `in`; Europe: `de`, `fr`, `it`, `es`, `uk`, built from `EUC`). A new page id must be registered in `index.html` (button and panel),
   `TAB_TITLES`, the `renderTab` map, the `init` validation array, `SUBTABS`, `TILE_SETS`, and `loadTickers` if it uses
@@ -356,7 +368,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (81 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (83 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its
@@ -376,7 +388,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Licensed or private data: never scraped or shown**: S&P Global PMIs; Robinhood, JPMorgan and Vanda retail-flow data; the
   Redbook index; the Conference Board's consumer confidence index and its party split; Bloomberg's own indices and its
   excess-liquidity series; forward earnings; China's daily property sales, developers' sales, land sales and developer bond
-  prices (Wind, CRIC, CREIS); TrendForce / DRAMeXchange memory prices. Where a free equivalent exists, the dashboard shows
+  prices (Wind, CRIC, CREIS); TrendForce / DRAMeXchange memory prices; banks' proprietary cycle indicators and analysts'
+  earnings revisions (Design plan 9 rebuilds the idea from public parts). Where a free equivalent exists, the dashboard shows
   that and says what it is.
 - The repository and site are public. Everything the owner writes (watchlist, saved portfolios, signal watch and dismiss,
   structured notes) goes through `pstore()`, which is the **private vault**

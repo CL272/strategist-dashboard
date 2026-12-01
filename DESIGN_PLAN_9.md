@@ -1,7 +1,7 @@
 # Design plan 9: silver miners vs chip stocks, and a global cycle composite
 
-**Status (1 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended) and being built,
-one commit per step. See "As built" at the end.**
+**Status (1 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended) and built the
+same day, Steps 1 to 4, one commit each. See "As built" at the end.**
 Written after the owner sent two exhibits and asked: "Are you able to find something like these 2 chart or make one close
 to it?" The first is a broker's chart of chip stocks (SOX) against silver-mining stocks "leading by 4M"; the second is a
 bank's proprietary global cycle indicator, drawn with its peaks and troughs, and a table of its seven parts.
@@ -212,6 +212,10 @@ so the four confidence tiles stay; Leading board row "Global cycle composite (a 
 turn rule imported from `leads.py`): tested locally with the engine's own study, both grade "Context only" (12 events each;
 the trough rule is on since Apr 2024). Global business cycle: 2,161px at 1440 and 1280 (2,105 with Parts). Design, search
 and click checks pass (regime, signals).
+
+**Step 4 (1 Dec 2026).** `search-check.js` gains "silver miners" → `chip_silver` and "global cycle" → `gl_cycle` (83 of
+83 pass); `docs/find.json` rewritten by the design check; `CLAUDE.md` carries both cards' rules and the licensed list gains
+banks' proprietary cycle indicators and analysts' earnings revisions.
 
 ## Later, if wanted (not in this plan's steps)
 

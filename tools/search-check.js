@@ -28,6 +28,7 @@ const PAIRS = [
   ['autocall', 'page:sp'], ['DCI', 'sub:sp/FX & DCI'], ['watchlist', 'sub:markets/Watchlist'], ['calendar', 'page:calendar'],
   ['freight', 'card:cs_freight'], ['hedging cost', 'card:rg_hedge'], ['profits', 'sub:us/Profits'], ['200-day', 'sub:markets/Breadth & trend'],
   ['fiscal deficit', 'card:my_budget'], ['policy uncertainty', 'card:unc_us'], ['delinquencies', 'card:cc_delinq'], ['Germany', 'page:de'],
+  ['silver miners', 'card:chip_silver'], ['global cycle', 'card:gl_cycle'],   // Design plan 9
   ['buybacks', 'none'], ['Treasury auctions', 'none'], ['tariffs', 'none'],
 ];
 
