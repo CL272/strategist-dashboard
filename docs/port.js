@@ -280,7 +280,7 @@ function renderPoHold(c) {   // key idea_model (kept from the old Model portfoli
 }
 function renderPoChart(c) {   // key idea_modelchart; with a draft, the saved portfolio is the dashed line
   if (poWait(c)) return;
-  const R = poCompute(), p = R.p; if (!R.st) return poEmpty(c, R.reason || 'Waiting for data.');
+  const R = poCompute(), p = R.p; if (!R.st) { setCount(c, ''); return poEmpty(c, R.reason || 'Waiting for data.'); }
   const st = R.st, s0 = R.st0, d = R.A.dates, view = state.poView, dash = { lineStyle: { type: 'dashed', width: 1.5 } };
   [state.from, state.to] = [d[0], d[d.length - 1]];
   const lim = R.limit ? ` From ${monthLab(st.from)}: ${poTick(R.limit.id)}'s history starts then.` : '', was = s0 ? ' Dashed: the portfolio as saved, on the same weeks.' : '';
@@ -307,7 +307,7 @@ function renderPoChart(c) {   // key idea_modelchart; with a draft, the saved po
 }
 function renderPoSrc(c) {   // where the tracking error comes from; with a draft, each share as saved → with your changes
   if (poWait(c)) return;
-  const R = poCompute(); if (!R.st) return poEmpty(c, R.reason || 'Waiting for data.');
+  const R = poCompute(); if (!R.st) { setCount(c, ''); return poEmpty(c, R.reason || 'Waiting for data.'); }
   const st = R.st, s0 = R.st0, rows = R.ids.map((id, i) => ({ id, act: st.active[i], sh: st.share[i], sh0: s0 ? s0.share[i] : null })).filter(r => Math.abs(r.act) > 1e-9 || (r.sh0 != null && Math.abs(r.sh0) > 0.05) || Math.abs(r.sh) > 0.05).sort((a, b) => b.sh - a.sh);
   const b = htmlBody(c), tb = el('tbody');
   for (const r of rows) tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: poLabel(r.id) }),
@@ -455,7 +455,7 @@ const poSetW = (p, k, x) => PM.pmSet(poBaseObj(p), k, x, p.rule === 'cash' ? 'ca
 const poMatch = (b, words) => (hay => words.every(w => hay.includes(w)))([b.id, b.label, b.name, b.cls, b.grp, b.place, b.alias].join(' ').toLowerCase());
 const poStart = id => { const s = poSeries(id, (poCur() || {}).ccy || 'USD'); return s && s.t.length ? s.t[0] : null; };
 function poPickRows(x) {   // every block at x% of the portfolio (as poChange would set it): tracking error, change; cached per state
-  const R = poCompute(); if (!R.st) return null;
+  const R = poCompute(); if (!R.p || R.locked || R.loading || !R.bObj || !Object.keys(R.bObj).length) return null;   // works before the first holding too
   const p = R.p, key = [R.key, x, p.rule, (p.locks || []).join(',')].join('|');
   if (state.poPick && state.poPick.key === key) return state.poPick;
   const out = {}, base = poBaseObj(p);
@@ -463,10 +463,10 @@ function poPickRows(x) {   // every block at x% of the portfolio (as poChange wo
     const held = (base[bk.id] || 0) > 0.005, ids = R.ids.includes(bk.id) ? R.ids : [...R.ids, bk.id], ser = ids.map(id => poSeries(id, p.ccy));
     if (held) { out[bk.id] = { held: true }; continue; }
     if (ser.some(s => !s)) { out[bk.id] = { why: `No prices in ${p.ccy}` }; continue; }
-    const A = ids === R.ids ? R.A : PM.pmAlign(ser, R.from);
+    const A = ids === R.ids && R.A ? R.A : PM.pmAlign(ser, R.from);
     if (A.n < 52) { out[bk.id] = { why: `Only ${A.n} weeks in common` }; continue; }
     const st = PM.pmStats(A, PM.pmVec(ids, poSetW(p, bk.id, x)), PM.pmVec(ids, R.bObj));
-    out[bk.id] = { te: st.te, d: st.te - R.st.te, short: A.n < R.A.n ? R.A.n - A.n : 0 };
+    out[bk.id] = { te: st.te, d: R.st ? st.te - R.st.te : null, short: R.A && R.st && A.n < R.A.n ? R.A.n - A.n : 0 };
   }
   return (state.poPick = { key, out });
 }
@@ -483,6 +483,7 @@ function renderPoSide(c) {   // key po_side
   b.append(poSideTabs(c));
   c.csv = null;
   if (S.tab === 'bench') return poSideBench(c, b, R);
+  if (S.tab === 'add' && R.p) return poSideAdd(c, b, R);   // also before the first holding (fix of 1 Dec 2026: an empty portfolio could not add one)
   if (!R.st) { b.append(el('div', { class: 'empty', text: R.reason || 'Waiting for data.' })); setCount(c, ''); setNote(c, ''); setSource(c, PO_SRC); return; }
   if (S.tab === 'adjust') return poSideAdjust(c, b, R);
   if (S.tab === 'cmp') return poSideCmp(c, b, R);
@@ -491,7 +492,7 @@ function renderPoSide(c) {   // key po_side
 
 // ---- Add a holding
 function poSideAdd(c, b, R) {
-  const S = state.poSide, p = R.p, all = Object.values(poBlocks());
+  const S = state.poSide, p = R.p, all = Object.values(poBlocks()), first = !Object.keys(R.wObj || {}).length;   // first: no holdings yet, the one added goes in at 100%
   const q = el('input', { type: 'search', class: 'perf-search po-q', placeholder: 'Search: a country, an index or a ticker (Japan, MSCI EM, CSPX…)', 'aria-label': 'Search the building blocks', value: S.q });
   const chips = el('div', { class: 'seg-chips po-groups', role: 'group', 'aria-label': 'Groups' });
   const at = el('input', { type: 'number', class: 'mp-w', min: 0.1, max: 100, step: 0.1, value: String(S.at), 'aria-label': 'Weight to add, %' });
@@ -499,10 +500,10 @@ function poSideAdd(c, b, R) {
   const drawChips = () => chips.replaceChildren(...['All', ...PO_GROUPS].map(g => { const n = g === 'All' ? all.length : all.filter(x => x.grp === g).length; return n ? el('button', { type: 'button', 'aria-selected': String(S.grp === g), text: `${g.replace(', Middle East and Africa', ', Middle East, Africa').replace('Gold, cash and property', 'Gold, cash, property')} ${n}`,
     onclick: () => { S.grp = g; S.all = false; drawChips(); draw(); } }) : null; }).filter(Boolean));
   const draw = () => {
-    const P = poPickRows(S.at), words = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const P = poPickRows(S.at) || { out: {} }, words = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean), srt = id => { const r = P.out[id] || {}; return (first ? r.te : r.d) ?? 1e9; };
     let L = all.filter(x => (S.grp === 'All' || x.grp === S.grp) && (!words.length || poMatch(x, words)));
     const qq = S.q.trim().toLowerCase();
-    L.sort(S.sort === 'te' ? (x, y) => ((P.out[x.id] || {}).d ?? 1e9) - ((P.out[y.id] || {}).d ?? 1e9) || x.label.localeCompare(y.label)
+    L.sort(S.sort === 'te' ? (x, y) => srt(x.id) - srt(y.id) || x.label.localeCompare(y.label)
       : words.length ? (x, y) => poRankHit(x, qq) - poRankHit(y, qq) || x.label.localeCompare(y.label) : (x, y) => x.label.localeCompare(y.label));
     const n = L.length, cut = !S.all && n > PO_PICK_N, shown = cut ? L.slice(0, PO_PICK_N) : L, tb = el('tbody'), x1 = v => fmtNum(v, v % 1 ? 1 : 0);
     sortB.textContent = S.sort === 'te' ? 'Sorted by effect on tracking error · sort A to Z' : 'Sorted A to Z · sort by effect on tracking error';
@@ -515,16 +516,19 @@ function poSideAdd(c, b, R) {
         el('td', { class: 'num', title: r.why || '', text: r.te != null ? poPct(r.te, 1) : '–' }),
         el('td', { class: 'num muted', text: r.d != null ? poPts(r.d) : '' }),
         el('td', { class: 'po-acts' }, r.held ? el('span', { class: 'muted small', text: 'in the portfolio' })
-          : el('button', { type: 'button', class: 'ghost', text: '＋ Add', title: `Add ${bk.label} at ${x1(S.at)}%, taken from ${poRuleLab(p)}`, 'aria-label': `Add ${bk.label}`, onclick: () => { poChange(bk.id, S.at); } }))));
+          : el('button', { type: 'button', class: 'ghost', text: '＋ Add', title: first ? `Add ${bk.label} as the first holding, at 100%` : `Add ${bk.label} at ${x1(S.at)}%, taken from ${poRuleLab(p)}`, 'aria-label': `Add ${bk.label}`, onclick: () => { poChange(bk.id, S.at); } }))));
     }
     if (!n) tb.append(el('tr', {}, el('td', { colspan: 4, class: 'muted' }, 'Nothing matches. ', el('a', { href: `https://github.com/${REPO_PATH}/edit/main/watchlist.txt`, target: '_blank', rel: 'noopener', text: 'Add a ticker to watchlist.txt →' }), el('span', { text: ' It appears after the next daily refresh.' }))));
     if (cut) tb.append(el('tr', { class: 'grp cap-row' }, el('td', { colspan: 4 }, el('button', { type: 'button', class: 'ghost more-btn', text: `Show all ${n}`, onclick: () => { S.all = true; draw(); } }))));
     else if (S.all && n > PO_PICK_N) tb.append(el('tr', { class: 'grp cap-row' }, el('td', { colspan: 4 }, el('button', { type: 'button', class: 'ghost more-btn', text: 'Show fewer', onclick: () => { S.all = false; draw(); } }))));
     box.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table po-pick-t' },
-      el('thead', {}, el('tr', {}, ...[`What it tracks`, `Tracking error with ${x1(S.at)}%`, 'Change', ''].map((h, i) => el('th', { class: i ? '' : 'l', text: h })))), tb)));
+      el('thead', {}, el('tr', {}, ...[`What it tracks`, first ? 'Tracking error alone' : `Tracking error with ${x1(S.at)}%`, first ? '' : 'Change', ''].map((h, i) => el('th', { class: i ? '' : 'l', text: h })))), tb)));
     const gl = S.grp === 'All' ? 'every group' : S.grp;
     setCount(c, `${n} building block${n === 1 ? '' : 's'}`);
-    setNote(c, `${n} building block${n === 1 ? '' : 's'}${words.length ? ` matching “${S.q.trim()}”` : ''} in ${gl}. Each figure is what the tracking error would have been with ${x1(S.at)}% of that block, taken from ${poRuleLab(p)} (the rule under Holdings; locked holdings stay), against ${poBenchName(p)} over ${R.yrs ? 'the past ' + R.yrs + ' year' + (R.yrs > 1 ? 's' : '') : 'the whole shared history'}, in ${p.ccy}; Change is against ${poPct(R.st.te)} now. “＋ Add” makes it a change to Save or Discard. A block tagged “short history” would shorten the window; “index, no dividends” follows an index level rather than a fund. Arithmetic on past returns, not a forecast.`);
+    const yrsT = R.yrs ? 'the past ' + R.yrs + ' year' + (R.yrs > 1 ? 's' : '') : 'the whole shared history';
+    if (first) setNote(c, `No holdings yet: press “＋ Add” beside a block and it becomes the first holding, at 100%; add more and set the weights in Holdings, then Save in the bar at the top. ${n} building block${n === 1 ? '' : 's'}${words.length ? ` matching “${S.q.trim()}”` : ''} in ${gl}; each figure is the tracking error that block alone would have had against ${poBenchName(p)} over ${yrsT}, in ${p.ccy}. Arithmetic on past returns, not a forecast.`);
+    else if (!R.st) setNote(c, `${R.reason || 'No tracking error yet.'} “＋ Add” still works: it adds the block at ${x1(S.at)}%, taken from ${poRuleLab(p)}.`);
+    else setNote(c, `${n} building block${n === 1 ? '' : 's'}${words.length ? ` matching “${S.q.trim()}”` : ''} in ${gl}. Each figure is what the tracking error would have been with ${x1(S.at)}% of that block, taken from ${poRuleLab(p)} (the rule under Holdings; locked holdings stay), against ${poBenchName(p)} over ${R.yrs ? 'the past ' + R.yrs + ' year' + (R.yrs > 1 ? 's' : '') : 'the whole shared history'}, in ${p.ccy}; Change is against ${poPct(R.st.te)} now. “＋ Add” makes it a change to Save or Discard. A block tagged “short history” would shorten the window; “index, no dividends” follows an index level rather than a fund. Arithmetic on past returns, not a forecast.`);
     c.csv = [['What it tracks', 'Fund', 'Ticker', 'Group', `Tracking error with ${S.at}% %`, 'Change pts', 'Note'], ...L.map(bk => { const r = P.out[bk.id] || {}; return [bk.label, bk.name || '', poTick(bk.id), bk.grp || '', r.te != null ? r.te.toFixed(3) : '', r.d != null ? r.d.toFixed(3) : '', r.held ? 'in the portfolio' : r.why || (r.short ? `short history (${r.short} weeks fewer)` : '')]; })];
   };
   q.addEventListener('input', () => { S.q = q.value; S.all = false; if (S.q.trim() && S.grp !== 'All') { S.grp = 'All'; drawChips(); } draw(); });
@@ -534,7 +538,7 @@ function poSideAdd(c, b, R) {
   drawChips();
   b.append(q, chips, el('div', { class: 'po-addat' }, el('label', {}, 'Add at ', at, ' %'), sortB), box);
   draw();
-  setSource(c, PO_SRC); poAsOf(c, R.st.to);
+  setSource(c, PO_SRC); if (R.st) poAsOf(c, R.st.to);
 }
 
 // ---- Adjust a weight

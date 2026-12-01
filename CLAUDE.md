@@ -284,7 +284,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   holding stays struck through with "Put back" until the draft is saved. **"Change or compare"** (`po_side`, one card, four
   tabs, `state.poSide`): *Add a holding* (search, group chips with counts, "Add at x%", eight rows at rest and "Show all n",
   A to Z or by effect on tracking error; each figure uses the weights "＋ Add" would store (`poSetW`), so it equals the Tracking
-  error tile after adding; tags thinly traded, short history, index no dividends); *Adjust a weight* (the holding touched last,
+  error tile after adding; tags thinly traded, short history, index no dividends; it works with no holdings too: the first one
+  goes in at 100% and each row then shows that block's tracking error alone (fix of 1 Dec 2026)); *Adjust a weight* (the holding touched last,
   a slider, the curve of tracking error by that holding's whole weight via `PM.pmCurve(…, locks)`, and the target); *Benchmark*;
   *Compare* (Design plan 6's "Later" item 1, owner's request 27 Nov 2026: the open portfolio, with its draft as on the tiles,
   beside another saved portfolio as saved, both in the open portfolio's currency, window and benchmark on the weeks they share
