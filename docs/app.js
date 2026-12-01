@@ -3050,7 +3050,7 @@ function llCorrAt(A, B, k, lo = -Infinity, hi = Infinity) {
 const PUB_LAG = id => /^CLI_|^BCI_|^KR_LI_XSP/.test(id) ? 2 : /^MY_LEAD/.test(id) ? 3 : S[id] && /Yahoo/.test(S[id].source || '') ? 0 : /^(UST|DXY|BRENT|SOX|COPPER)/.test(id) ? 0
   // WP51: canary ratios and the dashboard's own option volumes are live; regional Fed surveys come out in the survey month;
   // JOLTS, OECD money and leading-index diffusion about two months late; Malaysian monthly data about two; BIS China credit about a year
-  : /^(CAN_|SP_PC|LB_|PHILLY|EMPIRE|LD_OI|LD_PP|MY_FPX)/.test(id) ? 0 : /^(QUITS|JOLTS|LD_CLI_DIFF|LD_RNM6|LD_RBM6|MY_CARS|MY_ARR|MY_ELEC|MY_EXP_EE|MY_EXP_VOL)/.test(id) ? 2
+  : /^(CAN_|SP_PC|LB_|PHILLY|EMPIRE|LD_OI|LD_PP|MY_FPX)/.test(id) ? 0 : /^(QUITS|JOLTS|LD_CLI_DIFF|LD_GC|LD_RNM6|LD_RBM6|MY_CARS|MY_ARR|MY_ELEC|MY_EXP_EE|MY_EXP_VOL)/.test(id) ? 2
   : /^(LD_CN_|CN_CREDIT)/.test(id) ? 12 : 1;
 function leadStats(a, ma, b, mb, k) {
   if (!has(a, b)) return null;
@@ -6550,7 +6550,7 @@ const SUBTABS = {
     ['Path vs dots', ['fp_path', 'fp_years'], 'Fed'], ['By meeting', ['fp_table', 'fp_bars'], 'Fed'], ['Pricing history', ['fp_hist', 'fp_2y'], 'Fed'],
     ...Object.keys(CBS).map(k => [CBS[k].sub, [`cb_path_${k}`, `cb_spread_${k}`, `cb_info_${k}`], 'Asia & Europe'])],
   regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],
-    ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
+    ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['gl_cycle', 'bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
   us: [['Equities', ['#sig_us', 'us_eq', 'br_hl_US', 'br_trend_US', 'br_table_US', 'us_margin']], ['Sectors & styles', ['sty_ratio', 'sty_sect', 'sty_style']], ['Rates & bonds', ['#sa_us_rates', 'us_rates', 'us_be', 'us_fed']], ['Currency', ['#sa_us_fx', 'us_usd_drv']],
     ['Growth & jobs', ['us_jobs', 'us_retail', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
     ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
@@ -7476,6 +7476,7 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     'Regime now': ['Confirmed regime', 'Growth momentum', 'Inflation momentum', 'Latest signal', 'Signal strength'],
     'Indicators': ['Confirmed regime', 'Growth level', 'Growth momentum', 'Recession odds'],
     'Market signals': ['Confirmed regime', 'Growth momentum', 'Inflation momentum'],
+    'Global business cycle': ['Global cycle', 'US business confidence', 'Euro area confidence', 'China confidence', 'G7 confidence'],   // Design plan 9
     'What’s driving it': ['Confirmed regime', 'Growth momentum', 'Inflation momentum', 'Growth level', 'Core CPI'],
   },
   stress: {

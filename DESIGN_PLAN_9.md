@@ -199,6 +199,20 @@ KOSPI" (the two now share a row): Prices (default) · % on a year, As measured �
 only" sentence, as `ldLeadPair` does. Tile "Silver miners, 3M" (second line "leads chips 4 m" or "context"); `LL_PAIRS`
 gains the pair. Chip cycle: 2,118px at 1440, 2,154px at 1280. Design, search and click checks pass.
 
+**Step 3 (1 Dec 2026).** `gl_cycle` "Global cycle composite", first on Regime & Leading → Global business cycle: Composite
+(line with a light fill, ● troughs and ○ peaks from `_meta.gc.turns`, hover gives the month each was called) · Parts (the six
+parts in sd, three months earlier, latest month, and the licensed seventh named as left out). The note is worked out live:
+"+0.07 (Sep 2026), higher than three months earlier; the last turn called was a trough (Jun 2023, called Feb 2024). After
+the 12 troughs called since 1990 the S&P 500 moved a median +16.7% in the next 12 months (up 10 times of 12); after the 12
+peaks, +6.6% (up 8 of 12); in all months, +12.0% (up 80%)", the method, "on average 5.5 months after the turn itself", the
+reconstruction and euro-area caveats, and the lead test's verdict ("context (follows rather than leads)"). The card is
+dated by the composite (Sep 2026), not by the S&P 500 its note reads. Tile "Global cycle" first, with a `TILE_SETS` entry
+so the four confidence tiles stay; Leading board row "Global cycle composite (a reconstruction)", shown as context;
+`LD_GC` in `PUB_LAG` (2 months). Signal rules `gc_trough` and `gc_peak` (family "Global breadth", target the S&P 500, the
+turn rule imported from `leads.py`): tested locally with the engine's own study, both grade "Context only" (12 events each;
+the trough rule is on since Apr 2024). Global business cycle: 2,161px at 1440 and 1280 (2,105 with Parts). Design, search
+and click checks pass (regime, signals).
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Euro-area and China producer prices in the composite, if free current feeds are found.

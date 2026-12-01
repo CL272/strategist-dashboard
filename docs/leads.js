@@ -78,6 +78,7 @@ const LB_ROWS = [
   // Global & Asia
   { id: 'LD_CLI_DIFF', mode: 'level', name: 'Leading indices rising (17 economies)', group: 'Global & Asia', lead: ['BCI_G7', 'level', 'G7 business confidence', true], claim: 'breadth turns before industry', home: ['regime', 'Global breadth & money'] },
   { id: 'LD_CLI_DIFF_XSP', mode: 'level', name: 'Leading indices rising, without share prices', group: 'Global & Asia', lead: ['BCI_G7', 'level', 'G7 business confidence', true], claim: 'breadth turns before industry', home: ['regime', 'Global breadth & money'] },
+  { id: 'LD_GC', mode: 'level', name: 'Global cycle composite (a reconstruction)', group: 'Global & Asia', lead: ['SPX', 'yoy', 'S&P 500', true], claim: 'describes the world cycle; turns are seen months late', home: ['regime', 'Global business cycle'] },   // Design plan 9
   { id: 'LD_EL_G10', mode: 'level', name: 'G10 excess liquidity (a reconstruction)', group: 'Global & Asia', lead: ['SPX', 'yoy', 'S&P 500', true], claim: 'stocks follow by 3–6 m (a Bloomberg chart)', home: ['regime', 'Global breadth & money'] },
   { id: 'LD_RNM6', mode: 'level', name: 'Global real narrow money (ex-China)', group: 'Global & Asia', lead: ['BCI_G7', 'level', 'G7 business confidence', true], claim: '6–9 m (Simon Ward)', home: ['regime', 'Global breadth & money'] },
   { id: 'CLI_USA', mode: 'chg6', name: 'US leading index (OECD)', group: 'Global & Asia', lead: IPY, claim: '6 m', home: ['regime', 'Indicators'] },
@@ -492,6 +493,69 @@ function renderGlMoney(c) {
   setSource(c, 'OECD key indicators (narrow and broad money, CPI), FRED (euro-area HICP), Japan CPI via e-Stat; calculated');
   ldLeadLabel(c, st);
 }
+// ------------------------------------------------------------------ Design plan 9: global cycle composite (Regime & Leading → Global business cycle)
+// A reconstruction on public data of the idea behind a bank's global cycle indicator: six of its seven parts (pipeline/leads.py,
+// global_cycle; the seventh, analysts' earnings revisions, is licensed). The turn rule, the parts and the turns come from
+// leads.json _meta.gc, and every figure in the note is worked out here: nothing is typed. Never the bank's series or its name.
+state.gcView = 'line';
+const gcMeta = () => (LEADS && LEADS._meta && LEADS._meta.gc) || null;
+const gcMonth = s => Date.parse(s + '-01T00:00:00Z');
+function gcTurns() { const g = gcMeta(); return g && g.turns ? g.turns.map(([kind, t, v, called]) => ({ kind, t: gcMonth(t), v, called: gcMonth(called) })) : []; }
+const gcMed = r => { const x = [...r].sort((p, q) => p - q), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
+function gcRecord(T, h = 12) {   // the S&P 500 h months after each called turn, and after every month since the composite starts
+  const spx = S.LH_SPX, end = spx.t[spx.t.length - 1], out = {};
+  for (const kind of ['trough', 'peak']) {
+    const r = [];
+    for (const x of T) { if (x.kind !== kind || addMonths(x.called, h) > end) continue; const a = asOf(spx, x.called), b = asOf(spx, addMonths(x.called, h)); if (a && b) r.push((b.v / a.v - 1) * 100); }
+    out[kind] = { n: r.length, med: gcMed(r), up: r.filter(v => v > 0).length };
+  }
+  const all = [], t0 = S.LD_GC.t[0];
+  for (let i = 0; i < spx.t.length; i++) { const t = spx.t[i]; if (t < t0) continue; if (addMonths(t, h) > end) break; const b = asOf(spx, addMonths(t, h)); if (b) all.push((b.v / spx.v[i] - 1) * 100); }
+  out.all = { med: gcMed(all), up: all.length ? 100 * all.filter(v => v > 0).length / all.length : null };
+  return out;
+}
+function renderGlCycle(c) {
+  if (ldWait(c)) return; if (!has('LD_GC', 'LH_SPX') || !gcMeta()) return setEmpty(c, 'Waiting for data.');
+  const g = gcMeta(), T = gcTurns(), s = S.LD_GC, a = asOf(s, state.latest), b3 = asOf(s, addMonths(a.t, -3)), last = T[T.length - 1], sd = v => sign(v) + fmtNum(Math.abs(v), 2);
+  if (state.gcView === 'parts') {
+    const body = htmlBody(c), tb = el('tbody'), csv = [['Part', 'What it measures', 'Now (sd)', '3 months earlier (sd)', 'Month']];
+    for (const [k, name, what] of g.parts) {
+      const p = S['LD_GC_' + k]; if (!p) continue;
+      const n = asOf(p, state.latest), w = asOf(p, addMonths(n.t, -3));
+      tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: name }), el('td', { class: 'l muted', text: what }), el('td', { class: 'num strong', text: sd(n.v) }),
+        el('td', { class: 'num', text: w ? sd(w.v) : '–' }), el('td', { class: 'num ' + (w && n.v > w.v ? 'up' : 'dn'), text: w ? (n.v > w.v ? '▲' : '▼') : '' }), el('td', { class: 'num muted', text: monthLab(n.t) })));
+      csv.push([name, what, n.v.toFixed(3), w ? w.v.toFixed(3) : '', iso(n.t)]);
+    }
+    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l muted', text: 'Earnings revisions' }), el('td', { class: 'l muted', text: 'Analysts’ upgrades less downgrades: licensed data, left out' }),
+      el('td', { class: 'num muted', text: '–' }), el('td', { class: 'num muted', text: '–' }), el('td', {}), el('td', {})));
+    body.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...['Part', 'What it measures', 'Now', '3M ago', '', 'Month'].map((h, i) => el('th', { class: i < 2 ? 'l' : '', text: h })))), tb)));
+    c.subEl.textContent = 'Each part in standard deviations from its own average since ' + monthLab(gcMonth(g.start)) + '; up = a stronger world economy.';
+    c.csv = csv;
+  } else {
+    const mk = x => ({ coord: [x.t, x.v], name: `${x.kind === 'trough' ? 'Trough' : 'Peak'} ${monthLab(x.t)}, called ${monthLab(x.called)}`, symbol: 'circle',
+      itemStyle: x.kind === 'trough' ? { color: tok('--ink'), borderColor: tok('--ink'), borderWidth: 1.5 } : { color: tok('--surface'), borderColor: tok('--ink'), borderWidth: 1.5 } });
+    drawLines(c, [{ name: 'Global cycle composite', data: pts(s, state.from, state.to),
+      extra: { areaStyle: { opacity: 0.12 }, markPoint: { symbolSize: 9, label: { show: false }, tooltip: { trigger: 'item', formatter: p => p.name }, data: T.filter(x => x.t >= state.from && x.t <= state.to).map(mk) } } }],
+      { fmt: sd, axisFmt: v => fmtNum(v, 1), zero: true, endLabels: false, noLegend: true });
+    c.subEl.textContent = 'Standard deviations from its average since ' + new Date(gcMonth(g.start)).getUTCFullYear() + '. ● trough · ○ peak (hover for the month each was called).';
+  }
+  const R = gcRecord(T), lag = T.length ? T.reduce((n, x) => n + Math.round((x.called - x.t) / (30.44 * DAY)), 0) / T.length : null;
+  const pc = v => (v >= 0 ? '+' : '−') + fmtNum(Math.abs(v), 1) + '%', y0 = new Date(s.t[0]).getUTCFullYear(), st = ldBestLead('LD_GC', 'level', 'SPX', 'yoy');
+  const names = g.parts.map(x => x[1].toLowerCase());
+  setNote(c, `The global cycle composite is ${sd(a.v)} (${monthLab(a.t)}), ${b3 && a.v > b3.v ? 'higher' : 'lower'} than three months earlier${last ? `; the last turn called was a ${last.kind} (${monthLab(last.t)}, called ${monthLab(last.called)})` : ''}. `
+    + (R.trough.n ? `After the ${R.trough.n} troughs called since ${y0} the S&P 500 moved a median ${pc(R.trough.med)} in the next 12 months (up ${R.trough.up} times of ${R.trough.n}); after the ${R.peak.n} peaks, ${pc(R.peak.med)} (up ${R.peak.up} of ${R.peak.n}); in all months, ${pc(R.all.med)} (up ${fmtNum(R.all.up, 0)}%). Few cases: context, not a signal. ` : '')
+    + `Six parts, each counted in standard deviations from its own average since ${y0} and then averaged: ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}. Confidence, producer prices and credit spreads (upside down) enter as they are; capacity use and unemployment (upside down) as their change on a year. `
+    + `A trough is called once the line has risen ${g.rule} from its low, a peak once it has fallen ${g.rule} from its high${lag != null ? `: on average ${fmtNum(lag, 1)} months after the turn itself` : ''}. `
+    + `A reconstruction on public data of the idea behind a bank’s global cycle indicator: six of its seven parts; the seventh, analysts’ earnings revisions, is licensed and left out. ${g.ppi_note || ''} The data are revised after the fact, so the record looks better than it would have in real time. `
+    + `Against the S&P 500’s change on a year the dashboard’s lead test ${st && st.ok ? `finds a lead of ${st.k} months` : `reads it as context (${ldWhy(st)})`}.`);
+  setSource(c, 'OECD (G20 confidence, capacity use, G7 unemployment); FRED (US producer prices, Moody’s Baa); Bank of Japan; calculated');
+  for (const id of ['LH_SPX', 'SPX']) { if (c.read) c.read.delete(S_RAW[id]); if (c.used) c.used.delete(id); }   // dated by the composite, not by the market it is compared with
+}
+function gcTile(box, tile) {
+  if (!has('LD_GC') || !gcMeta()) return;
+  const s = S.LD_GC, a = asOf(s, state.latest), b = asOf(s, addMonths(a.t, -3)), T = gcTurns(), last = T[T.length - 1];
+  tile('Global cycle', sign(a.v) + fmtNum(Math.abs(a.v), 2) + ' sd', [b ? (a.v > b.v ? 'rising' : 'falling') : '', last ? `${last.kind} called ${monthLab(last.called)}` : ''].filter(Boolean).join(' · '), monthLab(a.t) + ' · 0 = average since 1990');
+}
 function renderGlEl(c) {   // Design plan 5, Step 4: a reconstruction of "G10 excess liquidity" (pipeline/leads.py, excess_liquidity)
   if (ldWait(c)) return; if (!has('LD_EL_G10')) return setEmpty(c, 'Waiting for data.');
   const a = asOf(S.LD_EL_G10, state.latest), m = has('LD_EL_MONEY') ? asOf(S.LD_EL_MONEY, a.t) : null, p = has('LD_EL_IP') ? asOf(S.LD_EL_IP, a.t) : null;
@@ -880,6 +944,7 @@ function regLeadTiles() {
   const sub = ldSub('regime');
   if (sub === 'Market signals') ldTiles('#regKpis', canTile);
   if (sub === 'Global breadth & money') { if (!LEADS) { loadLeads().then(() => state.tab === 'regime' && renderTab()); return; } ldTiles('#regKpis', glTiles); }
+  if (sub === 'Global business cycle') { if (!LEADS) { loadLeads().then(() => state.tab === 'regime' && renderTab()); return; } ldTiles('#regKpis', gcTile); }   // Design plan 9
   if (sub === 'Household saving') { if (!LEADS) { loadLeads().then(() => state.tab === 'regime' && renderTab()); return; } ldTiles('#regKpis', savTiles); }
 }
 function asiaLeadTiles() { if (ldSub('asia') !== 'Trade pulse') return; if (!LEADS) { loadLeads().then(() => state.tab === 'asia' && renderTab()); return; } ldTiles('#asiaKpis', axTiles); }
@@ -956,6 +1021,8 @@ function buildLeads() {
     seg2: { key: 'glMoneyLead', options: [['0', 'As measured'], ['1', 'Best fit']] }, render: renderGlMoney });
   makeCard(rg, { key: 'gl_el', title: 'Excess liquidity vs the S&P 500', defaultRange: 'MAX', earliest: Date.UTC(2006, 0, 1), seg: LEAD_SEG('elLead'), render: renderGlEl });
   makeCard(rg, { key: 'gl_table', title: 'Leading indices by economy', range: false, render: renderGlTable });
+  makeCard(rg, { key: 'gl_cycle', title: 'Global cycle composite', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1990, 0, 1), kw: ['global cycle', 'cycle indicator', 'capacity utilisation', 'peaks and troughs', 'global wave'],
+    seg: { key: 'gcView', options: [['line', 'Composite'], ['parts', 'Parts']] }, render: renderGlCycle });   // Design plan 9
   makeCard(rg, { key: 'can_table', title: 'Market canaries', wide: true, range: false, render: renderCanTable });
   makeCard(rg, { key: 'can_chart', title: 'Canary vs what it leads', defaultRange: '10Y', seg: LEAD_SEG('canLead'), render: renderCanChart });
   for (const k of ['gl_table', 'can_table']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }

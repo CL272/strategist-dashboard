@@ -26,6 +26,7 @@ import pandas as pd
 
 from fetch import ARCHIVE_DIR, EPOCH, OUT, load_existing, unpack, write
 from health import allowed_for, classify   # one rule for "this series has stopped", shared with Data health
+from leads import GC_TURN   # Design plan 9: the global cycle composite's turn rule, printed in the two rules below
 
 FILES = ["yahoo.json", "fred.json", "derived.json", "asia.json", "cbwatch.json", "korea.json", "taiwan.json", "gpu.json", "ramp.json", "leads.json", "structured.json"]
 HORIZONS = (1, 3, 6, 12)
@@ -293,6 +294,13 @@ def rules():
         ["LD_CLI_DIFF"], lambda M: (M["LD_CLI_DIFF"].rolling(3).min() < 30) & (chg(M["LD_CLI_DIFF"], 2) >= 10), "COPPER", 1)
     add("diff_roll_over", "Global breadth", "Leading-index breadth falls from above 70% → EM equities", "Share of 17 leading indices rising was above 70% within 3 months and is 10 points lower than 2 months earlier",
         ["LD_CLI_DIFF"], lambda M: (M["LD_CLI_DIFF"].rolling(3).max() > 70) & (chg(M["LD_CLI_DIFF"], 2) <= -10), "EEM", -1)
+    # Design plan 9: the global cycle composite's called turns (LD_GC_STATE: +1 from the month a trough is called, −1 from a peak)
+    add("gc_trough", "Global breadth", "Global cycle composite: trough called → S&P 500",
+        f"The global cycle composite (six public parts) has risen {GC_TURN} from its low: a trough is called",
+        ["LD_GC_STATE"], lambda M: M["LD_GC_STATE"] > 0, "LH_SPX", 1)
+    add("gc_peak", "Global breadth", "Global cycle composite: peak called → S&P 500",
+        f"The global cycle composite (six public parts) has fallen {GC_TURN} from its high: a peak is called",
+        ["LD_GC_STATE"], lambda M: M["LD_GC_STATE"] < 0, "LH_SPX", -1)
     add("rnm_up", "Global breadth", "Global real narrow money accelerating → EM equities", "Global real narrow money growth (ex-China) higher than 6 months earlier",
         ["LD_RNM6"], lambda M: chg(M["LD_RNM6"], 6) > 0, "EEM", 1)
     add("rnm_dn", "Global breadth", "Global real narrow money slowing → EM equities", "Global real narrow money growth (ex-China) lower than 6 months earlier",
