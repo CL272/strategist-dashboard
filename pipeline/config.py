@@ -115,6 +115,9 @@ YAHOO = [
     # Commodities
     ("GOLD",     "GC=F",      "Gold",                 "Commodities",          "price", "USD/oz"),
     ("SILVER",   "SI=F",      "Silver",               "Commodities",          "price", "USD/oz"),
+    # Design plan 9: silver-mining shares through the listed fund that tracks the silver-miners index (filed with global
+    # equities, not commodities, so the Performance table shows it as shares)
+    ("SIL_MINERS", "SIL",     "Silver miners (Global X Silver Miners ETF)", "Equities · Global", "price", "USD"),
     ("BRENT",    "BZ=F",      "Brent crude",          "Commodities",          "price", "USD/bbl"),
     ("WTI",      "CL=F",      "WTI crude",            "Commodities",          "price", "USD/bbl"),
     ("COPPER",   "HG=F",      "Copper",               "Commodities",          "price", "USD/lb"),
@@ -205,6 +208,7 @@ FRED = [
     ("UNRATE",      "UNRATE",      "Unemployment rate",           "Macro · Growth", "level", "%", MACRO_START),
     # Inflation
     ("CPI",         "CPIAUCSL",    "CPI (headline)",              "Macro · Inflation", "level", "idx", MACRO_START),
+    ("PPI_ALL",     "PPIACO",      "Producer prices, all commodities (US)", "Macro · Inflation", "level", "idx", "1985-01-01"),   # Design plan 9
     ("CORE_CPI",    "CPILFESL",    "Core CPI",                    "Macro · Inflation", "level", "idx", MACRO_START),
     ("CORE_PCE",    "PCEPILFE",    "Core PCE price index",        "Macro · Inflation", "level", "idx", MACRO_START),
     ("EA_HICP",     "CP0000EZ19M086NEST", "Euro area HICP (index)",   "Macro · Euro area", "level", "idx", "2005-01-01"),

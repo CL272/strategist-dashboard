@@ -1,6 +1,7 @@
 # Design plan 9: silver miners vs chip stocks, and a global cycle composite
 
-**Status (1 Dec 2026): planned, waiting for the owner's go-ahead. Four steps, one commit each.**
+**Status (1 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended) and being built,
+one commit per step. See "As built" at the end.**
 Written after the owner sent two exhibits and asked: "Are you able to find something like these 2 chart or make one close
 to it?" The first is a broker's chart of chip stocks (SOX) against silver-mining stocks "leading by 4M"; the second is a
 bank's proprietary global cycle indicator, drawn with its peaks and troughs, and a table of its seven parts.
@@ -178,6 +179,18 @@ Prototype pictures (real data, drawn on a local copy of the page) were shown to 
 ## Do not change
 
 The lead test's rule; other cards; the menu and sections; card keys; licensed-data rules.
+
+## As built
+
+**Step 1 (1 Dec 2026).**
+1. `SIL_MINERS` (Yahoo `SIL`) is filed under "Equities · Global", not "Commodities": the Performance table groups markets by
+   that field, and a silver-mining fund belongs with shares there. `PPI_ALL` (FRED `PPIACO`) from 1985.
+2. `global_cycle` in `leads.py` as planned. Euro-area producer prices are left out: the ECB's series end in Sep 2025 for
+   every euro-area code (checked with a wildcard query on 1 Dec), and Eurostat's API was not reachable from the build
+   session; `_meta.gc.ppi` and `ppi_note` say so. A month is published once four parts have a reading for it, so the
+   composite currently ends in Sep 2026 (+0.07). Checked on today's data: 441 months from Jan 1990, 12 troughs and 12
+   peaks, −3.17 in Mar 2009, +2.12 in Apr 2021; the last turn called is the trough of Jun 2023 (called Feb 2024).
+3. `LD_GC` is in `LAG2`.
 
 ## Later, if wanted (not in this plan's steps)
 

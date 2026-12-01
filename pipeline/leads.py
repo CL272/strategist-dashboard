@@ -372,6 +372,115 @@ def excess_liquidity(fred: dict, yahoo: dict) -> dict:
             "LD_EL_IP": _ser(IP.dropna(), "G10 industrial production, % on a year", "%", src)}
 
 
+# ------------------------------------------------------------------ Design plan 9: global cycle composite (1 Dec 2026)
+# A reconstruction on public data of the idea behind a bank's global cycle indicator: six of its seven parts (the seventh,
+# analysts' earnings revisions, is licensed and left out). Each part is counted in standard deviations from its own average
+# since 1990; confidence, producer prices and credit spreads enter as they are, capacity use and unemployment as their change
+# on a year (their levels drift over decades). The composite is the plain average of the parts. A trough is called once the
+# line has risen GC_TURN from its low, a peak once it has fallen GC_TURN from its high. The page reads the rule, the turns and
+# the parts from _meta.gc, so the note and the code cannot disagree. Never the bank's series or its name.
+GC_START = "1990-01-01"
+GC_TURN = 0.25
+GC_PARTS = [("IND", "Industrial confidence", "Business confidence, G20 (OECD)"),
+            ("CON", "Consumer confidence", "Consumer confidence, G20 (OECD)"),
+            ("CAP", "Capacity utilisation", "Factory capacity in use, US and euro area, change on a year"),
+            ("UNE", "Unemployment", "G7 unemployment rate, change on a year, upside down"),
+            ("PPI", "Producer prices", "Producer prices, US and Japan, % on a year"),
+            ("CRD", "Credit spreads", "Moody’s Baa yield over the 10-year Treasury, upside down")]
+GC_META: dict = {}
+
+
+def _gc_period(p: str):
+    p = str(p)
+    if "-Q" in p:
+        y, q = p.split("-Q")
+        return pd.Timestamp(int(y), (int(q) - 1) * 3 + 1, 1)
+    return pd.to_datetime(p + "-01", errors="coerce")
+
+
+def _gc_turns(c: pd.Series, delta: float) -> list:
+    """[(kind, month of the turn, value, month it was called)]: called once the line has moved delta from its low or high."""
+    out, state = [], None
+    lo_t = hi_t = c.index[0]
+    lo = hi = float(c.iloc[0])
+    for t, v in c.items():
+        if v < lo:
+            lo, lo_t = v, t
+        if v > hi:
+            hi, hi_t = v, t
+        if state != "up" and v - lo >= delta:
+            out.append(("trough", lo_t, lo, t)); state = "up"; hi, hi_t = v, t
+        elif state != "down" and hi - v >= delta:
+            out.append(("peak", hi_t, hi, t)); state = "down"; lo, lo_t = v, t
+    return out
+
+
+def global_cycle(fred: dict, asia: dict) -> dict:
+    def pick(df, **kw):   # one series from an OECD frame; when several variants remain, the longest
+        g = df
+        for k, v in kw.items():
+            g = g[g[k] == v]
+        if g.empty:
+            raise RuntimeError(f"OECD: nothing for {kw}")
+        cols = [c for c in ("ADJUSTMENT", "ACTIVITY", "TRANSFORMATION", "UNIT_MEASURE") if c in g]
+        g = max(g.groupby(cols), key=lambda kv: len(kv[1]))[1] if cols else g
+        s = pd.Series(g["OBS_VALUE"].astype(float).values, index=g["t"]).sort_index()
+        return s[~s.index.duplicated(keep="last")]
+
+    def wavg(d: dict, w: dict) -> pd.Series:   # every economy needed for a month
+        x = pd.DataFrame(d).sort_index()
+        ww = pd.Series(w)[x.columns]
+        return (x * ww).sum(axis=1, min_count=len(ww))[x.notna().all(axis=1)] / ww.sum()
+
+    conf = _oecd("OECD.SDD.STES,DSD_STES@DF_CLI,", "G20.M.BCICP+CCICP...AA...H", "1985-01")
+    bts = _oecd_raw("OECD.SDD.STES,DSD_STES@DF_BTS,", "USA+EA20.M+Q.CURT......", "1985-01")
+    bts["t"] = bts["TIME_PERIOD"].map(_gc_period)
+    une = _oecd("OECD.SDD.STES,DSD_KEI@DF_KEI,", "G7.M.UNEMP....", "1985-01")
+    for need in ("PPI_ALL", "BAA_10Y"):
+        if need not in fred:
+            raise RuntimeError(f"{need} not loaded")
+    if "JP_PPI_YOY" not in asia:
+        raise RuntimeError("JP_PPI_YOY not loaded")
+    cu_us = pick(bts, REF_AREA="USA", FREQ="M")
+    cu_ea = pick(bts, REF_AREA="EA20", FREQ="Q").resample("MS").ffill(limit=2)   # a quarter's survey, stamped at its first month
+    un = pick(une, REF_AREA="G7")
+    us_ppi = _month(unpack(fred["PPI_ALL"]))
+    raw = {"IND": pick(conf, MEASURE="BCICP"), "CON": pick(conf, MEASURE="CCICP"),
+           "CAP": wavg({"USA": cu_us - cu_us.shift(12), "EA": cu_ea - cu_ea.shift(12)}, {"USA": 0.6, "EA": 0.4}),
+           "UNE": -(un - un.shift(12)),
+           "PPI": wavg({"USA": (us_ppi / us_ppi.shift(12) - 1) * 100, "JPN": _month(unpack(asia["JP_PPI_YOY"]))}, {"USA": 0.75, "JPN": 0.25}),
+           "CRD": -_month(unpack(fred["BAA_10Y"]))}
+    parts = {}
+    for k, s in raw.items():
+        s = s.dropna()
+        s = s[s.index >= GC_START]
+        if len(s) < 240:
+            raise RuntimeError(f"global cycle: {k} too short ({len(s)} months)")
+        parts[k] = (s - s.mean()) / s.std()
+    X = pd.DataFrame(parts).sort_index()
+    have = X.notna().sum(axis=1)   # a month is published once at least four parts have a reading for it
+    C = X.ffill(limit=3).mean(axis=1)[have >= 4].dropna()
+    if len(C) < 400:
+        raise RuntimeError("global cycle: too short")
+    T = _gc_turns(C, GC_TURN)
+    state = pd.Series(np.nan, index=C.index)
+    for kind, _, _, called in T:
+        state.loc[state.index >= called] = 1.0 if kind == "trough" else -1.0
+    GC_META.clear()
+    GC_META.update(start=GC_START[:7], rule=GC_TURN, ppi=["US", "Japan"],
+                   ppi_note="The euro area is left out: the ECB's producer price series ends in Sep 2025 and no current free feed was found.",
+                   parts=[[k, name, what] for k, name, what in GC_PARTS],
+                   turns=[[k, t.strftime("%Y-%m"), round(float(v), 3), tc.strftime("%Y-%m")] for k, t, v, tc in T])
+    src = ("OECD (G20 business and consumer confidence; US and euro-area capacity use; G7 unemployment); FRED (US producer prices "
+           "PPIACO, Moody's Baa less 10Y); Bank of Japan (producer prices); calculated. A reconstruction on public data of the idea "
+           "behind a bank's global cycle indicator, six of its seven parts")
+    out = {"LD_GC": _ser(C, "Global cycle composite (a reconstruction), standard deviations from its 1990 average", "sd", src, group="Macro · Global cycle"),
+           "LD_GC_STATE": _ser(state, "Global cycle composite: +1 after a trough is called, −1 after a peak", "state", src, group="Macro · Global cycle")}
+    for k, name, what in GC_PARTS:
+        out[f"LD_GC_{k}"] = _ser(X[k].dropna(), f"Global cycle composite, part: {name} ({what})", "sd", src, group="Macro · Global cycle")
+    return out
+
+
 def _dgm(dataset: str, filt: str | None = None) -> pd.DataFrame:
     params = {"id": dataset, "limit": 100000}
     if filt:
@@ -504,6 +613,7 @@ def build(status: dict) -> None:
              ("OECD breadth without share prices", cli_diffusion_xsp, ("LD_CLI_DIFF_XSP",)),
              ("OECD money", lambda: money(fred, asia), ("LD_RNM6", "LD_RBM6")), ("Malaysia pulse", malaysia, ("MY_",)),
              ("G10 excess liquidity", lambda: excess_liquidity(fred, yahoo), ("LD_EL_",)),
+             ("Global cycle composite", lambda: global_cycle(fred, asia), ("LD_GC",)),   # Design plan 9
              ("OECD household saving", savings_oecd, ("SAVQ_USA", "SAVQ_CAN", "SAVQ_GBR", "SAVQ_DEU", "SAVQ_FRA", "SAVQ_ITA", "SAVQ_ESP", "SAVQ_AUS", "SAVQ_JPN", "SAVQ_KOR", "SAVA_")),
              ("Japan household saving (OECD sector accounts)", savings_japan, ("SAVQN_JPN",)),
              ("Euro area household saving (ECB sector accounts)", savings_ea, ("SAVQ_EA",)),
@@ -524,7 +634,8 @@ def build(status: dict) -> None:
             print(f"  {name} failed ({type(e).__name__}: {str(e)[:80]}); kept {len(kept)} previous")
             for k in kept:
                 status[k] = "stale (kept previous)"
-    out["_meta"] = {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "cli_econ": CLI_ECON, "money_w": MONEY_W}
+    out["_meta"] = {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "cli_econ": CLI_ECON, "money_w": MONEY_W,
+                    "gc": dict(GC_META) if GC_META else (old.get("_meta") or {}).get("gc")}   # Design plan 9: the composite's rule, parts and turns
     write("leads.json", out)
 
 
