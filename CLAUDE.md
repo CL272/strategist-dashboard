@@ -2,6 +2,12 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Open design work:** `DESIGN_PLAN_9.md` (planned 1 Dec 2026, waiting for the owner's go-ahead; four steps, one commit
+each): "Silver miners vs chip stocks" on AI → Chip cycle (the listed fund that tracks the silver-miners index; the dashboard's
+test finds a 4-month lead, recent) and a "Global cycle composite" on Regime & Leading → Global business cycle (a
+reconstruction on public data of a bank's proprietary cycle indicator: six of its seven parts, peaks and troughs called by a
+printed rule; context, not a signal). Never the broker's or the bank's name, and never the bank's own series.
+
 **Design plan 8** (`DESIGN_PLAN_8.md`, approved and built 30 Nov 2026, Steps 0 to 6, one commit each): repairs first (the
 Playbook chart, broken by a second `renderPbChart` in `port.js`; dead code; an honest note while Cboe refuses automated readers;
 late series checked against their sources), AI → Memory from the Bank of Japan's memory-chip price index, a light tidy of
