@@ -1693,7 +1693,7 @@ function renderMemLead(c) {
   if (!has(m[0], 'JP_MEM_IMP')) return setEmpty(c, 'Memory makers’ share prices arrive with the next data refresh.');
   const a = [m[0], 'yoy', `${m[1]} share price, % YoY`], b = ['JP_MEM_IMP', 'yoy', 'Memory chip prices, % YoY'], pc0 = v => fmtNum(v, 0) + '%';
   // decision 5: the link is dominated by the latest surge; say what it is without the last twelve months, at the lead shown
-  const st0 = ldBestLead(a[0], a[1], b[0], b[1]), k = state.memLead === '1' && st0 && st0.ok ? st0.k : 0;
+  const st0 = ldBestLead(a[0], a[1], b[0], b[1]), k = state.memLead === '1' && st0 && st0.k ? st0.k : 0;   // the shift drawn (measured lead or best fit)
   const A = llSeries(a[0], a[1]), B = llSeries(b[0], b[1]), last = Math.max(...B.keys()), cut = addMonths(last, -12);
   const r = llCorrAt(A, B, k, -Infinity, addMonths(cut, -k)), r0 = k ? llCorrAt(A, B, 0, -Infinity, cut) : null;
   const p0 = asOf(S.JP_MEM_IMP, cut), p1 = asOf(S.JP_MEM_IMP, last), fold = p0 && p1 ? p1.v / p0.v : null;

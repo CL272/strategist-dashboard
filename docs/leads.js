@@ -400,10 +400,12 @@ function usLeadTiles() {   // appended to the US tiles; TILE_SETS picks five per
 }
 
 // ------------------------------------------------------------------ shared: a dual-axis card drawn at the measured lead
-function ldLeadPair(c, a, b, shift, intro, fm = {}, outro = '') {   // a, b = [id, mode, name]; shift: move a forward by its measured lead (if it passes);
-  // shift = 'best': move it by the best-fitting shift even when that fails the test (the note then says so: context only)
+function ldLeadPair(c, a, b, shift, intro, fm = {}, outro = '') {   // a, b = [id, mode, name]; shift (true or 'best'): move a forward by
+  // its measured lead, or, when the link fails the test, by its best-fitting shift (the note then says so: context only). The lead
+  // button's label (ldLeadLabel: "Lead +Nm" or "Best fit +Nm") names the same shift, so pressing it always moves the line
+  // (before 1 Dec 2026 a plain `true` drew nothing when the test failed, while the button still said "Best fit +Nm").
   if (!has(a[0], b[0])) { setEmpty(c, 'Waiting for data.'); return null; }
-  const st = ldBestLead(a[0], a[1], b[0], b[1]), k = shift && st && (st.ok || (shift === 'best' && st.k)) ? st.k : 0;
+  const st = ldBestLead(a[0], a[1], b[0], b[1]), k = shift && st && st.k ? st.k : 0;
   leadPair(c, a, b, k, { fmtA: fm.fmtA || llFmtF(a[1]), fmtB: fm.fmtB || llFmtF(b[1]), axisA: fm.axisA || llAxF(a[1]), axisB: fm.axisB || llAxF(b[1]), zeroA: llBase(a[1]) !== 'level', zeroB: llBase(b[1]) !== 'level' });
   const short = s => s.replace(/,.*$/, '');
   const res = !st || st.missing ? '' : st.short ? 'History too short to test a lead.' : st.thin
