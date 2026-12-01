@@ -516,6 +516,7 @@ function gcRecord(T, h = 12) {   // the S&P 500 h months after each called turn,
 }
 function renderGlCycle(c) {
   if (ldWait(c)) return; if (!has('LD_GC', 'LH_SPX') || !gcMeta()) return setEmpty(c, 'Waiting for data.');
+  if (state.gcView === 'styles') return renderGcStyles(c);
   const g = gcMeta(), T = gcTurns(), s = S.LD_GC, a = asOf(s, state.latest), b3 = asOf(s, addMonths(a.t, -3)), last = T[T.length - 1], sd = v => sign(v) + fmtNum(Math.abs(v), 2);
   if (state.gcView === 'parts') {
     const body = htmlBody(c), tb = el('tbody'), csv = [['Part', 'What it measures', 'Now (sd)', '3 months earlier (sd)', 'Month']];
@@ -550,6 +551,66 @@ function renderGlCycle(c) {
     + `Against the S&P 500’s change on a year the dashboard’s lead test ${st && st.ok ? `finds a lead of ${st.k} months` : `reads it as context (${ldWhy(st)})`}.`);
   setSource(c, 'OECD (G20 confidence, capacity use, G7 unemployment); FRED (US producer prices, Moody’s Baa); Bank of Japan; calculated');
   for (const id of ['LH_SPX', 'SPX']) { if (c.read) c.read.delete(S_RAW[id]); if (c.used) c.used.delete(id); }   // dated by the composite, not by the market it is compared with
+}
+// Styles view (owner's request, 1 Dec 2026): how seven equity styles did against the market in months when the composite was
+// rising and when it was falling, as known at the start of each month (its latest published month, PUB_LAG behind, against three
+// months before). Monthly returns with dividends of the US style funds with the longest records; worked out live over the card's
+// range. Measured history, never a preference: the words are "ahead of" and "behind" the market.
+const GC_STY = [['Value', 'IWD', 'SPY', 'Russell 1000 Value (IWD) less the S&P 500 (SPY)'], ['Growth', 'IWF', 'SPY', 'Russell 1000 Growth (IWF) less the S&P 500 (SPY)'],
+  ['Quality', 'QUAL', 'SPY', 'MSCI USA Quality (QUAL) less the S&P 500 (SPY)'], ['Risk', 'SPHB', 'SPLV', 'S&P 500 High Beta (SPHB) less S&P 500 Low Volatility (SPLV)'],
+  ['Momentum', 'MTUM', 'SPY', 'MSCI USA Momentum (MTUM) less the S&P 500 (SPY)'], ['Dividend', 'DVY', 'SPY', 'Dow Jones US Select Dividend (DVY) less the S&P 500 (SPY)'],
+  ['Small size', 'IWM', 'SPY', 'Russell 2000 (IWM) less the S&P 500 (SPY)']];
+const GC_THIN = 36;   // fewer months than this in either phase: no test
+function gcPhase(m) {   // +1 rising, −1 falling, 0 unknown, for the month starting at m, as known then
+  const C = S.LD_GC, k = addMonths(m, -(PUB_LAG('LD_GC') + 1)), a = asOf(C, k), b = asOf(C, addMonths(k, -3));
+  return a && b && a.t === k && b.t === addMonths(k, -3) ? (a.v > b.v ? 1 : -1) : 0;
+}
+function gcMonthRet(s, m) {   // the fund's return over the month starting at m, from the last close of the month before
+  const e = asOf(s, addMonths(m, 1) - 1), p = asOf(s, m - 1);
+  return e && p && e.t >= m && p.t >= addMonths(m, -1) ? e.v / p.v - 1 : null;
+}
+function gcStyles(from, to) {
+  const d0 = new Date(Math.max(from, S.LD_GC.t[0])), last = new Date(state.latest), end = Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), 1);   // whole months only
+  const months = [];
+  for (let m = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + (d0.getUTCDate() > 1 ? 1 : 0), 1); m < end && addMonths(m, 1) - 1 <= to; m = addMonths(m, 1)) months.push([m, gcPhase(m)]);
+  const stat = x => { const n = x.length, mu = n ? x.reduce((a, b) => a + b, 0) / n : null, v = n > 1 ? x.reduce((a, b) => a + (b - mu) ** 2, 0) / (n - 1) : null; return { n, mu, v, ahead: n ? x.filter(r => r > 0).length / n : null }; };
+  return GC_STY.filter(([, a, b]) => has(a, b)).map(([name, a, b, what]) => {
+    const up = [], dn = []; let first = null;
+    for (const [m, ph] of months) { if (!ph) continue; const ra = gcMonthRet(S[a], m), rb = gcMonthRet(S[b], m); if (ra == null || rb == null) continue; (ph > 0 ? up : dn).push(ra - rb); if (first == null) first = m; }
+    const U = stat(up), D = stat(dn), thin = U.n < GC_THIN || D.n < GC_THIN, t = !thin && U.v != null && D.v != null ? (U.mu - D.mu) / Math.sqrt(U.v / U.n + D.v / D.n) : null;
+    return { name, a, b, what, first, U, D, gap: U.mu != null && D.mu != null ? (U.mu - D.mu) * 1200 : null, t, thin, clear: t != null && Math.abs(t) >= 2 };
+  });
+}
+function renderGcStyles(c) {
+  const s = S.LD_GC, a = asOf(s, state.latest), b3 = asOf(s, addMonths(a.t, -3)), now = b3 ? (a.v > b3.v ? 1 : -1) : 0, R = gcStyles(state.from, state.to);
+  if (!R.length) return setEmpty(c, 'The style funds arrive with the next data refresh.');
+  const pa = v => v == null ? '–' : sign(v) + fmtNum(Math.abs(v * 1200), 1) + '%', sh = x => x.ahead == null ? '–' : fmtNum(x.ahead * 100, 0) + '%', yr = v => sign(v) + fmtNum(Math.abs(v), 1);
+  const heads = ['Style', 'Measured as', 'From', `Rising${now > 0 ? ' (now)' : ''}`, 'Months ahead', `Falling${now < 0 ? ' (now)' : ''}`, 'Months ahead', 'Rising − falling', 'Clear?'];
+  const body = htmlBody(c), tb = el('tbody'), csv = [['Style', 'Measured as', 'From', 'Rising: % a year vs market', 'Rising: share of months ahead', 'Rising: months', 'Falling: % a year vs market', 'Falling: share of months ahead', 'Falling: months', 'Rising minus falling (points a year)', 't', 'Clear']];
+  for (const r of R) {
+    const clr = r.thin ? 'thin' : r.clear ? 'clear' : 'not clear';
+    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l strong', text: r.name }), el('td', { class: 'l muted', text: `${r.a} − ${r.b}`, title: r.what }), el('td', { class: 'num muted', text: r.first ? monthLab(r.first) : '–' }),
+      el('td', { class: 'num' + (now > 0 ? ' strong' : ''), text: r.U.n >= 6 ? pa(r.U.mu) : '–', title: `${r.U.n} months` }), el('td', { class: 'num muted', text: r.U.n >= 6 ? sh(r.U) : '–' }),
+      el('td', { class: 'num' + (now < 0 ? ' strong' : ''), text: r.D.n >= 6 ? pa(r.D.mu) : '–', title: `${r.D.n} months` }), el('td', { class: 'num muted', text: r.D.n >= 6 ? sh(r.D) : '–' }),
+      el('td', { class: 'num ' + (r.gap == null ? '' : r.gap > 0 ? 'up' : 'dn'), text: r.gap == null ? '–' : yr(r.gap) + ' pts' }),
+      el('td', { class: 'l' + (r.clear ? ' strong' : ' muted'), text: clr, title: r.t == null ? `Fewer than ${GC_THIN} months in a phase` : `t = ${fmtNum(r.t, 1)} (clear at 2 or more either way)` })));
+    csv.push([r.name, r.what, r.first ? iso(r.first) : '', r.U.mu == null ? '' : (r.U.mu * 1200).toFixed(2), r.U.ahead == null ? '' : (r.U.ahead * 100).toFixed(0), r.U.n,
+      r.D.mu == null ? '' : (r.D.mu * 1200).toFixed(2), r.D.ahead == null ? '' : (r.D.ahead * 100).toFixed(0), r.D.n, r.gap == null ? '' : r.gap.toFixed(2), r.t == null ? '' : r.t.toFixed(2), clr]);
+  }
+  body.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { class: i < 2 || i === 8 ? 'l' : '', text: h })))), tb)));
+  c.subEl.textContent = 'Each style’s return less the market’s, % a year, in months when the composite was rising or falling as known at the time.';
+  c.csv = csv;
+  const clear = R.filter(r => r.clear), side = now > 0 ? 'rising' : 'falling', key = now > 0 ? 'U' : 'D';
+  const fmtC = r => `${r.name.toLowerCase()} (${r.a} − ${r.b}) was ${r[key].mu >= 0 ? 'ahead by' : 'behind by'} ${fmtNum(Math.abs(r[key].mu * 1200), 1)}% a year in ${side} months, ${pa(r[now > 0 ? 'D' : 'U'].mu)} in ${now > 0 ? 'falling' : 'rising'} ones`;
+  const big = R.filter(r => r.gap != null).sort((x, y) => Math.abs(y.gap) - Math.abs(x.gap))[0];
+  const lead = (now ? `As known now the composite is ${side} (${monthLab(a.t)} against ${monthLab(b3.t)}); over` : 'Over') + ' the range shown, '
+    + (clear.length ? `${clear.length === 1 ? 'one style differed' : `${clear.length} styles differed`} clearly between the two phases: ${clear.map(fmtC).join('; ')}. ${R.length - clear.length ? `For the other ${R.length - clear.length}, rising and falling months were within what chance gives.` : ''}`
+      : `no style differed clearly between rising and falling months${big ? ` (the largest gap, ${big.name.toLowerCase()} (${big.a} − ${big.b}) at ${yr(big.gap)} points a year, ${big.thin ? 'rests on too few months' : 'is within what chance gives'})` : ''}.`);
+  setNote(c, lead + ` Each month is put with the composite’s direction as it was known at the start of that month: its latest published month (about ${PUB_LAG('LD_GC')} months behind) against three months before. `
+    + 'Returns are monthly, with dividends (Yahoo adjusted closes), of the US style funds with the longest records, less the S&P 500 fund (SPY); Risk is high-beta shares less low-volatility shares. '
+    + `The average monthly gap is shown a year (× 12); “Months ahead” is the share of months the style did better. “Clear” means the gap between rising and falling months is at least twice its standard error (Welch); with ${R.length} styles, one clear result can be luck; fewer than ${GC_THIN} months in a phase is “thin”. `
+    + 'The question follows a bank’s table of styles against its own cycle indicator; this table answers it on public data and can reach other answers. US funds are used because global style funds start in 2014 or later. History, not a forecast, before costs and tax.');
+  setSource(c, 'Yahoo Finance (IWD, IWF, QUAL, SPHB, SPLV, MTUM, DVY, IWM, SPY); global cycle composite (OECD, FRED, Bank of Japan); calculated');
 }
 function gcTile(box, tile) {
   if (!has('LD_GC') || !gcMeta()) return;
@@ -1021,8 +1082,8 @@ function buildLeads() {
     seg2: { key: 'glMoneyLead', options: [['0', 'As measured'], ['1', 'Best fit']] }, render: renderGlMoney });
   makeCard(rg, { key: 'gl_el', title: 'Excess liquidity vs the S&P 500', defaultRange: 'MAX', earliest: Date.UTC(2006, 0, 1), seg: LEAD_SEG('elLead'), render: renderGlEl });
   makeCard(rg, { key: 'gl_table', title: 'Leading indices by economy', range: false, render: renderGlTable });
-  makeCard(rg, { key: 'gl_cycle', title: 'Global cycle composite', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1990, 0, 1), kw: ['global cycle', 'cycle indicator', 'capacity utilisation', 'peaks and troughs', 'global wave'],
-    seg: { key: 'gcView', options: [['line', 'Composite'], ['parts', 'Parts']] }, render: renderGlCycle });   // Design plan 9
+  makeCard(rg, { key: 'gl_cycle', title: 'Global cycle composite', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1990, 0, 1), kw: ['global cycle', 'cycle indicator', 'capacity utilisation', 'peaks and troughs', 'global wave', 'style tilts', 'styles in the cycle', 'value growth quality'],
+    seg: { key: 'gcView', options: [['line', 'Composite'], ['parts', 'Parts'], ['styles', 'Styles']] }, render: renderGlCycle });   // Design plan 9; Styles 1 Dec 2026
   makeCard(rg, { key: 'can_table', title: 'Market canaries', wide: true, range: false, render: renderCanTable });
   makeCard(rg, { key: 'can_chart', title: 'Canary vs what it leads', defaultRange: '10Y', seg: LEAD_SEG('canLead'), render: renderCanChart });
   for (const k of ['gl_table', 'can_table']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }

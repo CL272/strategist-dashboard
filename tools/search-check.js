@@ -29,6 +29,7 @@ const PAIRS = [
   ['freight', 'card:cs_freight'], ['hedging cost', 'card:rg_hedge'], ['profits', 'sub:us/Profits'], ['200-day', 'sub:markets/Breadth & trend'],
   ['fiscal deficit', 'card:my_budget'], ['policy uncertainty', 'card:unc_us'], ['delinquencies', 'card:cc_delinq'], ['Germany', 'page:de'],
   ['silver miners', 'card:chip_silver'], ['global cycle', 'card:gl_cycle'],   // Design plan 9
+  ['style tilts', 'card:gl_cycle'],   // the Styles view, 1 Dec 2026
   ['buybacks', 'none'], ['Treasury auctions', 'none'], ['tariffs', 'none'],
 ];
 

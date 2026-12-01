@@ -217,6 +217,18 @@ and click checks pass (regime, signals).
 83 pass); `docs/find.json` rewritten by the design check; `CLAUDE.md` carries both cards' rules and the licensed list gains
 banks' proprietary cycle indicators and analysts' earnings revisions.
 
+**Addendum: Styles (1 Dec 2026, owner's request).** The owner sent a bank's table of equity style preferences for when its
+cycle indicator is rising or falling and asked for it on the composite. The bank's preferences are its own and the dashboard
+never shows overweight or underweight, so the card measures the same question instead: a third view, Composite · Parts ·
+**Styles**, a table of seven styles (Value IWD, Growth IWF, Quality QUAL, Risk SPHB less SPLV, Momentum MTUM, Dividend DVY,
+Small size IWM, each less SPY, monthly with dividends) in months when the composite was rising or falling as known at the
+time, with the share of months ahead, the gap and whether it is clear (Welch |t| ≥ 2; under 36 months a phase is "thin").
+`IWM`, `DVY` and `SPY` join the Yahoo list. On data to Nov 2026 no style is clear over the full range; the largest gap is
+high beta over low volatility (+17 points a year in rising months against falling ones), within what chance gives. The
+Kenneth French data library would give global styles from 1990, but its download was refused in this environment, so the
+table uses US funds (global style funds start in 2014 or later). Global business cycle with Styles open: 2,123px at 1440.
+Design, search (84 of 84, "style tilts" → `gl_cycle`) and click checks (regime) pass.
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Euro-area and China producer prices in the composite, if free current feeds are found.

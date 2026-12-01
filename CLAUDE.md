@@ -152,6 +152,12 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   high; the rule, parts and turns live in `leads.json` `_meta.gc` and the card, tile and two signal rules (`gc_trough`,
   `gc_peak`, which import `GC_TURN`) read them from there. The card is dated by the composite, not by the S&P 500 its note
   reads. It follows the market and turns are seen months late: context, never a signal. Never the bank's name or series.
+  Its third view, **Styles** (owner's request, 1 Dec 2026, after a bank's table of style preferences against its cycle
+  indicator): seven styles (`GC_STY`: Value, Growth, Quality, Risk = SPHB less SPLV, Momentum, Dividend, Small size), each the
+  US fund with the longest record less SPY (`IWM`, `DVY`, `SPY` added to `YAHOO` for it), monthly with dividends, split by the
+  composite's direction as known at the start of each month (`gcPhase`: its latest published month, `PUB_LAG`, against three
+  months before), worked out live over the card's range; "clear" = Welch |t| ≥ 2, under 36 months a phase "thin". Measured
+  history only: the words are "ahead of" and "behind" the market, never overweight, underweight or the bank's preferences.
 - **Sidebar tree**: country pages are child buttons (`data-parent`) under their region (Asia ex-Japan: `my`, `sg`,
   `cn`, `kr`, `tw`, `in`; Europe: `de`, `fr`, `it`, `es`, `uk`, built from `EUC`). A new page id must be registered in `index.html` (button and panel),
   `TAB_TITLES`, the `renderTab` map, the `init` validation array, `SUBTABS`, `TILE_SETS`, and `loadTickers` if it uses
@@ -368,7 +374,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (83 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (84 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its

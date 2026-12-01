@@ -74,6 +74,10 @@ YAHOO = [
     ("QUAL",     "QUAL",      "US Quality (QUAL)",    "Equities · US styles", "price", "USD"),
     ("VLUE",     "VLUE",      "US Value factor (VLUE)", "Equities · US styles", "price", "USD"),
     ("USMV",     "USMV",      "US Min volatility (USMV)", "Equities · US styles", "price", "USD"),
+    # 1 Dec 2026: the market with dividends and the two styles still missing, for the Global cycle card's Styles view
+    ("IWM",      "IWM",       "US Small size (IWM)",  "Equities · US styles", "price", "USD"),
+    ("DVY",      "DVY",       "US Dividend (DVY)",    "Equities · US styles", "price", "USD"),
+    ("SPY",      "SPY",       "US market, with dividends (SPY)", "Equities · US styles", "price", "USD"),
     # AI complex
     ("NVDA",     "NVDA",      "Nvidia",               "Equities · AI",        "price", "USD"),
     ("AVGO",     "AVGO",      "Broadcom",             "Equities · AI",        "price", "USD"),
