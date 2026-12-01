@@ -1,5 +1,6 @@
 // Click check (Design plan 8, Step 6): presses every control on the pages named (buttons, toggles, drop-downs, sliders,
-// links), then on every card each date-range choice, each "⋯" menu item and the focus button; fails on a script error or on a
+// links), then on every card each date-range choice, each "⋯" menu item and the focus button, and that each lead button moves
+// the line for every choice of the card's picker; fails on a script error or on a
 // control that changes nothing visible (ALLOW lists the deliberate ones, with the reason).
 // Usage: serve docs/ (e.g. `cd docs && python3 -m http.server 8765`), then
 //   node tools/click-check.js            every page (about 35 minutes): run it before a plan's last push
@@ -81,6 +82,20 @@ const allowed = (card, label) => ALLOW.some(([k, re]) => (k === '*' || k === car
             for (let j = 0; j < labels.length; j++) { kb.click(); await W(50); const it = [...c.root.querySelectorAll('.card-menu .menu-item')].filter(e => e.offsetParent)[j]; if (!it) continue;
               const before = csig(c); it.click(); await W(130); out.presses++; if (before === csig(c)) out.dead.push(id + ' · ⋯ ' + labels[j]);
               const yp = c.root.querySelector('.y-panel:not([hidden])'); if (yp) yp.hidden = true; close(); } }
+          // a lead button ("Lead +Nm", "Best fit +Nm", "At its lead") must move the first line, for every choice of the card's
+          // picker (1 Dec 2026: Micron's "Best fit +2m" lit up and drew nothing, which the highlight alone did not reveal)
+          const leadSeg = [c.seg, c.seg2].find(sg => sg && sg.options && sg.options[0] && sg.options[0][1] === 'As measured');
+          if (leadSeg && c.inst) {
+            const pick = [c.seg, c.seg2].find(sg => sg && sg !== leadSeg && sg.options && !sg.select), keep = [state[leadSeg.key], pick ? state[pick.key] : null];
+            const first = () => { const o = c.inst && c.inst.getOption(), x = o && o.series[0]; return x ? x.name + '|' + JSON.stringify((x.data || []).slice(-1)) : ''; };
+            for (const v of pick ? pick.options.map(o => o[0]) : [null]) {
+              if (pick) state[pick.key] = v; state[leadSeg.key] = '0'; c.render(); await W(60); const a = first();
+              state[leadSeg.key] = '1'; c.render(); await W(60); const z = first(); out.presses++;
+              const btn = c.seg2El && leadSeg === c.seg2 ? c.seg2El.querySelectorAll('button')[1] : null;
+              if (a === z && !(btn && btn.title === 'No lead found')) out.dead.push(`${id} · the lead button does not move the line${v != null ? ` (${v})` : ''}`);
+            }
+            state[leadSeg.key] = keep[0]; if (pick) state[pick.key] = keep[1]; c.render(); await W(40);
+          }
           const fb = c.root.querySelector('.card-actions [title^="Focus"]');
           if (fb && !fb.hidden && fb.offsetParent) { fb.click(); await W(120); out.presses++; if (!c.root.classList.contains('focus')) out.dead.push(id + ' · focus does not open'); fb.click(); await W(100); c.root.classList.remove('focus'); }
         }

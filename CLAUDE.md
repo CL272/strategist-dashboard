@@ -86,7 +86,9 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Card headers stay quiet**: toggles (`seg`) are visible; everything else goes in the "⋯" menu (`c.menuEl`); the focus and
   "⋯" buttons show at a third strength at rest and in full on hover or keyboard focus, so headers line up. A card
   that needs two toggles (a "vs" picker plus "As measured / Lead") passes `seg2`; both sit in one `.tool-row` group, and
-  `ldLeadLabel` writes the measured months on the lead button ("Best fit +Nm" when the link fails the test). The
+  `ldLeadLabel` writes the measured months on the lead button ("Best fit +Nm" when the link fails the test), and
+  `ldLeadPair` draws exactly the shift the button names (fix of 1 Dec 2026: with a failed test the button used to light up
+  and draw nothing; the note then says "context only, not a counted lead"). The
   date range is the header pill (`range: false` for cards that follow the page range). Notes lead with one takeaway
   sentence; the explanation folds behind "How to read" automatically (`setNote`). Keep titles under ~32 characters.
 - **Legend choices persist** (owner's request, 25 Nov 2026): a line switched off in a legend stays off when the card redraws
@@ -350,7 +352,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
   Also before every push: `node tools/search-check.js` (81 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
-  links, each date-range choice, each "⋯" item, focus) and fails on a script error or a control that changes nothing (its
+  links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
+  card's picker) and fails on a script error or a control that changes nothing (its
   `ALLOW` lists the deliberate ones): run it for the pages a change touches, and in full (about 35 minutes) before a plan's
   last push. Model checks run beside them when their code changes:
   `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`.

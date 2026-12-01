@@ -412,6 +412,15 @@ signals on stopped inputs, the status pill, and in "Before every push" `dup-fn`,
 Cboe is recorded as "refused" with the last read on 19 Nov; Data health lists 1 late line (`CBOE_CHAINS`) where it listed 13
 late and 1 missing; the two put/call signal rules read "no recent data" (2 of 124 rules).
 
+**Fix after the build (1 Dec 2026, owner's report: "the best fit +2m doesnt work").** On AI → Memory with Micron, the lead
+button read "Best fit +2m" and lit up, but the line did not move: `ldLeadLabel` named the best-fitting shift while `ldLeadPair`
+drew it only for cards that asked for `'best'`. `ldLeadPair` now draws the shift the button names on every card (measured
+lead, or best fit with the "context only, not a counted lead" sentence), and the memory card's "without the last twelve
+months" figure uses the same shift (Micron: +0.72 at 2 months, +0.64 in the same month). All eleven lead cards were tested;
+only Micron was affected on today's data. The full click run had missed it because the button's highlight changed.
+`click-check.js` now also requires each lead button to move the first line for every choice of the card's picker (it flags
+the old code: "the lead button does not move the line (MICRON)").
+
 ## Later, if wanted (not in this plan's steps)
 
 1. Bank of Korea DRAM and flash export prices, if a key can be had.
