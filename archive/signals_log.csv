@@ -1,5 +1,6 @@
 since,signal,target,dir,kind,tier,best_h,level,logged
 2024-02-29,cli_ind_up_nifty,NIFTY,1,ret,Not enough history,3,21982.8,2026-11-11
+2024-02-29,gc_trough,LH_SPX,1,ret,Context only,6,5096.27,2026-12-04
 2024-04-30,gc_trough,LH_SPX,1,ret,Context only,6,5035.69,2026-12-01
 2025-02-28,cli_fra_up_cac,CAC,1,ret,Context only,3,8111.63,2026-11-12
 2025-04-30,kr_exp_accel_kospi,KOSPI,1,ret,Context only,6,2556.61,2026-11-22
@@ -56,3 +57,4 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2026-11-30,vix_high,SPX,1,ret,Context only,6,7043.11,2026-11-20
 2026-11-30,vix_inverted,SPX,1,ret,Context only,12,6910.39,2026-11-23
 2026-12-31,cu_au_dn,UST10Y,-1,chg,Tested edge,3,4.94,2026-12-01
+2026-12-31,vix_inverted,SPX,1,ret,Context only,12,7405.98,2026-12-04
