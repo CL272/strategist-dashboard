@@ -1,7 +1,8 @@
 # Design plan 11: twelve charts, one at a time, and the rest of Design plan 10
 
-**Status (7 Dec 2026): proposed. Designed and reviewed by Fable; Opus builds later, one chart at a time, stopping after
-each for the owner's go-ahead.**
+**Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
+reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
+chart 1 (see "As built" at the end).**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
 reviews Step 1 of Design plan 10 as Opus built it. `CLAUDE.md` rules still apply.

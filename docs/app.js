@@ -6043,7 +6043,15 @@ function cbImplied(k, tid, t = state.latest) {
   return { ex, w, n: ms.length, first: ms.length ? ms[0].d : null, per, beyond: se != null && end > se ? se : null,
     ok: Math.abs(ex) <= CB_DEAD || (per != null && Math.abs(per) <= 50) };
 }
+// Design plan 11, Step 0: if the KLIBOR file is ever missing, the BNM gauge falls back to the API's traded interbank rates (as the
+// hedging card does, RG_MY3M), labelled as such, so Central banks → BNM, its Policy monitor row and the Weekly brief line still draw
+const CB_BNM_IB = { head: 'MY_IB_3M', headLab: '3-month interbank', tenors: [['MY_IB_1M', 1, '1M'], ['MY_IB_3M', 3, '3M'], ['MY_IB_6M', 6, '6M']],
+  gaugeLab: '3M interbank − OPR', gShort: '3M interbank', src: 'Bank Negara Malaysia API (OPR; interbank rates)' };
 function cbPrep() {   // series built on the page: JGB 1Y/2Y from the MOF curve, euro HICP inflation
+  if (CBS.BNM.head === 'MY_KLIBOR_3M' && !has('MY_KLIBOR_3M') && has('MY_IB_3M')) {
+    Object.assign(CBS.BNM, CB_BNM_IB); cbSpread.clear();
+    if (cards.cb_spread_BNM) cards.cb_spread_BNM.titleEl.textContent = CB_BNM_IB.gaugeLab;
+  }
   if (!S.JP_GB_1Y && CURVES.JP) for (const [id, y] of [['JP_GB_1Y', 1], ['JP_GB_2Y', 2]]) { const c = curveSeries('JP', y); if (c) S[id] = { ...c, id, label: `JGB ${y}Y yield`, group: 'Rates · Japan' }; }
   if (!S.EA_HICP_YOY && has('EA_HICP')) { const y = yoyOf('EA_HICP'); S.EA_HICP_YOY = { ...y, id: 'EA_HICP_YOY', label: 'Euro area HICP inflation YoY' }; }
 }
@@ -6055,7 +6063,7 @@ function cbSpreadSeries(k, tid) {   // tenor rate minus policy rate, bp, daily
   cbSpread.set(key, sp); return sp;
 }
 function cbStats(k, t = state.latest) {
-  const C = CBS[k]; if (!has(C.policy)) return null;
+  cbPrep(); const C = CBS[k]; if (!has(C.policy)) return null;
   const p = asOf(S[C.policy], t), sp = cbSpreadSeries(k, C.head), a = sp && asOf(sp, t);
   const nm = a ? cbNormal(k, C.head) : null, avg = nm ? nm.v : null, prev = sp && a ? asOf(sp, a.t - 30 * DAY) : null;
   const vsNorm = a && avg != null ? a.v - avg : null;
@@ -6126,7 +6134,7 @@ function renderCbTable(c) {
     tb.append(el('tr', { class: 'row' }, ...r.map((x, i) => cell(x, i === 0 || i === 6 ? 'l' : '')))); csv.push(r); }
   tbl.append(tb); b.append(el('div', { class: 'table-wrap' }, tbl));
   c.csv = csv;
-  setNote(c, `Fed: what fed funds futures price over the next ~6 months. ECB, BoJ, BNM, RBA: the named market rate minus the policy rate. “vs normal” removes the usual premium: for money-market rates (BNM KLIBOR, RBA bills) the median spread in past periods with no rate move; government-curve rates (BoJ JGBs, ECB forwards) are read as is. The gauge reads direction, not probabilities; beyond ±${CB_DEAD}bp of normal reads as hikes or cuts priced. Real rate = policy rate minus latest headline inflation (Singapore: MAS core). Click a row for that bank.`);
+  setNote(c, `Fed: what fed funds futures price over the next ~6 months. ECB, BoJ, BNM, RBA: the named market rate minus the policy rate. “vs normal” removes the usual premium: for money-market rates (BNM ${CBS.BNM.head === 'MY_KLIBOR_3M' ? 'KLIBOR' : 'interbank'}, RBA bills) the median spread in past periods with no rate move; government-curve rates (BoJ JGBs, ECB forwards) are read as is. The gauge reads direction, not probabilities; beyond ±${CB_DEAD}bp of normal reads as hikes or cuts priced. Real rate = policy rate minus latest headline inflation (Singapore: MAS core). Click a row for that bank.`);
   setSource(c, 'FRED (EFFR); CBOT fed funds futures via Yahoo Finance; ECB Data Portal; Bank of Japan; Bank Negara Malaysia; RBA; MAS; inflation from national statistics offices; calculated');
 }
 function renderCbRates(c) {

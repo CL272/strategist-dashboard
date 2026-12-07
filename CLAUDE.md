@@ -232,7 +232,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `MY_KLIBOR_1M/3M/6M` (the 2M, 9M and 12M tenors stopped; 12M on 4 Jan 2023: not used). The API's interbank rates (`MY_IB_*`) are
   traded rates, quoted only on days a tenor traded (before 2024 the 3-month tenor traded on a few days a month): they are refilled back
   to June 2015, where the API starts (`IB_FIRST`, `IB_REFILL` = 40 months a run, progress in `ib_from` on `MY_IB_ON`). Never call the
-  interbank rate KLIBOR. 3M KLIBOR is the BNM gauge's series (`CBS.BNM`, tenors 1M/3M/6M), the hedging cost on Allocation → In ringgit
+  interbank rate KLIBOR. 3M KLIBOR is the BNM gauge's series (`CBS.BNM`, tenors 1M/3M/6M; `cbPrep` swaps in the interbank rates, `CB_BNM_IB`, if KLIBOR is missing), the hedging cost on Allocation → In ringgit
   (`RG_MY3M`, falls back to the interbank rate), the Malaysian banks driver and the range-accrual reference. The structured-products MYR
   pricing curve stays on the interbank rates (changing it changes prices: `sp-check.js` first).
 - **Malaysian Treasury bills** (owner's request, 23 Nov 2026): `pipeline/cbwatch.py` reads Bank Negara's API
@@ -251,8 +251,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   together). Every mark reads a card that is already on the dashboard (`valRows`, `stretch`, `trendStats`, `cbStats`, `fedRow`,
   `posStats`, the signal ideas, the regime returns) and links to it (`go`). It is a count: no score, weight or rank. Wording is
   fixed (evidence, for, against, tally); never buy, sell, overweight or recommend: the design check fails on those words.
-  **In ringgit**: own-currency return × currency effect = ringgit return (`rgSplit`); hedging cost = ringgit 3M interbank −
-  US 3M bill (an estimate, not a quote; from Dec 2023). **Drawdowns**: `events.json` histories since 1990 are spliced in
+  **In ringgit**: own-currency return × currency effect = ringgit return (`rgSplit`); hedging cost = ringgit 3M KLIBOR −
+  US 3M bill (`RG_MY3M`; an estimate, not a quote; from 2005 since Design plan 10, falls back to the interbank rate). **Drawdowns**: `events.json` histories since 1990 are spliced in
   front of the dashboard series (`ddSer`). The stress test (`idea_stress`) moved here from the Idea log and sits on Portfolio.
 - **Portfolio allocator** (Design plans 4 and 6): Allocation → Portfolio. Data: `pipeline/funds.py` → `funds.json`
   (`FUNDS`: 185 funds plus every ticker in `watchlist.txt`; Yahoo adjusted closes from 2005, the last trading day of each
