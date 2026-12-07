@@ -907,9 +907,12 @@ function renderScarcity(c) {
     const color = col(i), { band, name } = SCARCITY[id];
     return { name: S[id].label, data: pts(S[id], state.from, state.to), color, extra: {
       markArea: { silent: true, itemStyle: { color: hexA(color, 0.14) }, data: [[{ yAxis: band[0], name: `${name} ${band[0]}–${band[1]}%`,
-        label: { color, fontSize: 11, position: 'insideLeft', fontWeight: 600 } }, { yAxis: band[1] }]] } } };
+        label: { color, fontSize: 11, position: 'insideLeft', fontWeight: 600 } }, { yAxis: band[1] }]] },
+      // Design plan 11, chart 1 (owner's request, 7 Dec 2026): thin reference rules at 10% and 8% of GDP on the reserves line
+      ...(id === 'RES_GDP' ? { markLine: { silent: true, symbol: 'none', lineStyle: { color, width: 1, type: 'solid', opacity: 0.75 },
+        label: { color, fontSize: 11, fontWeight: 600, position: 'insideEndTop', formatter: p => fmtNum(p.value, 0) + '%' }, data: RES_GDP_LINES.map(v => ({ yAxis: v })) } } : {}) } };
   });
-  const lowest = Math.min(...ids.map(id => SCARCITY[id].band[0]));
+  const lowest = Math.min(...ids.map(id => SCARCITY[id].band[0]), ...(ids.includes('RES_GDP') ? RES_GDP_LINES : []));
   drawLines(c, list, { fmt: v => fmtNum(v, 1) + '%', axisFmt: v => fmtNum(v, 0) + '%', yExtra: { min: v => Math.floor(Math.min(v.min, lowest - 0.5)) } });
   const parts = ids.map(id => {
     const s = S[id], a = asOf(s, state.to); if (!a) return '';
@@ -918,7 +921,32 @@ function renderScarcity(c) {
     const where = a.v > band[1] ? fmtNum(a.v - band[1], 1) + ' pts above' : a.v >= band[0] ? 'inside' : fmtNum(band[0] - a.v, 1) + ' pts below';
     return `${s.label} ${fmtNum(a.v, 1)}%: ${st.toUpperCase()} (${where} the ${name} of ${band[0]}–${band[1]}%; ${ordinal(below / hist.length * 100)} percentile since ${new Date(s.t[0]).getUTCFullYear()})`;
   }).filter(Boolean);
-  setNote(c, parts.join(' · ') + '. Shaded bands = where stress starts: above the band reserves are ample, inside it they are approaching scarcity, below it they are scarce. ' + ids.map(id => SCARCITY[id].who).join('. ') + '.');
+  setNote(c, parts.join(' · ') + '. Shaded bands = where stress starts: above the band reserves are ample, inside it they are approaching scarcity, below it they are scarce. ' + ids.map(id => SCARCITY[id].who).join('. ') + '.'
+    + (ids.includes('RES_GDP') ? ` Thin rules on the reserves ÷ GDP line mark ${RES_GDP_LINES.map(v => v + '%').join(' and ')} as reference levels; 10% is the band’s lower edge.` : ''));
+}
+const RES_GDP_LINES = [10, 8];
+// Design plan 11, chart 1 (owner's request, 7 Dec 2026): qualifying hedge funds' Treasury positions and repo borrowing (OFR Hedge Fund
+// Monitor, SEC Form PF). A fund running the cash-futures basis trade buys Treasuries, sells futures against them and funds the
+// purchase in repo, so it shows up in long exposure and repo borrowing (its futures are not in these three lines). The filings
+// do not say how much of each total is that trade.
+function renderHfBasis(c) {
+  const ids = [['HF_UST_LONG', 'Long US Treasury exposure', 'long US Treasury exposure'], ['HF_UST_SHORT', 'Short US Treasury exposure', 'short US Treasury exposure'],
+    ['HF_REPO', 'Repo borrowing', 'repo borrowing']].filter(([id]) => has(id));
+  if (!ids.length) return setEmpty(c, 'The hedge fund figures arrive with the next data refresh.');
+  drawLines(c, ids.map(([id, name]) => ({ name, data: pts(S[id], state.from, state.to) })), { fmt: v => '$' + fmtNum(v, 0) + 'bn', axisFmt: v => '$' + fmtNum(v / 1000, 1) + 'tn', endLabels: false });
+  const q = t => dateLab(t, 'q'), tn = v => '$' + fmtNum(v / 1000, 2) + 'tn';
+  const rows = ids.map(([id, , phrase]) => {
+    const s = S[id], a = asOf(s, state.latest), y = a ? asOf(s, addMonths(a.t, -12)) : null, f = s.v[0];
+    return a ? { name: phrase, a, yoy: y && y.t <= addMonths(a.t, -11) ? (a.v / y.v - 1) * 100 : null, x: a.v / f, from: s.t[0] } : null;
+  }).filter(Boolean);
+  if (!rows.length) return;
+  const L = rows[0].a.t;
+  setNote(c, `In ${q(L)} qualifying hedge funds reported ${rows.map(r => `${r.name} of ${tn(r.a.v)}${r.yoy != null ? ` (${pctF1(r.yoy)} on a year)` : ''}`).join(', ')}; `
+    + `that is ${rows.map(r => `${fmtNum(r.x, 1)} times`).join(', ')} the ${q(rows[0].from)} levels in the same order. `
+    + 'These are aggregates of the SEC’s Form PF filings by large hedge funds, published by the Office of Financial Research quarterly, about five months after the quarter. '
+    + 'They are read together because the Treasury cash-futures basis trade shows up in them: a fund buys Treasuries, sells Treasury futures against them and funds the purchase in repo, so it raises long exposure and repo borrowing at once. '
+    + 'The filings do not split out how much of each total is that trade; other strategies hold Treasuries and borrow in repo too.');
+  setSource(c, 'Office of Financial Research, Hedge Fund Monitor (SEC Form PF; FPF-ASSETCLASS_LTREASURY_SUM, FPF-ASSETCLASS_STREASURY_SUM, FPF-BORROW_REPO_SUM)');
 }
 function renderRates(c) {
   if (state.ratesMode === 'curve') {
@@ -943,6 +971,8 @@ function buildLiquidity() {
   makeCard(g, { key: 'scarcity', title: 'Reserve scarcity', source: 'FRED (WRESBAL, GDP, TLAACBW027SBOG)',
     sub: 'Bank reserves as a share of nominal GDP and of commercial bank assets, with the levels where stress starts shaded. Into the bands, reserves move from ample towards scarce and repo spreads (Repo funding stress chart) tend to react.',
     render: renderScarcity });
+  makeCard(g, { key: 'hf_basis', title: 'Hedge funds: Treasuries and repo', defaultRange: 'MAX', earliest: Date.UTC(2013, 0, 1),   // Design plan 11, chart 1
+    kw: ['basis trade', 'hedge funds', 'repo', 'form pf', 'treasury basis'], source: 'Office of Financial Research, Hedge Fund Monitor', render: renderHfBasis });
   makeCard(g, { key: 'nfci', title: 'Chicago Fed financial conditions (NFCI)', sub: 'Weekly. Below zero = looser than the long-run average.', source: 'FRED (NFCI)',
     render: simple(['NFCI'], v => fmtNum(v, 2), v => fmtNum(v, 2), { zero: true }) });
   makeCard(g, { key: 'm2', title: 'US M2 vs S&P 500', kw: ['money supply', 'money market funds', 'cash on the sidelines'], source: 'FRED (M2SL); Yahoo Finance (^GSPC)',
@@ -964,7 +994,7 @@ function renderMMF(c) {
 }
 function renderLiquidity() {
   liquidityKpis(); liquiditySignals();
-  ['netliq', 'comp', 'fund', 'scarcity', 'gcb', 'credit', 'nfci', 'm2', 'rates'].forEach(k => cards[k].render());
+  ['netliq', 'comp', 'fund', 'scarcity', 'hf_basis', 'gcb', 'credit', 'nfci', 'm2', 'rates'].forEach(k => cards[k].render());
 }
 
 // ------------------------------------------------------------------ OVERVIEW (Strategist View)
@@ -6577,7 +6607,7 @@ function renderCalNext(c) {   // Design plan 2: at most six key events in the ne
 // Each page is split into sub-tabs so only one section shows at a time. Entries are card keys or '#element-id'.
 const SUBTABS = {
   overview: [['Today', ['#ovLead', 'moved', 'changes', 'ov_signals', 'fragile', 'cal_next', 'headlines', 'points']], ['Where we are', ['where']]],
-  liquidity: [['Fed & reserves', ['netliq', 'comp', 'fund', 'scarcity', 'gcb']], ['Credit, money & rates', ['credit', 'nfci', 'm2', 'rates']]],
+  liquidity: [['Fed & reserves', ['netliq', 'comp', 'fund', 'scarcity', 'hf_basis', 'gcb']], ['Credit, money & rates', ['credit', 'nfci', 'm2', 'rates']]],
   alloc: [['Portfolio', ['#poBar', '#poKpis', '#poChanges', 'idea_model', 'po_side', 'idea_modelchart', 'po_src', 'idea_stress']]],   // Design plan 4 (was "Model portfolio"); Design plan 6 folded "Add a fund" in
   markets: [['Performance', ['rebased', 'yields', '#perfCard']], ['Breadth & trend', ['#brKpis', '#sa_mkt_br', 'br_cross', 'br_ew', 'tr_table', 'rs_table', 'rs_chart']], ['Seasonality', ['sea_chart', 'sea_path', 'sea_table']], ['Commodities', ['#sa_mkt_cm', 'cm_rebased', 'cm_curve', 'cm_table']]],
   cbwatch: [['Policy monitor', ['cb_table', 'cb_rates', 'cb_real']],

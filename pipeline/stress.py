@@ -20,11 +20,18 @@ import io
 
 import pandas as pd
 
-from fetch import DIAG, get as http_get, write
+from fetch import DIAG, get as http_get, load_existing, unpack, write
 
 WEEKLY = "W-FRI"
 WINDOW_YEARS, MIN_OBS = 10, 104
 OFR_URL = "https://www.financialresearch.gov/financial-stress-index/data/fsi.csv"
+# Design plan 11, chart 1 (owner's request, 7 Dec 2026): qualifying hedge funds' US Treasury exposure and repo borrowing, from the OFR
+# Hedge Fund Monitor API (SEC Form PF aggregates; quarterly from Q1 2013, about five months late). Stored in $bn in derived.json; a
+# failed read keeps the previous figures.
+HFM_URL = "https://data.financialresearch.gov/hf/v1/series/timeseries"
+HF_SERIES = [("HF_UST_LONG", "FPF-ASSETCLASS_LTREASURY_SUM", "Hedge funds: long US Treasury exposure"),
+             ("HF_UST_SHORT", "FPF-ASSETCLASS_STREASURY_SUM", "Hedge funds: short US Treasury exposure"),
+             ("HF_REPO", "FPF-BORROW_REPO_SUM", "Hedge funds: repo borrowing")]
 
 # (dashboard series id, label, block, higher_is_stress, unit)  - legacy registry.composite_members()
 MEMBERS = [
@@ -166,6 +173,29 @@ def composite(get) -> tuple[dict, dict[str, tuple[pd.Series, dict]]]:
     return meta, out
 
 
+def hedge_funds() -> dict[str, tuple[pd.Series, dict]]:
+    old = load_existing("derived.json")
+    out = {}
+    for sid, mnemonic, label in HF_SERIES:
+        s = None
+        r = http_get(HFM_URL, params={"mnemonic": mnemonic}, tries=2)
+        if r is not None:
+            try:
+                rows = r.json()
+                s = pd.Series({pd.Timestamp(d): float(v) / 1e9 for d, v in rows if v is not None}, dtype="float64").sort_index()
+            except Exception as e:
+                DIAG.append(f"OFR hedge fund monitor {sid}: {type(e).__name__}")
+                s = None
+        if s is None or len(s) < 20:
+            if sid not in old:
+                continue
+            s = unpack(old[sid])
+            print(f"  {sid}: OFR read failed, kept previous")
+        out[sid] = (s, dict(label=label, unit="USD bn", kind="level", group="Liquidity",
+                            source=f"Office of Financial Research, Hedge Fund Monitor (SEC Form PF, qualifying hedge funds; {mnemonic})"))
+    return out
+
+
 # --------------------------------------------------------------------------- signposts (legacy rules)
 PEAKS = [("Jul 1990", "1990-07-16"), ("Mar 2000", "2000-03-24"), ("Oct 2007", "2007-10-09"), ("Feb 2020", "2020-02-19"), ("Jan 2022", "2022-01-03")]
 M = "MS"
@@ -283,6 +313,15 @@ def build(get, status: dict) -> dict[str, tuple[pd.Series, dict]]:
     cmeta, out = composite(get)
     smeta, sig = signposts(get)
     out.update(sig)
+    try:   # Design plan 11, chart 1
+        hf = hedge_funds()
+        out.update(hf)
+        status["HF_UST_LONG"] = "ok" if "HF_UST_LONG" in hf else "missing"
+        if hf:
+            s = hf.get("HF_UST_LONG", next(iter(hf.values())))[0]
+            print(f"  Hedge fund monitor: {len(hf)} series, {s.index[0]:%b %Y} to {s.index[-1]:%b %Y}")
+    except Exception as e:
+        print(f"  Hedge fund monitor failed: {type(e).__name__}")
     write("stress.json", cmeta)
     write("signposts.json", smeta)
     status["STRESS"] = "ok" if "STRESS_COMPOSITE" in out else "missing"

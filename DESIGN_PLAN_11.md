@@ -284,3 +284,18 @@ card draws, and its "Data to" date is right. Then stop and show the owner.
 - Central banks → BNM reads "3M KLIBOR now +100bp, normal +44bp" with no script errors; Allocation → In ringgit: hedging
   costs about 0.59% a year (KLIBOR 3.75% against the US 3-month bill 4.34%), and the line runs from 2005.
 - Data health: 1,119 of 1,123 series live.
+
+## As built
+
+**Step 0 (7 Dec 2026, commit `dc4a494`).** `cbPrep` swaps the BNM gauge to the interbank rates (`CB_BNM_IB`) when KLIBOR is
+missing and retitles the spread card; `cbStats` calls `cbPrep` so the Policy monitor, the Weekly brief and the Evidence board
+get the same switch. Checked by deleting KLIBOR from a local data copy: Central banks → BNM drew "3M interbank − OPR" and the
+hedging card ran from 2020. `CLAUDE.md` (Allocation) and `README.md` no longer call these interbank.
+
+**Chart 1 (7 Dec 2026).** Built as designed, with one correction to the plan: the hedge-fund series are stored in
+`derived.json` (where the stress module's series go, beside the OFR stress index), not `stress.json` (which holds the
+panel's summary). The Liquidity page renders a fixed list of its cards, so `hf_basis` was added to it. Q2 2026: long
+Treasury exposure $2.36tn (+2.9% on a year), short $1.50tn (−7.6%), repo borrowing $3.38tn (+8.3%); 3.8, 5.2 and 5.7 times
+their Q1 2013 levels. Reserves are 9.0% of GDP, between the 10% and 8% rules. Design check, search check (86 of 86) and
+click check (Liquidity, Central banks) passed.
+

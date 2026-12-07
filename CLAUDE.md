@@ -2,6 +2,12 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Design plan 11** (`DESIGN_PLAN_11.md`, approved 7 Dec 2026 with the defaults): the owner's twelve charts (three already existed and
+were skipped) and the rest of Design plan 10, built **one chart at a time with a stop for the owner's go-ahead after each**. The
+owner's rules for these cards: free public sources checked before any code; a source that is missing, stopped or cut short is
+reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
+where a lead may help); the series themselves, never a video's fitted overlays. Built so far: Step 0, chart 1.
+
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
 from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
 
@@ -227,6 +233,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   = first close above the level after 63 trading days without one; returns at 1, 21, 63, 126, 252 trading days, against all days. The "When" menu also has curve triggers (VIX 3M ÷ VIX < 1 / 0.95 / 0.90, from 2006);
   two quick-pick buttons above the table switch between VIX above 35 and the inverted curve.
   The margin-debt rules (`margin_record`, `margin_surge`) are in `signals.py` (Extremes); FINRA series lag one month.
+- **Hedge funds: Treasuries and repo** (Design plan 11, chart 1; `hf_basis`, Liquidity → Fed & reserves, beside "Reserve
+  scarcity"): `hedge_funds` in `pipeline/stress.py` reads the OFR Hedge Fund Monitor API (`data.financialresearch.gov/hf/v1`,
+  SEC Form PF aggregates for qualifying hedge funds, quarterly from Q1 2013, about five months late) into `HF_UST_LONG`,
+  `HF_UST_SHORT`, `HF_REPO` ($bn, in `derived.json`; a failed read keeps the previous figures). The note never says how much is
+  the basis trade: the filings do not split it. "Reserve scarcity" draws thin rules at 10% and 8% of GDP on the reserves line
+  (`RES_GDP_LINES`, owner's request) beside the 10–11% band. The Liquidity page renders a fixed list of its cards: add new
+  ones to it (`renderLiquidity`).
 - **KLIBOR** (Design plan 10, Step 1; owner's request 7 Dec 2026): `bnm_klibor` in `pipeline/cbwatch.py` reads Bank Negara's open
   data portal (`data.bnm.gov.my/dataset/klibor_daily.csv`, every business day from 3 Jan 2005, the whole file each run) into
   `MY_KLIBOR_1M/3M/6M` (the 2M, 9M and 12M tenors stopped; 12M on 4 Jan 2023: not used). The API's interbank rates (`MY_IB_*`) are
