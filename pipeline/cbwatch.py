@@ -5,6 +5,7 @@ credit premium; the dashboard compares each with its own 2-year average and neve
 probabilities.
 
   BNM  interbank rates (overnight to 6 months)      Bank Negara Malaysia API, interest-rate?product=interbank
+       KLIBOR fixing (1, 3, 6 months)                Bank Negara open data portal, data.bnm.gov.my (klibor_daily)
        Monthly Statistical Bulletin (msb): reserves, non-resident holdings of ringgit debt, federal finance, MGS by tenor
   RBA  bank bills (1, 3, 6 months), 3Y bond         RBA tables F1 (daily) and F2 (daily)
   ECB  deposit facility rate; instantaneous forwards (3M, 6M, 1Y, 2Y) on the AAA government curve
@@ -30,6 +31,17 @@ BNM_HDR = {"Accept": "application/vnd.BNM.API.v1+json"}
 BNM_TENORS = [("overnight", "ON", "overnight"), ("1_week", "1W", "1-week"), ("1_month", "1M", "1-month"),
               ("3_month", "3M", "3-month"), ("6_month", "6M", "6-month")]
 BNM_BACKFILL_MONTHS = 36
+# Design plan 10, Step 1 (7 Dec 2026): the API holds interbank rates from 5 June 2015 (May 2015 and earlier: nothing). Older
+# months are read newest first, at most IB_REFILL a run, until IB_FIRST; how far the refill has got is kept in MY_IB_ON's
+# meta ("ib_from", YYYY-MM), so it finishes after a few runs and then stops.
+IB_FIRST = (2015, 6)
+IB_REFILL = 40
+# The KLIBOR fixing itself (owner's request, 7 Dec 2026): Bank Negara's open data portal, one row per day and tenure, every
+# business day from 3 January 2005. The API's interbank rates are traded rates, quoted only on days a tenor traded (before
+# 2024 the 3-month tenor traded on a few days a month); KLIBOR is the daily reference rate and differs from them by a few
+# basis points (KLIBOR − interbank 3M: mean +0.01, range −0.17 to +0.08 over 402 shared days, Dec 2023 to Nov 2026).
+BNM_KLIBOR = "https://data.bnm.gov.my/dataset/klibor_daily.csv"
+KLIBOR_TENORS = [("1m", "1M", "1-month"), ("3m", "3M", "3-month"), ("6m", "6M", "6-month")]   # 2M, 9M and 12M stopped (12M on 4 Jan 2023)
 ECB = "https://data-api.ecb.europa.eu/service/data/{flow}/{key}"
 ECB_SERIES = [
     ("EA_DFR", "FM", "D.U2.EUR.4F.KR.DFR.LEV", "ECB deposit facility rate", "Rates · Euro area"),
@@ -60,21 +72,34 @@ def _months_back(n: int) -> list[tuple[int, int]]:
     return out
 
 
-def bnm_interbank(old: dict) -> dict[str, pd.Series]:
+def _ib_month(y: int, m: int) -> tuple[bool, list]:
+    """One month of interbank rates: (answered, rows). "No records found" (404) is an answer; an error is not."""
+    try:
+        r = requests.get(BNM_URL.format(y=y, m=m), params={"product": "interbank"}, headers=BNM_HDR, timeout=30)
+    except Exception:
+        return False, []
+    if r.status_code == 404:
+        return True, []
+    if r.status_code != 200:
+        return False, []
+    try:
+        rows = r.json().get("data") or []
+    except Exception:
+        return False, []
+    return True, rows if isinstance(rows, list) else [rows]
+
+
+def _ym_before(y: int, m: int) -> tuple[int, int]:
+    return (y - 1, 12) if m == 1 else (y, m - 1)
+
+
+def bnm_interbank(old: dict) -> tuple[dict[str, pd.Series], str | None]:
     have = all(f"MY_IB_{code}" in old for _, code, _ in BNM_TENORS)
     months = _months_back(2 if have else BNM_BACKFILL_MONTHS)
     pts: dict[str, dict] = {code: {} for _, code, _ in BNM_TENORS}
-    fails = 0
-    for y, m in months:
-        try:
-            r = requests.get(BNM_URL.format(y=y, m=m), params={"product": "interbank"}, headers=BNM_HDR, timeout=30)
-            rows = r.json().get("data") if r.status_code == 200 else None
-        except Exception:
-            rows = None
-        if not rows:
-            fails += 1
-            continue
-        for row in rows if isinstance(rows, list) else [rows]:
+
+    def take(rows):
+        for row in rows:
             try:
                 d = pd.Timestamp(row["date"])
             except Exception:
@@ -83,8 +108,36 @@ def bnm_interbank(old: dict) -> dict[str, pd.Series]:
                 v = row.get(key)
                 if v is not None:
                     pts[code][d] = float(v)
+
+    fails = 0
+    for y, m in months:
+        ok, rows = _ib_month(y, m)
+        if not rows:
+            fails += 1
+        take(rows)
         time.sleep(0.2)
     print(f"  BNM interbank: {len(months) - fails}/{len(months)} months")
+    # Design plan 10, Step 1: the refill, newest month first, from the month before the oldest one read so far
+    ib_from = (old.get("MY_IB_ON") or {}).get("ib_from")
+    if ib_from:
+        start = (int(ib_from[:4]), int(ib_from[5:7]))
+    elif have:
+        first = unpack(old["MY_IB_ON"]).index.min()
+        start = (first.year, first.month)
+    else:
+        start = months[-1]
+    y, m, n = *start, 0
+    while n < IB_REFILL and _ym_before(y, m) >= IB_FIRST:
+        py, pm = _ym_before(y, m)
+        ok, rows = _ib_month(py, pm)
+        if not ok:   # an error, not an empty month: try again next run from here
+            break
+        take(rows)
+        y, m, n = py, pm, n + 1
+        time.sleep(0.3)
+    ib_from = f"{y:04d}-{m:02d}"
+    if n:
+        print(f"  BNM interbank refill: {n} older months read, back to {ib_from}")
     out = {}
     for _, code, _ in BNM_TENORS:
         s = pd.Series(pts[code], dtype="float64").sort_index()
@@ -94,6 +147,31 @@ def bnm_interbank(old: dict) -> dict[str, pd.Series]:
             s = s.combine_first(prev) if len(s) else prev
         if len(s):
             out[sid] = s[~s.index.duplicated(keep="last")].sort_index()
+    return out, ib_from
+
+
+def bnm_klibor() -> dict[str, pd.Series]:
+    """The KLIBOR fixing by tenure, every business day from 3 January 2005; the whole file (about 0.6 MB) each run."""
+    r = get(BNM_KLIBOR, tries=2)
+    if r is None:
+        return {}
+    try:
+        df = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")))
+    except Exception:
+        return {}
+    if not {"date", "tenure", "rate"} <= set(df.columns):
+        return {}
+    out = {}
+    for ten, code, _ in KLIBOR_TENORS:
+        g = df[df["tenure"].astype(str).str.lower() == ten]
+        s = pd.Series(pd.to_numeric(g["rate"], errors="coerce").values, index=pd.to_datetime(g["date"], errors="coerce"))
+        s = s[s.index.notna()].dropna().sort_index()
+        s = s[~s.index.duplicated(keep="last")]
+        if len(s) > 1000:
+            out[f"MY_KLIBOR_{code}"] = s
+    if out:
+        s3 = out.get("MY_KLIBOR_3M")
+        print(f"  KLIBOR: {len(out)} tenors" + (f", 3M from {s3.index[0]:%d %b %Y} to {s3.index[-1]:%d %b %Y}" if s3 is not None else ""))
     return out
 
 
@@ -317,10 +395,24 @@ def build(status: dict) -> None:
         else:
             status[sid] = "missing"
 
-    got = bnm_interbank(old)
+    try:
+        got, ib_from = bnm_interbank(old)
+    except Exception as e:
+        print(f"  BNM interbank failed ({type(e).__name__}); kept previous")
+        got, ib_from = {}, (old.get("MY_IB_ON") or {}).get("ib_from")
     for _, code, name in BNM_TENORS:
         keep(f"MY_IB_{code}", got.get(f"MY_IB_{code}"), dict(label=f"Malaysia {name} interbank rate", group="Rates · Malaysia", kind="yield", unit="%",
                                                                 source="Bank Negara Malaysia API (interest-rate, interbank)"))
+    if "MY_IB_ON" in out and ib_from:
+        out["MY_IB_ON"]["ib_from"] = ib_from   # how far back the refill has read
+    try:   # Design plan 10, Step 1: the KLIBOR fixing
+        kl = bnm_klibor()
+    except Exception as e:
+        print(f"  KLIBOR failed ({type(e).__name__}); kept previous")
+        kl = {}
+    for ten, code, name in KLIBOR_TENORS:
+        keep(f"MY_KLIBOR_{code}", kl.get(f"MY_KLIBOR_{code}"), dict(label=f"Malaysia {name} KLIBOR", group="Rates · Malaysia", kind="yield", unit="%",
+                                                                       source="Bank Negara Malaysia open data (data.bnm.gov.my, klibor_daily)"))
     try:
         bills, no_trading, no_mgs = bnm_bills(old)
     except Exception as e:

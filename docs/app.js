@@ -3209,12 +3209,12 @@ function renderMySecRs(c) {
 const MY_DRIVERS = { plant: ['MYS_PLANT', 'PALM', 'Palm oil (IMF, USD/t)', 'Plantation earnings track the crude palm oil price.'],
   tech: ['MYS_TECH', 'SOX', 'SOX (US chip stocks)', 'Malaysian test, automation and back-end suppliers follow the global chip cycle.'],
   og: ['MYS_OG', 'BRENT', 'Brent oil', 'Petronas-linked names follow oil and gas prices, with a lag for contract flows.'],
-  banks: ['MYS_BANKS', 'MY_IB_3M', 'Malaysia 3M interbank rate (%)', 'Bank margins move with the level of rates: the 3-month interbank rate follows the OPR.'] };
+  banks: ['MYS_BANKS', 'MY_KLIBOR_3M', 'Malaysia 3M KLIBOR (%)', 'Bank margins move with the level of rates: the 3-month KLIBOR follows the OPR.'] };
 state.mySecDrv = 'plant';
 function renderMySecDriver(c) {
   const [id, drv, lab, why] = MY_DRIVERS[state.mySecDrv] || MY_DRIVERS.plant;
   if (!S[id]) return setEmpty(c, 'Loading ticker prices…');
-  const d = has(drv) ? drv : (drv === 'MY_IB_3M' && has('MY_OPR') ? 'MY_OPR' : null); if (!d) return setEmpty(c, `${lab}: not loaded.`);
+  const d = has(drv) ? drv : (drv === 'MY_KLIBOR_3M' && has('MY_OPR') ? 'MY_OPR' : null); if (!d) return setEmpty(c, `${lab}: not loaded.`);
   const from = Math.max(state.from, S[id].t[0]);
   drawPair(c, { name: S[id].label.replace(/ \(.*$/, '') + ' (MYR)', data: pts(S[id], from, state.to) }, { name: d === drv ? lab : 'OPR (%)', data: pts(S[d], from, state.to) },
     { fmtA: v => fmtNum(v, 1), fmtB: v => fmtNum(v, 2), axisA: v => fmtNum(v, 0), axisB: v => fmtNum(v, S[d].kind === 'yield' ? 1 : 0) });
@@ -5990,9 +5990,11 @@ function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-b
 // tenor's horizon. Government-curve rates (JGBs, euro AAA forwards, Australian bonds) carry little premium at short
 // horizons, so their spread is read as is. Never turned into a probability.
 const CBS = {
-  BNM: { name: 'Bank Negara Malaysia', short: 'BNM', sub: 'BNM', policy: 'MY_OPR', policyLab: 'OPR', infl: 'MY_CPI_YOY', head: 'MY_IB_3M', headLab: '3-month interbank',
-    tenors: [['MY_IB_1M', 1, '1M'], ['MY_IB_3M', 3, '3M'], ['MY_IB_6M', 6, '6M']], cal: 'BNM', gaugeLab: '3M interbank − OPR', gShort: '3M interbank',
-    src: 'Bank Negara Malaysia API (OPR; interbank rates)' },
+  // Design plan 10, Step 1 (7 Dec 2026): the KLIBOR fixing (daily from 2005) in place of the traded interbank rates (from Dec 2023 on file, and quoted
+  // only on days a tenor traded), so the "normal" premium is measured over two decades
+  BNM: { name: 'Bank Negara Malaysia', short: 'BNM', sub: 'BNM', policy: 'MY_OPR', policyLab: 'OPR', infl: 'MY_CPI_YOY', head: 'MY_KLIBOR_3M', headLab: '3-month KLIBOR',
+    tenors: [['MY_KLIBOR_1M', 1, '1M'], ['MY_KLIBOR_3M', 3, '3M'], ['MY_KLIBOR_6M', 6, '6M']], cal: 'BNM', gaugeLab: '3M KLIBOR − OPR', gShort: '3M KLIBOR',
+    src: 'Bank Negara Malaysia (OPR; KLIBOR from its open data portal, data.bnm.gov.my)' },
   RBA: { name: 'Reserve Bank of Australia', short: 'RBA', sub: 'RBA', policy: 'AU_CASH', policyLab: 'cash rate', infl: 'AU_CPI_YOY', head: 'AU_BB_3M', headLab: '3-month bank bill',
     tenors: [['AU_BB_1M', 1, '1M'], ['AU_BB_3M', 3, '3M'], ['AU_BB_6M', 6, '6M'], ['AU_2Y', 24, '2Y'], ['AU_3Y', 36, '3Y']], cal: 'RBA', gaugeLab: '3M bank bill − cash rate', gShort: '3M bills',
     src: 'Reserve Bank of Australia (tables F1, F2)' },
@@ -6124,7 +6126,7 @@ function renderCbTable(c) {
     tb.append(el('tr', { class: 'row' }, ...r.map((x, i) => cell(x, i === 0 || i === 6 ? 'l' : '')))); csv.push(r); }
   tbl.append(tb); b.append(el('div', { class: 'table-wrap' }, tbl));
   c.csv = csv;
-  setNote(c, `Fed: what fed funds futures price over the next ~6 months. ECB, BoJ, BNM, RBA: the named market rate minus the policy rate. “vs normal” removes the usual premium: for money-market rates (BNM interbank, RBA bills) the median spread in past periods with no rate move; government-curve rates (BoJ JGBs, ECB forwards) are read as is. The gauge reads direction, not probabilities; beyond ±${CB_DEAD}bp of normal reads as hikes or cuts priced. Real rate = policy rate minus latest headline inflation (Singapore: MAS core). Click a row for that bank.`);
+  setNote(c, `Fed: what fed funds futures price over the next ~6 months. ECB, BoJ, BNM, RBA: the named market rate minus the policy rate. “vs normal” removes the usual premium: for money-market rates (BNM KLIBOR, RBA bills) the median spread in past periods with no rate move; government-curve rates (BoJ JGBs, ECB forwards) are read as is. The gauge reads direction, not probabilities; beyond ±${CB_DEAD}bp of normal reads as hikes or cuts priced. Real rate = policy rate minus latest headline inflation (Singapore: MAS core). Click a row for that bank.`);
   setSource(c, 'FRED (EFFR); CBOT fed funds futures via Yahoo Finance; ECB Data Portal; Bank of Japan; Bank Negara Malaysia; RBA; MAS; inflation from national statistics offices; calculated');
 }
 function renderCbRates(c) {
@@ -6215,7 +6217,7 @@ function renderCbSpread(c, k) {
   const bTxt = bill && bill.base != null ? `3M Treasury bill ${fmtNum(bill.bill, 2)}% (${nice(bill.nowT)}): ${bp(bill.now)} over the OPR, against ${bp(bill.base)} (bill ${fmtNum(bill.baseBill, 2)}%) in the three months after the ${monthLab(bill.last.t)} move to ${fmtNum(bill.last.to, 2)}%, so the bill premium is ${bp(bill.now - bill.base)} wider (last month's average ${bp(bill.avg1m)}). `
     + (bills.length > 1 ? `Longer bills: ${bills.filter(x => x.code !== '3M' && x.base != null).map(x => `${x.code} ${fmtNum(x.bill, 2)}% (${bp(x.now)} over the OPR, ${bp(x.base)} after the move)`).join('; ')}; a 12-month premium well above the 3-month one means the market sees rates higher further out. ` : '')
     + 'A wider bill premium means investors want more to lend to the government: less room for another cut, some chance of a hike, or tighter ringgit liquidity. ' : '';
-  setNote(c, (st && st.spread ? `${bTxt}Interbank now ${bp(st.spread.v)}${gov ? '' : `, normal ${bp(st.avg)}`}: ${st.read.toLowerCase()} (±${CB_DEAD}bp band).${chk} Normal premium: ${nm.how}. A market-rate read, not OIS pricing or a probability.` : bTxt));
+  setNote(c, (st && st.spread ? `${bTxt}${C.gShort} now ${bp(st.spread.v)}${gov ? '' : `, normal ${bp(st.avg)}`}: ${st.read.toLowerCase()} (±${CB_DEAD}bp band).${chk} Normal premium: ${nm.how}. A market-rate read, not OIS pricing or a probability.` : bTxt));
   setSource(c, C.src + (bill ? '; Bank Negara Malaysia API (gov-sec-yield: Malaysian Treasury Bills, indicative)' : ''));
 }
 function renderCbInfo(c, k) {
@@ -7301,7 +7303,7 @@ const SEARCH_ALIAS = {
   'jolts': 'job openings', 'sloos': 'lending standards', 'gilts': 'gilt', 'gilt yields': 'gilt',
   'dot plot': 'dots', 'dots': 'path dots', 'fcn': 'structured products', 'autocall': 'structured products', 'autocallable': 'structured products',
   'eln': 'structured products', '200 day': 'trend', '200d': 'trend', 'dram': 'memory', 'nand': 'memory',
-  'flash memory': 'memory', 'hbm': 'memory', 'nodx': 'singapore exports', 'eps': 'earnings', 'reer': 'real effective exchange rate',
+  'flash memory': 'memory', 'hbm': 'memory', 'kl interbank': 'klibor', 'kuala lumpur interbank': 'klibor', 'nodx': 'singapore exports', 'eps': 'earnings', 'reer': 'real effective exchange rate',
   'new home prices': 'china property', 'home prices china': 'china property', '70 cities': 'china property', 'fiscal deficit': 'federal budget',
   'budget deficit': 'federal budget', 'mmf': 'money market funds', 'ringgit': 'myr', 'ppi': 'producer prices', 'p e': 'valuation', 'pe ratio': 'valuation',
   'yen': 'jpy', 'euro': 'eur', 'bund': 'germany 10y', 'opr': 'overnight policy rate', 'tips': 'real yield', 'dxy': 'dollar index',

@@ -714,7 +714,7 @@ function renderPpMap(c) {
   setNote(c, `Today's budget: ${a ? pc1(a.v) : '–'} of notional for a 3-year 100%-protected note (${q ? ordF(q.p) : '–'} percentile of 10 years). Participation is best when the budget (rates) is high and volatility is low: high budget with low volatility = a good time for protected notes.`);
   setSource(c, 'FRED (Treasury yields); Cboe (VIX1Y); calculated');
 }
-const RA_REFS = [['UST3M', 'US 3-month T-bill', 0.5], ['UST10Y', 'US 10-year Treasury', 0.5], ['USDMYR', 'USD/MYR', 3], ['MY_IB_3M', 'Malaysia 3-month interbank (KLIBOR proxy)', 0.25], ['SORA3M', 'Singapore 3M compounded SORA', 0.5]];
+const RA_REFS = [['UST3M', 'US 3-month T-bill', 0.5], ['UST10Y', 'US 10-year Treasury', 0.5], ['USDMYR', 'USD/MYR', 3], ['MY_KLIBOR_3M', 'Malaysia 3-month KLIBOR', 0.25], ['SORA3M', 'Singapore 3M compounded SORA', 0.5]];
 state.raRef = 'UST10Y'; state.raBand = {};
 function renderRaRange(c) {
   const ref = RA_REFS.find(r => r[0] === state.raRef) || RA_REFS[0], id = ref[0]; if (!has(id)) return setEmpty(c, 'Waiting for data.');

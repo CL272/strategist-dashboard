@@ -311,17 +311,20 @@ function renderRgTable(c) {
     + 'Currency effect = the move of the asset’s own currency against the ringgit over the same days, so (1 + own return) × (1 + currency effect) = 1 + the ringgit return. Price indices leave out dividends; the funds (URTH, AAXJ, IEF, HYG and the CSI 300 fund) include them. Ringgit assets have no currency effect.');
   setSource(c, srcOf([...RG_ROWS.filter(id => has(id)), 'USDMYR']) + '; calculated');
 }
-function rgHedgeSeries() {   // ringgit 3M interbank − US 3M bill, % a year: what hedging dollars back into ringgit earns (+) or costs (−)
-  if (!has('MY_IB_3M', 'UST3M')) return null;
-  return combine(S.MY_IB_3M, S.UST3M, (a, b) => a - b, { label: 'Hedging USD into MYR, 3M (% a year)', unit: '%' }, 7 * DAY);
+// Design plan 10, Step 1 (7 Dec 2026): the 3-month KLIBOR fixing (daily from 2005) in place of the traded interbank rate (on file from Dec 2023)
+const RG_MY3M = () => has('MY_KLIBOR_3M') ? 'MY_KLIBOR_3M' : 'MY_IB_3M';
+function rgHedgeSeries() {   // ringgit 3M KLIBOR − US 3M bill, % a year: what hedging dollars back into ringgit earns (+) or costs (−)
+  const my = RG_MY3M(); if (!has(my, 'UST3M')) return null;
+  return combine(S[my], S.UST3M, (a, b) => a - b, { label: 'Hedging USD into MYR, 3M (% a year)', unit: '%' }, 7 * DAY);
 }
 function renderRgHedge(c) {
-  const h = rgHedgeSeries(); if (!h || !h.t.length) return setEmpty(c, 'Waiting for the ringgit interbank rate.');
-  drawLines(c, [{ name: 'Ringgit 3M interbank − US 3M bill', data: pts(h, state.from, state.to) }], { fmt: v => sign(v) + fmtNum(Math.abs(v), 2) + '% a year', axisFmt: v => fmtNum(v, 1) + '%', zero: true, endLabels: false });
-  const a = asOf(h, state.latest), my = asOf(S.MY_IB_3M, a.t), us = asOf(S.UST3M, a.t);
-  setNote(c, `Hedging dollars back into ringgit for 3 months ${a.v < 0 ? 'costs' : 'earns'} about ${fmtNum(Math.abs(a.v), 2)}% a year today (${dShort(a.t)}): the ringgit 3M interbank rate ${fmtNum(my.v, 2)}% against the US 3M bill ${fmtNum(us.v, 2)}%. `
-    + 'This is the interest-rate gap that sets forward points (covered interest parity): an estimate, not a dealer’s forward quote, which also carries a basis and a spread. The ringgit interbank series on file starts in December 2023.');
-  setSource(c, 'Bank Negara Malaysia API (3-month interbank rate); US Treasury via FRED (DGS3MO); calculated');
+  const h = rgHedgeSeries(); if (!h || !h.t.length) return setEmpty(c, 'Waiting for the ringgit 3-month rate.');
+  const kl = RG_MY3M() === 'MY_KLIBOR_3M', lab = kl ? '3M KLIBOR' : '3M interbank';
+  drawLines(c, [{ name: `Ringgit ${lab} − US 3M bill`, data: pts(h, state.from, state.to) }], { fmt: v => sign(v) + fmtNum(Math.abs(v), 2) + '% a year', axisFmt: v => fmtNum(v, 1) + '%', zero: true, endLabels: false });
+  const a = asOf(h, state.latest), my = asOf(S[RG_MY3M()], a.t), us = asOf(S.UST3M, a.t), y0 = new Date(h.t[0]).getUTCFullYear();
+  setNote(c, `Hedging dollars back into ringgit for 3 months ${a.v < 0 ? 'costs' : 'earns'} about ${fmtNum(Math.abs(a.v), 2)}% a year today (${dShort(a.t)}): the ringgit ${lab} ${fmtNum(my.v, 2)}% against the US 3M bill ${fmtNum(us.v, 2)}%. `
+    + `This is the interest-rate gap that sets forward points (covered interest parity): an estimate, not a dealer’s forward quote, which also carries a basis and a spread. The line runs from ${y0}${kl ? ': KLIBOR is Bank Negara’s daily fixing, published every business day since 2005' : ''}.`);
+  setSource(c, kl ? 'Bank Negara Malaysia open data (3-month KLIBOR); US Treasury via FRED (DGS3MO); calculated' : 'Bank Negara Malaysia API (3-month interbank rate); US Treasury via FRED (DGS3MO); calculated');
 }
 function renderRgUst(c) {
   const h = rgHedgeSeries(); if (!h || !has('UST10Y', 'MY_MGS_10Y')) return setEmpty(c, 'Waiting for data.');
@@ -332,7 +335,7 @@ function renderRgUst(c) {
   if (hh && g) { const d = hh.v - g.v;
     setNote(c, `Hedged to ringgit, the 10-year Treasury yields ${fmtNum(hh.v, 2)}%, ${fmtNum(Math.abs(d), 2)} points ${d >= 0 ? 'more' : 'less'} than MGS 10Y at ${fmtNum(g.v, 2)}% (${dShort(Math.min(hh.t, g.t))}). Unhedged it yields ${fmtNum(u.v, 2)}% but carries the dollar’s swings against the ringgit. `
       + 'Hedged yield = UST 10Y plus the hedging line on the card beside (rolling 3-month hedges; an interest-parity estimate, not a quote).'); }
-  setSource(c, 'US Treasury via FRED (DGS10, DGS3MO); Bank Negara Malaysia API (3-month interbank rate, MGS 10Y benchmark close); calculated');
+  setSource(c, `US Treasury via FRED (DGS10, DGS3MO); Bank Negara Malaysia (${RG_MY3M() === 'MY_KLIBOR_3M' ? '3-month KLIBOR, open data' : '3-month interbank rate, API'}; MGS 10Y benchmark close, API); calculated`);
 }
 function buildRinggit(g) {
   makeCard(g, { key: 'rg_table', title: 'Returns in ringgit', wide: true, range: false, seg: { key: 'rgPer', options: RG_PER.map(([k]) => [k, k]) }, render: renderRgTable });

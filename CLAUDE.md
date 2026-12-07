@@ -2,6 +2,9 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
+from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
+
 **Design plan 9** (`DESIGN_PLAN_9.md`, approved and built 1 Dec 2026, Steps 1 to 4, one commit each): "Silver miners vs chip
 stocks" on AI → Chip cycle and a "Global cycle composite" on Regime & Leading → Global business cycle, both close copies of
 exhibits the owner sent (a broker's chart and a bank's proprietary cycle indicator), built on public data. Its rules are
@@ -224,6 +227,14 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   = first close above the level after 63 trading days without one; returns at 1, 21, 63, 126, 252 trading days, against all days. The "When" menu also has curve triggers (VIX 3M ÷ VIX < 1 / 0.95 / 0.90, from 2006);
   two quick-pick buttons above the table switch between VIX above 35 and the inverted curve.
   The margin-debt rules (`margin_record`, `margin_surge`) are in `signals.py` (Extremes); FINRA series lag one month.
+- **KLIBOR** (Design plan 10, Step 1; owner's request 7 Dec 2026): `bnm_klibor` in `pipeline/cbwatch.py` reads Bank Negara's open
+  data portal (`data.bnm.gov.my/dataset/klibor_daily.csv`, every business day from 3 Jan 2005, the whole file each run) into
+  `MY_KLIBOR_1M/3M/6M` (the 2M, 9M and 12M tenors stopped; 12M on 4 Jan 2023: not used). The API's interbank rates (`MY_IB_*`) are
+  traded rates, quoted only on days a tenor traded (before 2024 the 3-month tenor traded on a few days a month): they are refilled back
+  to June 2015, where the API starts (`IB_FIRST`, `IB_REFILL` = 40 months a run, progress in `ib_from` on `MY_IB_ON`). Never call the
+  interbank rate KLIBOR. 3M KLIBOR is the BNM gauge's series (`CBS.BNM`, tenors 1M/3M/6M), the hedging cost on Allocation → In ringgit
+  (`RG_MY3M`, falls back to the interbank rate), the Malaysian banks driver and the range-accrual reference. The structured-products MYR
+  pricing curve stays on the interbank rates (changing it changes prices: `sp-check.js` first).
 - **Malaysian Treasury bills** (owner's request, 23 Nov 2026): `pipeline/cbwatch.py` reads Bank Negara's API
   `gov-sec-yield?date=` ("short-terms_bills", from Jan 2019) into `MY_MTB_3M/6M/12M`, up to 200 days per full run (recent
   days, then a weekly sample, then the rest; holidays remembered in `no_trading`). Central banks → BNM's spread card adds

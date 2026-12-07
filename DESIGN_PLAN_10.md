@@ -1,6 +1,7 @@
 # Design plan 10: charts from a YouTube research channel, and the ringgit interbank rate back to 2015
 
-**Status (7 Dec 2026): proposed. Nothing is built until the owner approves; the decisions are listed near the end.**
+**Status (7 Dec 2026): approved by the owner ("go with the defaults": all six decisions as recommended). Step 1 built the same
+day; see "As built" at the end. Steps 2 to 5 not built yet.**
 Written after the owner asked for two things: go through a market-research channel on YouTube and "see if there is any
 useful chart you can utilise from there", to be built by Opus afterwards; and "add the historical data for KLIBOR 3M over
 the past 5 years using BNM API if there is". `CLAUDE.md` rules still apply.
@@ -195,3 +196,17 @@ One wide card, `la_chart`, title "Look-alikes: then and now", below the Playbook
 - A long monthly gold price (World Bank commodity prices, from 1960) so Look-alikes can reach 1980.
 - US IPO issuance, if a free timely source is found.
 - The rest of the channel: a second pass from a browser on the owner's computer, where the videos themselves can be read.
+
+## As built
+
+**Step 1 (7 Dec 2026).** Decision 4 paid off: Bank Negara's open data portal publishes the KLIBOR fixing itself
+(`data.bnm.gov.my/dataset/klibor_daily.csv`): one row per day and tenure, every business day from 3 January 2005 (5,635 days
+of 3-month KLIBOR to 7 Dec 2026). So the dashboard now has 3-month KLIBOR for 22 years, not 5, under its own name
+(`MY_KLIBOR_1M/3M/6M`; the 12-month tenor stopped on 4 Jan 2023 and is left out). Over the 402 days both are on file, KLIBOR
+and the traded interbank rate differ by a few basis points (mean +0.01, range −0.17 to +0.08). KLIBOR replaced the interbank
+rate on Central banks → BNM, the hedging cost on Allocation → In ringgit (now from 2005), the Malaysian banks driver and the
+range-accrual reference. The interbank refill runs as planned (first run: back to Aug 2020; two more runs reach June 2015).
+With twenty years behind it, the BNM gauge's "normal" premium of 3M KLIBOR over the OPR is +44bp (it was measured on the
+interbank rate since Dec 2023 before), so today's +96bp reads as a funding or term-premium shift rather than rate pricing.
+The structured-products ringgit pricing curve still uses the interbank rates.
+
