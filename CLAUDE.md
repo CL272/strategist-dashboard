@@ -295,6 +295,12 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   budget nets out: the ratio runs above the average rate on Treasury securities, so it is named as the ratio, never "the rate paid",
   and the note says to read its moves, not its level. The sub-tab's five tiles (`pubfTiles`, pushed onto `EXTRA_HOOKS.us` in `init`):
   Interest bill (% GDP) · Interest ÷ revenue · Debt held by public · Deficit, 12M · Foreign-held share, each dated by its own quarter.
+- **Playbook event and Lead-lag pairs** (Design plan 10, Step 4; Design plan 11, Step B): `bonds_up` in `PB_EVENTS`, "Bond yields up a
+  point, shares at a high" (the first month Moody's Aaa yield, `AAA_YLD` = FRED `AAA`, is at least one point above a year earlier while
+  the S&P 500, `LH_SPX`, is within 3% of its 12-month high, after a year without such a month: 1968, 1979, 1987, 1994, 1999, 2004,
+  2013, 2023 on 8 Dec 2026); `LL_PAIRS` "Real incomes → Fed funds rate" and "Korean shares → US shares", measured live. The Lead-lag
+  chart's toggle key (`state.llLagSeg`) now follows `state.ll.lag` (`syncLLSeg`) and a change to it is applied on render, and its
+  "Best lead" button says "No lead found" when the best shift is none, so the click check's lead test reads this card like the others.
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

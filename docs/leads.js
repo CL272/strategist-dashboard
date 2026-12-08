@@ -1013,6 +1013,8 @@ function myLeadTiles() { if (['Equities', 'Sectors'].includes(ldSub('my'))) retu
 function ldEnsure(tab) { ldDerived(); if (!LEADS) loadLeads().then(() => { ldDerived(); if (state.tab === tab) renderTab(); }); }   // pages that read leads.json in app.js's own cards
 const EXTRA_HOOKS = { regime: [lbTiles, regLeadTiles], us: [usLeadTiles], asia: [() => ldEnsure('asia'), asiaLeadTiles], my: [myLeadTiles], correlation: [() => ldEnsure('correlation')] };
 // WP61: the new pairs in Correlation → Lead-lag and Asia → What leads (both run the same lead test)
+// Design plan 10, Step 4: two pairs the channel review raised; the page measures each live (planning found both "move together")
+LL_PAIRS.push(['REALINC_XT', 'yoy', 'FEDFUNDS', 'chg', 'Real incomes → Fed funds rate'], ['KOSPI', 'yoy', 'SPX', 'yoy', 'Korean shares → US shares']);
 LL_PAIRS.push(['PERMIT1', 'yoy', 'PAYEMS', 'yoy', 'Single-family permits → payrolls'], ['MSACSR', 'level', 'UNRATE', 'chg', 'Unsold new homes → unemployment'],
   ['LD_OI_PHI', 'level', 'INDPRO', 'yoy', 'Orders minus inventories → output'], ['AWOTMAN', 'ma3:chg6', 'PAYEMS', 'yoy', 'Overtime hours (3M average) → payrolls'],
   ['QUITS', 'ma3:level', 'WAGE_ATL', 'level', 'Quits (3M average) → wage growth'], ['PHILLY_PP', 'level', 'CPI', 'yoy', 'Factory prices paid → CPI'], ['ZORI_US', 'yoy', 'CPI_SHELTER', 'yoy', 'Asking rents → CPI shelter'],

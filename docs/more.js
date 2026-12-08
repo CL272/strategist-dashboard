@@ -88,6 +88,12 @@ const PB_EVENTS = {
     for (let i = 12; i < o.v.length; i++) if (o.v[i] / o.v[i - 12] > 1.4) { if (o.t[i] - last > 366 * DAY) out.push(o.t[i]); last = o.t[i]; } return out; }],
   usd_peak: ['US dollar peak', 'A 2-year high in the dollar index followed by a fall of 10% or more (known only afterwards).', () => { const d = pbMonthly('LH_USD'); if (!d) return []; const out = [];
     for (let i = 12; i < d.v.length - 18; i++) { const w = d.v.slice(i - 12, i + 13); if (d.v[i] === Math.max(...w) && Math.min(...d.v.slice(i, i + 19)) <= d.v[i] * 0.9 && (!out.length || d.t[i] - out[out.length - 1] > 730 * DAY)) out.push(d.t[i]); } return out; }],
+  // Design plan 10, Step 4: long yields up sharply while shares are still near their high (Moody's Aaa from 1959, the S&P 500 from 1960)
+  bonds_up: ['Bond yields up a point, shares at a high', 'First month Moody’s Aaa corporate bond yield was at least one point above a year earlier while the S&P 500 closed within 3% of its 12-month high, after a year without such a month.', () => {
+    const a = pbMonthly('AAA_YLD'), s = pbMonthly('LH_SPX'); if (!a || !s) return []; const ai = new Map(a.t.map((t, i) => [t, i])), out = []; let last = -1e15;
+    for (let j = 11; j < s.t.length; j++) { const i = ai.get(s.t[j]), p = ai.get(Date.UTC(new Date(s.t[j]).getUTCFullYear() - 1, new Date(s.t[j]).getUTCMonth() + 1, 0)); if (i == null || p == null) continue;
+      if (a.v[i] - a.v[p] >= 1 && s.v[j] >= 0.97 * Math.max(...s.v.slice(j - 11, j + 1))) { if (s.t[j] - last > 366 * DAY) out.push(s.t[j]); last = s.t[j]; } }
+    return out; }],
   uninvert: ['Yield curve un-inverts', 'First month 2s10s turned positive after at least 3 months inverted.', () => { if (!has('UST10Y', 'UST2Y')) return []; const c = pbMonthly('UST10Y'), b = pbMonthly('UST2Y'), out = []; let inv = 0;
     for (let i = 0; i < c.t.length; i++) { const j = b.t.indexOf(c.t[i]); if (j < 0) continue; const s2 = c.v[i] - b.v[j]; if (s2 < 0) inv++; else { if (inv >= 3) out.push(c.t[i]); inv = 0; } } return out; }],
   ...Object.fromEntries([1, 2, 3, 4].map(q => [`reg${q}`, [`Regime turns ${(typeof QUADS !== 'undefined' && QUADS[q] ? QUADS[q].name : 'quad ' + q)}`, 'Months the dashboard’s growth / inflation regime switched to this one.',
@@ -413,6 +419,7 @@ function buildMore() {
   const r = cards.inc_menu.root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true;
   const rg = $('#regGrid');
   makeCard(rg, { key: 'pb_chart', title: 'Playbook: around past events', wide: true, range: false, seg: { key: 'pbEvent', select: true, label: 'Event', options: Object.entries(PB_EVENTS).map(([k, v]) => [k, v[0]]) },
+    kw: ['event study', 'bond yields up a point', 'yields up shares at a high', 'aaa yield'],   // Design plan 10, Step 4
     render: c => { renderPbChart(c); cards.pb_table && cards.pb_table.render(); cards.pb_events && cards.pb_events.render(); } });
   makeCard(rg, { key: 'pb_table', title: 'What followed, by asset', range: false, render: renderPbTable });
   makeCard(rg, { key: 'pb_events', title: 'The events', range: false, render: renderPbEvents });

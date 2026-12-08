@@ -372,3 +372,14 @@ that ratio, not "the average rate paid", and the note says to read its moves, no
 since Q4 2025; record 5.0% in Q1 1991), 21.8% of current receipts; ratio 4.04% in Q2 2026. Tiles: Interest bill (% GDP), Interest ÷
 revenue, Debt held by public, Deficit 12M, Foreign-held share. Public finances: 1,659px. Design check, search check (95 of 95) and
 click check (US) passed.
+
+**Step B (8 Dec 2026).** Built as Design plan 10 described. `AAA_YLD` (FRED `AAA`, monthly from 1959) added. The event on monthly data
+finds eight months: Apr 1968, Nov 1979, Sep 1987, Aug 1994, Oct 1999, Jun 2004, Sep 2013, Mar 2023 (planning had found 1979, 1994,
+1999, 2004 and 2013 on quarterly data). The Playbook shows the S&P 500 a median +17.3% twelve months later, up after 88% of them; the
+card says these are few events, each different. The two Lead-lag pairs, as the page measures them on 8 Dec 2026: Korean shares → US
+shares +0.50 in the same month (the scan's largest is −0.52 at 18 months, which the table reports as it finds it); real incomes → Fed
+funds rate +0.38 in the same month, +0.39 at one month. **Also fixed**: the click check's lead test (added 1 Dec, after the last full
+run) failed on Correlation → Lead-lag before this step, because that chart kept its lead in `state.ll.lag` and ignored its toggle's
+own key. The key now follows the lead (`syncLLSeg`), a change to it is applied on render, and "Best lead" says "No lead found" when
+the best shift is none; the click check reads that title on a card's first toggle as it already did on a second. Design check, search
+check (96 of 96) and click check (Regime & Leading, Correlation) passed.

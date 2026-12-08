@@ -5294,10 +5294,14 @@ state.ll = { a: 'LEI_6M', ma: 'level', b: 'REG_GM', mb: 'level', lag: 'best' };
 function llNow() { const L = state.ll; if (!has(L.a, L.b) || L.a === L.b) return null; const sc = llScan(L.a, L.ma, L.b, L.mb); if (!sc) return null;
   return { sc, k: L.lag === 'best' ? sc.best.k : +L.lag }; }
 function renderLLChart(c) {
+  // the toggle's own key (state.llLagSeg) is applied when it changes, so a press of its buttons and a change made through the key draw
+  // the same; a click on the bar chart or a table row sets state.ll.lag directly and is kept until the toggle changes again
+  if (state.llLagSeg !== state.llLagSeen) { state.llLagSeen = state.llLagSeg; if (state.llLagSeg != null) { state.ll.lag = state.llLagSeg === '0' ? '0' : 'best'; syncLLSeg(); } }
   const L = state.ll;
   for (const [sel, key] of [[c.selA, 'a'], [c.selB, 'b']]) { const ids = allIdsSorted().filter(id => S[id].group !== 'Tickers' || id === L[key]);
     if (sel.options.length !== ids.length) sel.replaceChildren(...ids.map(id => el('option', { value: id, text: S[id].label }))); sel.value = L[key]; }
-  const now = llNow();
+  const now = llNow(), bb = [...c.root.querySelectorAll('.card-tools .seg button')].find(b => b.textContent === 'Best lead');
+  if (bb) bb.title = !now || now.sc.best.k === 0 ? 'No lead found' : `Draw the first series at its best shift (${now.sc.best.k > 0 ? '+' : '−'}${Math.abs(now.sc.best.k)} months)`;   // as on the other lead cards
   if (!now) return setEmpty(c, 'Pick two different series with at least three years of overlapping monthly history.');
   const { sc, k } = now, A = llSeries(L.a, L.ma), B = llSeries(L.b, L.mb);
   const da = [...A].map(([t, v]) => [addMonths(t, k), v]).filter(p => p[0] >= state.from && p[0] <= addMonths(state.to, Math.max(k, 0))), db = [...B].filter(p => p[0] >= state.from && p[0] <= state.to);
@@ -5325,7 +5329,7 @@ function renderLLBars(c) {
   setNote(c, 'Correlation when the first series is shifted by each number of months, over the full shared history. Red = the shift shown in the chart; click any bar to use it. A peak to the right of 0 means the first series tends to move first.');
   setSource(c, 'Calculated from the two series (monthly)');
 }
-function syncLLSeg() { const c = cards.ll_chart; c.root.querySelectorAll('.card-tools .seg button').forEach(b => b.classList.toggle('on', (b.textContent === 'As measured' && state.ll.lag === '0') || (b.textContent === 'Best lead' && state.ll.lag === 'best'))); }
+function syncLLSeg() { state.llLagSeg = state.llLagSeen = state.ll.lag === '0' || state.ll.lag === 'best' ? state.ll.lag : 'k' + state.ll.lag; const c = cards.ll_chart; c.root.querySelectorAll('.card-tools .seg button').forEach(b => b.classList.toggle('on', (b.textContent === 'As measured' && state.ll.lag === '0') || (b.textContent === 'Best lead' && state.ll.lag === 'best'))); }
 // show the first n rows of a long, ranked table; the rest behind "Show all" (remembered for this visit)
 const capOpen = new Set();
 function capRows(tb, key, n = 12) {

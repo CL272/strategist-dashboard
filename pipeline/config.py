@@ -198,6 +198,8 @@ FRED = [
     ("EUR_HY_OAS",  "BAMLHE00EHYIOAS", "Euro HY spread (OAS)",    "Credit",     "yield", "%"),
     ("ASIA_CORP_OAS","BAMLEMRACRPIASIAOAS", "Asia EM corporate spread (OAS)", "Credit", "yield", "%"),
     ("BAA_10Y",     "BAA10Y",      "Moody's Baa − 10Y Treasury",  "Credit",     "yield", "%", MACRO_START),
+    # Design plan 10, Step 4: Moody's Aaa corporate bond yield, monthly average, for the Playbook event "Bond yields up a point, shares at a high"
+    ("AAA_YLD",     "AAA",         "Moody's Aaa corporate bond yield (monthly)", "Credit", "yield", "%", MACRO_START),
     ("NFCI",        "NFCI",        "Chicago Fed financial conditions", "Credit", "level", "idx", MACRO_START),
     ("STLFSI",      "STLFSI4",     "St. Louis Fed financial stress", "Credit",  "level", "idx", MACRO_START),
     ("FWD5Y5Y",     "T5YIFR",      "5y5y forward inflation expectation", "Rates · US", "yield", "%"),
