@@ -12,7 +12,7 @@ far: Step 0 and all nine charts to build: 1, 3, 4, 5, 7, 8, 9, 10 and 12 (the ow
 order without a stop between them).
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
-from Bank Negara's open data portal, and the interbank refill); Step 2 (US public finances) was built as Design plan 11's charts 9 and 10 and its Step A; Steps 3 to 5 are Design plan 11's Steps B to D. Its rules so far are in the list below.
+from Bank Negara's open data portal, and the interbank refill); Step 2 (US public finances) was built as Design plan 11's charts 9 and 10 and its Step A; Step 4 was built as Design plan 11's Step B and Step 3 (Look-alikes) as its Step C; Step 5 is its Step D. Its rules so far are in the list below.
 
 **Design plan 9** (`DESIGN_PLAN_9.md`, approved and built 1 Dec 2026, Steps 1 to 4, one commit each): "Silver miners vs chip
 stocks" on AI → Chip cycle and a "Global cycle composite" on Regime & Leading → Global business cycle, both close copies of
@@ -301,6 +301,21 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   2013, 2023 on 8 Dec 2026); `LL_PAIRS` "Real incomes → Fed funds rate" and "Korean shares → US shares", measured live. The Lead-lag
   chart's toggle key (`state.llLagSeg`) now follows `state.ll.lag` (`syncLLSeg`) and a change to it is applied on render, and its
   "Best lead" button says "No lead found" when the best shift is none, so the click check's lead test reads this card like the others.
+- **Look-alikes: then and now** (Design plan 10, Step 3; Design plan 11, Step C; `la_chart`, wide, last card of Regime & Leading →
+  Playbook, `docs/more.js`): the past windows whose path was closest to the latest one, and what followed them. Series (`LA_SER`): S&P
+  500 (Shiller monthly, 1871), Nasdaq 100 (`ddSer('NDX')`, events.json from 1990), dollar, oil, CPI inflation, fed funds; window 12 ·
+  24 · 36 months; "Also show" the window to a past S&P 500 high (`LA_PEAKS`), with its rank among all past windows. Method (printed
+  in the note; change both together): path = log price (levels for rates and inflation) less its value at the window's start;
+  closeness = root-mean-square gap on the months both have (`laDist`, at least 90% of them; a month never published is left out,
+  never filled in); candidates end at least max(12, window) months before the latest month; the three closest at least one window
+  apart. **Its record leads the note, worked out live** (`laRecord`, cached): every third month once 20 years of history are behind
+  it, with only what was known then, how often the median of the three got the next 12 months' direction right, how often the
+  series simply rose, and their correlation; under 60 tests, "too short a history to say". Words: look-alike, matched, what
+  followed; never a call on what comes next.
+- **Year-on-year changes match by date** (fix of 8 Dec 2026, Design plan 11, Step C): `yoyOf` compares a monthly (k = 12) or quarterly
+  (k = 4) series with the same month a year before by date, so a month never published (US CPI, October 2025, the shutdown) leaves
+  a gap instead of a 13-month change; weekly series (CARTS 48 rows, BANK_CREDIT 52) stay by rows. The pipeline's own
+  `shift(12)` calculations still count rows (a separate task).
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

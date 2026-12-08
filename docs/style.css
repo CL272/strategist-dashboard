@@ -1323,3 +1323,7 @@ table th.l.la, table td.l.la { white-space: nowrap; min-width: 0; max-width: non
 @media (max-width: 600px) { .shift-ctl input[type=range] { width: 80px; } .shift-lab { min-width: 0; } }
 /* Design plan 11, chart 7: the 1-month / 3-month table under "Shares vs long Treasuries" stays compact */
 .ss-tbl table { max-width: 520px; }
+
+/* Design plan 10, Step 3: Look-alikes table, a colour swatch before each window */
+.la-tbl table { max-width: 760px; }
+.la-tbl .sw { display: inline-block; width: 12px; height: 3px; border-radius: 1px; margin-right: 8px; vertical-align: middle; }

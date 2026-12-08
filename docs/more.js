@@ -112,6 +112,114 @@ function pbPaths(k, a) {   // [{t, path: [k=-12..12 → change]}]
     return { t, path }; }).filter(Boolean);
 }
 const pbMedAt = (P, j) => spMed(P.map(p => p.path[j + 12]));
+
+// ------------------------------------------------------------------ LOOK-ALIKES (Design plan 10, Step 3; Design plan 11, Step C)
+// The past stretches whose path was closest to the latest one, and what followed them, drawn the way "history repeats" overlays are,
+// with the record of such matches worked out live in the note's first sentence: every third month, using only what was known then,
+// did the median of the three closest look-alikes get the direction of the next 12 months right? Words: look-alike, matched, what
+// followed; never a call on what comes next.
+const LA_SER = [
+  ['spx', 'S&P 500', () => S.SH_P, 'log', 'the S&P 500 as Robert Shiller’s monthly average of daily closes, from 1871', 'the S&P 500'],
+  ['ndx', 'Nasdaq 100', () => typeof ddSer === 'function' ? ddSer('NDX') : S.NDX, 'log', 'the Nasdaq 100, month-end closes from 1990', 'the Nasdaq 100'],
+  ['usd', 'US dollar', () => S.LH_USD, 'log', 'the US dollar index, monthly from 1971', 'the dollar'],
+  ['oil', 'Oil (WTI)', () => S.LH_OIL, 'log', 'WTI oil, monthly from 1959', 'oil'],
+  ['cpi', 'CPI inflation', () => has('CPI') ? yoyOf('CPI') : null, 'lvl', 'US consumer prices, % on a year, from 1960', 'inflation'],
+  ['ff', 'Fed funds rate', () => S.FEDFUNDS, 'lvl', 'the fed funds rate, monthly average, from 1959', 'the fed funds rate'],
+];
+const LA_PEAKS = [['1929', Date.UTC(1929, 8, 1)], ['1973', Date.UTC(1973, 0, 1)], ['1987', Date.UTC(1987, 7, 1)], ['2000', Date.UTC(2000, 2, 1)],
+  ['2007', Date.UTC(2007, 9, 1)], ['2021', Date.UTC(2021, 11, 1)]];   // the S&P 500's monthly highs before each fall
+state.laSer = 'spx'; state.laWin = '24'; state.laAlso = 'none';
+const laCache = new Map();
+function laData(k) {   // every month from the first to the last: f = log of the price (prices) or the level (rates and inflation)
+  const d = LA_SER.find(x => x[0] === k) || LA_SER[0], s = d[2](); if (!s || !s.t || s.t.length < 60) return null;
+  const m = new Map(), log = d[3] === 'log';
+  s.t.forEach((t, i) => { const v = s.v[i]; if (v == null || !isFinite(v)) return; const x = new Date(t); m.set(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1), v); });
+  const ks = [...m.keys()].sort((a, b) => a - b), t = [], f = [];
+  for (let u = ks[0]; u <= ks[ks.length - 1]; u = addMonths(u, 1)) { const v = m.get(u); t.push(u); f.push(v == null || (log && !(v > 0)) ? NaN : log ? Math.log(v) : v); }
+  return { key: k, name: d[1], what: d[4], subj: d[5], log, s, t, f };
+}
+function laDist(f, a, b, W) {   // root-mean-square gap between the paths of the windows ending at a and b (each less its starting value), on the
+  if (!isFinite(f[a - W]) || !isFinite(f[b - W])) return NaN;   // months both have: a month never published (CPI, Oct 2025) is left out, never filled in
+  let s = 0, n = 0; for (let j = 1; j <= W; j++) { const d = (f[a - W + j] - f[a - W]) - (f[b - W + j] - f[b - W]); if (isFinite(d)) { s += d * d; n++; } }
+  return n >= 0.9 * W ? Math.sqrt(s / n) : NaN;
+}
+function laMatch(D, e, W) {   // windows that ended at least max(12, W) months before e (the next 12 months known, no overlap); three closest, one window apart
+  const cand = [];
+  for (let c = W; c <= e - Math.max(12, W); c++) { const d = laDist(D.f, e, c, W); if (isFinite(d) && isFinite(D.f[c + 12])) cand.push([d, c]); }
+  cand.sort((a, b) => a[0] - b[0]);
+  const pick = []; for (const x of cand) { if (pick.every(p => Math.abs(p[1] - x[1]) >= W)) pick.push(x); if (pick.length === 3) break; }
+  return { pick, cand };
+}
+function laRecord(D, W) {   // every third month once 20 years of history are behind it and while the next 12 months are known
+  const key = [D.key, W, D.t.length, D.f[D.f.length - 1]].join('|'); if (laCache.has(key)) return laCache.get(key);
+  const N = D.t.length, xs = [], ys = []; let hit = 0, up = 0, first = null, last = null;
+  for (let e = W + 240; e + 12 <= N - 1; e += 3) {
+    if (!isFinite(D.f[e]) || !isFinite(D.f[e + 12])) continue;
+    const { pick } = laMatch(D, e, W); if (pick.length < 3) continue;
+    const nx = pick.map(([, c]) => D.f[c + 12] - D.f[c]).sort((a, b) => a - b), med = nx[1], act = D.f[e + 12] - D.f[e];
+    if (first == null) first = D.t[e]; last = D.t[e];
+    xs.push(med); ys.push(act); if ((med > 0) === (act > 0)) hit++; if (act > 0) up++;
+  }
+  const r = { n: xs.length, hit: xs.length ? hit / xs.length : null, up: xs.length ? up / xs.length : null, corr: xs.length >= 24 ? pearson(xs, ys) : null, first, last };
+  laCache.set(key, r); return r;
+}
+function renderLookAlike(c) {
+  if (c.alsoSel) c.alsoSel.value = state.laAlso;
+  const old = c.root.querySelector('.la-tbl'); if (old) old.replaceChildren();
+  if (state.laSer === 'ndx' && typeof EVT !== 'undefined' && !EVT && typeof loadEvents === 'function') { loadEvents().then(() => c.render()); return setEmpty(c, 'Loading…'); }
+  const D = laData(state.laSer), W = +state.laWin;
+  if (!D) return setEmpty(c, 'This series arrives with the next data refresh.');
+  let e = D.f.length - 1; while (e > 0 && !isFinite(D.f[e])) e--;
+  const { pick, cand } = laMatch(D, e, W); if (pick.length < 3) return setEmpty(c, 'Too short a history for three look-alikes at this window.');
+  const R = laRecord(D, W), ml = monthLab, yr = t => new Date(t).getUTCFullYear(), cols = [col(1), col(2), col(3)];
+  const disp = x => D.log ? (Math.exp(x) - 1) * 100 : x, fmt = v => D.log ? sign(v) + fmtNum(Math.abs(v), 1) + '%' : sign(v) + fmtNum(Math.abs(v), 2) + ' pts';
+  const path = (end, extra) => { const out = []; for (let j = 0; j <= W + extra; j++) { const x = D.f[end - W + j] - D.f[end - W]; out.push([j, isFinite(x) ? +disp(x).toFixed(3) : null]); } return out; };
+  const series = [line(`Latest: the ${W} months to ${ml(D.t[e])}`, path(e, 0), col(0), { lineStyle: { width: 3 }, z: 5 })];
+  pick.forEach(([, cc], i) => series.push(line(`to ${ml(D.t[cc])}`, path(cc, 12), cols[i])));
+  let also = null; const pk = LA_PEAKS.find(p => p[0] === state.laAlso);
+  if (pk) {
+    const ep = D.t.indexOf(pk[1]), d = ep >= W && ep + 12 <= e ? laDist(D.f, e, ep, W) : NaN;
+    if (isFinite(d)) { also = { c: ep, d, rank: cand.filter(x => x[0] < d).length + 1, of: cand.length, label: pk[0] }; series.push(line(`${pk[0]} high (to ${ml(D.t[ep])})`, path(ep, 12), col(4), { lineStyle: { type: 'dashed' } })); }
+    else also = { missing: true, label: pk[0] };
+  }
+  series[0].markLine = { silent: true, symbol: 'none', lineStyle: { color: tok('--muted'), type: 'dashed', width: 1 },
+    label: { formatter: 'latest', color: tok('--muted'), fontSize: 11, position: 'insideEndTop' }, data: [{ xAxis: W }] };
+  const o = baseOpt(); o.legend.show = true; o.grid.top = 12 + 22 * legendRows(c, series.map(s => s.name)); o.grid.bottom = 30;
+  o.xAxis = { type: 'value', min: 0, max: W + 12, interval: 6, name: 'months from the start of the window', nameLocation: 'middle', nameGap: 26,
+    nameTextStyle: { color: tok('--muted'), fontSize: 11 }, axisLabel: { color: tok('--muted'), fontSize: 11 }, axisLine: { lineStyle: { color: tok('--axis') } }, axisTick: { show: false }, splitLine: { show: false } };
+  o.yAxis = valAxis(v => D.log ? fmtNum(v, 0) + '%' : fmtNum(v, 1));
+  o.tooltip.formatter = ps => { const a = Array.isArray(ps) ? ps : [ps]; if (!a.length) return ''; const j = a[0].value[0];
+    return `<div style="color:${tok('--ink-2')};margin-bottom:4px">Month ${j} of the window${j > W ? ` (${j - W} after its end)` : j === W ? ' (its end)' : ''}</div>`
+      + a.filter(p => p.value && p.value[1] != null).map(p => `<div style="line-height:1.6"><span style="width:12px;height:2px;background:${p.color};display:inline-block;margin-right:8px;vertical-align:middle"></span><b>${esc(fmt(p.value[1]))}</b> <span style="color:${tok('--ink-2')}">${esc(p.seriesName)}</span></div>`).join(''); };
+  o.series = series;
+  inst(c).setOption(o, true);
+  c.csv = [['Month of the window', ...series.map(s => s.name)], ...Array.from({ length: W + 13 }, (_, j) => [j, ...series.map(s => s.data[j] && s.data[j][1] != null ? s.data[j][1] : '')])];
+  // the table: each look-alike, how close it was and what followed; the median of the three; the past high if chosen; the latest window
+  const ch = (cc, k) => { const x = D.f[cc + k] - D.f[cc]; return isFinite(x) ? disp(x) : null; }, closeF = d => D.log ? fmtNum(d * 100, 1) + '%' : fmtNum(d, 2) + ' pts';
+  const rows = pick.map(([d, cc], i) => ({ name: `${ml(D.t[cc - W])} to ${ml(D.t[cc])}`, close: closeF(d), n: [3, 6, 12].map(k => ch(cc, k)), color: cols[i] }));
+  const med = [0, 1, 2].map(i => { const v = rows.map(r => r.n[i]).filter(x => x != null).sort((a, b) => a - b); return v.length === 3 ? v[1] : null; });
+  rows.push({ name: 'Median of the three', close: '', n: med });
+  if (also && !also.missing) rows.push({ name: `${also.label} high: ${ml(D.t[also.c - W])} to ${ml(D.t[also.c])}`, close: `${closeF(also.d)} · ${fmtNum(also.rank, 0)} of ${fmtNum(also.of, 0)}`, n: [3, 6, 12].map(k => ch(also.c, k)), color: col(4) });
+  rows.push({ name: `Latest: ${ml(D.t[e - W])} to ${ml(D.t[e])}`, close: '', n: [null, null, null], latest: true, color: col(0) });
+  let wrap = c.root.querySelector('.la-tbl'); if (!wrap) { wrap = el('div', { class: 'table-wrap la-tbl' }); c.root.insertBefore(wrap, c.noteEl); }
+  const num = (x, latest) => el('td', { class: 'num ' + (x == null ? '' : x >= 0 ? 'up' : 'dn'), text: x == null ? '–' : fmt(x), title: x == null ? (latest ? 'Not known yet' : 'Not in the data') : '' });
+  wrap.append(el('table', { class: 'perf' }, el('thead', {}, el('tr', {}, el('th', { class: 'l', text: 'Window' }), el('th', { text: 'How close', title: 'Root-mean-square gap between its path and the latest one (smaller = closer); for a past high, also its rank among all past windows' }),
+    el('th', { text: 'Next 3 months' }), el('th', { text: 'Next 6 months' }), el('th', { text: 'Next 12 months' }))),
+    el('tbody', {}, ...rows.map(r => el('tr', {}, el('td', { class: 'l' }, ...(r.color ? [el('span', { class: 'sw', style: `background:${r.color}` })] : []), r.name),
+      el('td', { class: 'num', text: r.close || '–', title: r.close ? '' : r.latest ? 'The window matched against' : 'Not a single window' }), ...r.n.map(x => num(x, r.latest)))))));
+  const pc = x => fmtNum(x * 100, 0) + '%', miss = []; for (let j = e - W; j <= e; j++) if (!isFinite(D.f[j])) miss.push(ml(D.t[j]));
+  const rec = R.n < 60 ? `Too short a history to say how such matches have done: ${R.n} test${R.n === 1 ? '' : 's'} at this window.`
+    : `Tested every third month from ${yr(R.first)} to ${yr(R.last)} (${fmtNum(R.n, 0)} times), using only what was known then, the median of the three closest look-alikes got the direction of the next 12 months right ${pc(R.hit)} of the time; `
+      + `${D.subj} simply went up over 12 months ${pc(R.up)} of the time, and the correlation between what the look-alikes did next and what followed was ${R.corr == null ? 'not measurable' : fmtCorr(R.corr)}.`;
+  setNote(c, rec + ` The latest ${W} months (to ${ml(D.t[e])}) are matched most closely by ${rows.slice(0, 3).map(r => r.name).join('; ')}; over the 12 months after them the median change was ${med[2] == null ? 'not known' : fmt(med[2])}.`
+    + (also ? also.missing ? ` The window to the ${also.label} high is not in this series’ history at a ${W}-month window.` : ` The window to the ${also.label} high ranks ${fmtNum(also.rank, 0)} of ${fmtNum(also.of, 0)} past windows by closeness.` : '')
+    + (miss.length ? ` No figure was published for ${miss.join(', ')}: ${miss.length > 1 ? 'those months are' : 'that month is'} left out of the match and the line, never filled in.` : '')
+    + ` Series: ${D.what}. The path is the ${D.log ? 'log of the price' : 'level'} less its value at the start of the window; closeness is the root-mean-square gap between two paths, month by month; `
+    + 'the candidates are every past window that ended at least 12 months before the latest month and does not overlap it, and the three shown are the closest that are at least one window apart. '
+    + 'Each test starts once 20 years of history are behind it and uses only windows whose next 12 months were already known. History, not a guide to what comes next.');
+  setSource(c, (D.s.source || srcOf([D.s.id].filter(Boolean))) + '; look-alikes calculated');
+  setAsOf(c, D.t[e], 'm');
+}
 function renderPbChart(c) {
   const k = state.pbEvent, ev = PB_EVENTS[k], A = PB_ASSETS.find(x => x[0] === state.pbAsset) || PB_ASSETS[0], P = pbPaths(k, A[0]);
   const sel = el('select', { class: 'mini-select' }, ...PB_ASSETS.map(([id, l]) => el('option', { value: id, text: l }))); sel.value = A[0];
@@ -405,7 +513,7 @@ function renderSgLoans(c) {
 // ------------------------------------------------------------------ build and wiring
 const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol', 'gold_base', 'gold_cn'] };   // pages whose own render function lists its cards: render these too
 SUBTABS.fixed.push(['Income menu', ['inc_menu', 'inc_chart']]);
-SUBTABS.regime.push(['Playbook', ['pb_chart', 'pb_table', 'pb_events'], 'Leading']);
+SUBTABS.regime.push(['Playbook', ['pb_chart', 'pb_table', 'pb_events', 'la_chart'], 'Leading']);
 SUBTABS.asia[0][1].push('etf_flows');   // Asia ex-Japan → Across Asia
 SUBTABS.stress.push(['Credit cycle', ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit']]);
 SUBTABS.stress.push(['Bank health', ['bk_table', 'bk_chart']]);
@@ -424,6 +532,15 @@ function buildMore() {
   makeCard(rg, { key: 'pb_table', title: 'What followed, by asset', range: false, render: renderPbTable });
   makeCard(rg, { key: 'pb_events', title: 'The events', range: false, render: renderPbEvents });
   for (const k of ['pb_table', 'pb_events']) { const x = cards[k].root; x.querySelector('[title^="Focus"]').hidden = true; x.querySelector('[title^="Download chart as"]').hidden = true; }
+  makeCard(rg, { key: 'la_chart', title: 'Look-alikes: then and now', wide: true, range: false, render: renderLookAlike,   // Design plan 10, Step 3
+    seg: { key: 'laSer', select: true, label: 'Series', options: LA_SER.map(x => [x[0], x[1]]) },
+    seg2: { key: 'laWin', options: [['12', '12m'], ['24', '24m'], ['36', '36m']] },
+    kw: ['analog', 'analogue', 'history repeats', 'then and now', 'overlay', 'fractal', '1929', '1999', 'look-alike'] });
+  { const c = cards.la_chart;   // "Also show": the window that ended at a past market high, close match or not, with its rank
+    c.alsoSel = el('select', { class: 'mini-select', 'aria-label': 'Also show the window to a past market high' },
+      ...[['none', 'none'], ...LA_PEAKS.map(([y, t]) => [y, `${y} high (to ${monthLab(t)})`])].map(([v, l]) => el('option', { value: v, text: l })));
+    c.alsoSel.addEventListener('change', () => { state.laAlso = c.alsoSel.value; c.render(); });
+    c.root.querySelector('.card-head').after(el('div', { class: 'pairsel' }, el('span', { class: 'muted small', text: 'Also show' }), c.alsoSel)); }
   const sg = $('#stGrid');
   makeCard(sg, { key: 'cc_std', title: 'Lending standards vs credit spreads', wide: true, defaultRange: 'MAX', render: renderCcStd });
   makeCard(sg, { key: 'cc_delinq', title: 'Loan delinquencies', defaultRange: 'MAX', render: renderCcDelinq });

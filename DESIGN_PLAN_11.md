@@ -383,3 +383,18 @@ run) failed on Correlation → Lead-lag before this step, because that chart kep
 own key. The key now follows the lead (`syncLLSeg`), a change to it is applied on render, and "Best lead" says "No lead found" when
 the best shift is none; the click check reads that title on a card's first toggle as it already did on a second. Design check, search
 check (96 of 96) and click check (Regime & Leading, Correlation) passed.
+
+**Step C (8 Dec 2026).** "Look-alikes: then and now" built as Design plan 10, Step 3 described, below the Playbook cards (the owner's
+"Go for the rest", given twice on 8 Dec 2026, was taken as the second yes this plan asked for). The series picker and the window sit
+in the header; "Also show" sits under it. Its record, as the note works it out (8 Dec 2026, tests every third month once 20 years of
+history are behind them): S&P 500 since 1892–1894, 12 · 24 · 36 months: the look-alikes got the next year's direction right 52%, 57%
+and 54% of the time, against the index simply rising 67–68% of the time, correlation about +0.07 at 24 months (planning, starting in
+1921, found 54%, 71% and +0.01). Dollar 42–49% against 50–51%; oil 51–53% against 51–52%; fed funds 49–57% against 48–49%; CPI
+inflation 49% against 52%. Nasdaq 100: 60 tests at 12 months (87% against 90%), "too short a history to say" at 24 and 36.
+Windows to past highs, S&P 500 at 24 months: 2007 ranks 117th of 1,824, 2000 148th, 1973 234th, 2021 315th, 1987 1,119th, 1929 1,145th.
+Playbook: 1,979px.
+**Also fixed**: `yoyOf` counted 12 rows back, not 12 months. US CPI has no October 2025 (never published), so every CPI "% on a year"
+from November 2025 to October 2026 was a 13-month change. It now matches by date and leaves a gap. Chart 4's figures above were
+read before the fix: it now reads September 2026, earnings +3.2%, prices +3.7%, wages behind by 0.5 points for six months (since
+April 2026). The same row counting in the pipeline (`shift(12)`, signals and composites) is left for a separate task, because it
+changes signal records. Design check, search check (97 of 97) and click check (Regime & Leading) passed.

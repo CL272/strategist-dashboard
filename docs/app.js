@@ -2893,8 +2893,11 @@ function renderUsRealWage(c) {
 }
 function yoyOf(id, k = 12) {   // YoY % of a monthly index series (cached)
   const key = id + '_YOYc'; if (S[key]) return S[key];
-  const s = S[id], t = [], v = [];
-  for (let i = k; i < s.t.length; i++) if (s.v[i - k]) { t.push(s.t[i]); v.push((s.v[i] / s.v[i - k] - 1) * 100); }
+  const s = S[id], t = [], v = [], f = freqOf(s);
+  if ((f === 'm' && k === 12) || (f === 'q' && k === 4)) {   // monthly and quarterly: against the same month a year before, matched by date, so a month
+    const ym = x => { const d = new Date(x); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }, m = new Map(s.t.map((x, i) => [ym(x), s.v[i]]));   // never published
+    for (let i = 0; i < s.t.length; i++) { const p = m.get(ym(s.t[i]) - 12); if (p) { t.push(s.t[i]); v.push((s.v[i] / p - 1) * 100); } }   // (CPI, Oct 2025) leaves a gap, never a 13-month change
+  } else for (let i = k; i < s.t.length; i++) if (s.v[i - k]) { t.push(s.t[i]); v.push((s.v[i] / s.v[i - k] - 1) * 100); }   // weekly (CARTS: 48 rows) and daily: by rows
   return (S[key] = { ...s, id: key, label: s.label.replace(/ \(DOSM\)$/, '') + ' YoY', unit: '%', t, v });
 }
 // MYR against the currencies Malaysian clients care about: + = ringgit stronger
