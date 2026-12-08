@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3 and 4 (see "As built" at the end).**
+charts 1, 3, 4 and 5 (see "As built" at the end).**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
 reviews Step 1 of Design plan 10 as Opus built it. `CLAUDE.md` rules still apply.
@@ -317,3 +317,10 @@ stacked series (the lower line, then the gap in whichever colour leads), stacked
 below zero, shade correctly. October 2026: earnings +3.2%, CPI +4.1%, wages behind by 0.9 points for the seventh month in a row
 (since April 2026); over 2007–2026 prices were furthest ahead in June 2022, by 3.6 points. The note says that the 2020 jump in
 average earnings came from lower-paid jobs being lost first. Design check, search check (88 of 88) and click check (US) passed.
+
+**Chart 5 (8 Dec 2026).** Built as designed, as a second toggle ("vs money" · "vs GDP") beside "FINRA monthly · Fed quarterly",
+which still chooses the margin figure in the GDP view. Card title "Margin debt vs money and GDP". FINRA ÷ GDP: 119 quarter-ends
+from Q1 1997 to Q3 2026; 4.48% in Q3 2026, below the record 4.61% in Q2 2026; 3.00% in Q1 2000, 2.47% in Q3 2007, 3.67% in
+Q4 2021 (the quarter-ends nearest the S&P 500 highs). Fed ÷ GDP: 2.28% in Q2 2026, below its record 2.64% in Q1 2000. October's
+FINRA figure is not drawn until Q4 GDP is out, and the note says so; the card is dated by the quarters drawn ("Data to Q3 2026").
+Design check, search check (89 of 89) and click check (US) passed.

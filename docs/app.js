@@ -6989,8 +6989,10 @@ function buildRegions() {
   makeCard(us, { key: 'us_rates', title: 'Treasury yields', defaultRange: '3Y', render: c => {
     lines(c, ['UST2Y', 'UST10Y', 'UST30Y', 'REAL10Y'], v => fmtNum(v, 2) + '%', v => fmtNum(v, 1) + '%'); setSource(c, 'US Treasury via FRED'); } });
   state.usMarginSrc = 'finra';
-  makeCard(us, { key: 'us_margin', title: 'Margin debt vs money supply', defaultRange: 'MAX', earliest: Date.UTC(1997, 0, 1), render: renderUsMargin,   // FINRA starts Jan 1997
-    seg: { key: 'usMarginSrc', options: [['finra', 'FINRA monthly'], ['z1', 'Fed quarterly']] } });
+  makeCard(us, { key: 'us_margin', title: 'Margin debt vs money and GDP', defaultRange: 'MAX', earliest: Date.UTC(1997, 0, 1), render: renderUsMargin,   // FINRA starts Jan 1997
+    seg: { key: 'usMarginSrc', options: [['finra', 'FINRA monthly'], ['z1', 'Fed quarterly']] },
+    seg2: { key: 'usMarginVs', options: [['money', 'vs money'], ['gdp', 'vs GDP']] },   // Design plan 11, chart 5
+    kw: ['margin debt gdp', 'margin debt to gdp', 'leverage', 'exuberance'] });
   makeCard(us, { key: 'us_eq', title: 'US equities, rebased', defaultRange: '1Y', render: c => { rebasedCard(c, ['SPX', 'NDX', 'RTY', 'SPXEW']); setSource(c, 'Yahoo Finance'); } });
   // the dollar, real yields and commodities on one chart (owner's request, 24 Nov 2026, after a house chart with the
   // Bloomberg indices: the DXY or the Fed's broad dollar, and the ETN tracking the Bloomberg Commodity Index or the GSCI)
@@ -7389,9 +7391,42 @@ function marginRatios(src = 'z1') {   // 'finra': FINRA debit balances, monthly 
   }
   return m2.t.length ? { m2, cc } : null;
 }
+// Design plan 11, chart 5 (owner's request, 7 Dec 2026): margin debt as % of nominal GDP on quarter-ends only. GDP is quarterly, so each
+// point is the margin figure for the quarter's last month (FINRA) or the quarter (Fed) over that quarter's GDP at an annual rate; the
+// months in between and the months after the last published quarter are not drawn (GDP is never carried forward).
+state.usMarginVs = 'money';
+const MARGIN_PEAKS = [Date.UTC(2000, 2, 24), Date.UTC(2007, 9, 9), Date.UTC(2022, 0, 3)];   // S&P 500 closing highs before the 2000, 2007 and 2022 falls
+function marginGdp(src) {
+  const id = src === 'finra' ? 'FINRA_DEBIT' : 'MARGIN_Z1'; if (!has(id, 'GDP')) return null;
+  const Z = S[id], G = S.GDP, zm = new Map(Z.t.map((t, i) => [t, Z.v[i]])), out = { id: 'MARGIN_GDP', label: 'Margin debt as % of GDP', unit: '%', t: [], v: [] };
+  for (let i = 0; i < G.t.length; i++) {
+    const q = G.t[i], m = zm.get(src === 'finra' ? addMonths(q, 2) : q);   // FINRA: the quarter's last month; Fed: the quarter itself
+    if (m != null && G.v[i]) { out.t.push(addMonths(q, 2)); out.v.push(m / 1000 / G.v[i] * 100); }   // dated at the quarter's last month
+  }
+  return out.t.length ? out : null;
+}
+function renderUsMarginGdp(c, fin) {
+  const R = marginGdp(fin ? 'finra' : 'z1');
+  if (!R) return setEmpty(c, fin ? 'FINRA margin statistics or GDP arrive with the next data run.' : 'Waiting for the next data run (Fed Financial Accounts and GDP via FRED).');
+  drawLines(c, [{ name: 'Margin debt ÷ nominal GDP', data: pts(R, state.from, state.to) }], { fmt: v => fmtNum(v, 2) + '%', axisFmt: v => fmtNum(v, 1) + '%' });
+  const n = R.v.length - 1, now = R.v[n], tNow = R.t[n], q = t => dateLab(t, 'q'), p2 = v => fmtNum(v, 2) + '%';
+  let pk = 0; R.v.forEach((v, i) => { if (v > R.v[pk]) pk = i; });
+  let since = null; for (let i = n - 1; i >= 0; i--) if (R.v[i] >= now) { since = R.t[i]; break; }
+  const peaks = MARGIN_PEAKS.map(P => { let b = -1; R.t.forEach((t, i) => { const e = addMonths(t, 1) - DAY; if (Math.abs(e - P) <= 92 * DAY && (b < 0 || Math.abs(e - P) < Math.abs(addMonths(R.t[b], 1) - DAY - P))) b = i; }); return b < 0 ? null : `${q(R.t[b])} ${p2(R.v[b])}`; }).filter(Boolean);
+  const F = S.FINRA_DEBIT, lastM = fin && F.t.length ? { t: F.t[F.t.length - 1] } : null, y0 = new Date(R.t[0]).getUTCFullYear();   // not asOf: the card is dated by the quarters drawn
+  setNote(c, `Margin debt is ${p2(now)} of GDP (${q(tNow)}), `
+    + (pk === n ? `a record since ${y0}.` : `below the record of ${p2(R.v[pk])} in ${q(R.t[pk])}${since && since !== R.t[pk] ? `, and the highest since ${q(since)}` : ''}.`)
+    + (peaks.length ? ` At the quarter-ends nearest the S&P 500's highs before the 2000, 2007 and 2022 falls it was ${peaks.join(', ')}.` : '') + ' '
+    + (fin ? 'Each point: FINRA debit balances in customers’ securities margin accounts at the end of the quarter’s last month, over that quarter’s nominal GDP (BEA, seasonally adjusted annual rate). '
+      : 'Each point: the Fed Financial Accounts’ margin loans by broker-dealers to customers at the end of the quarter (narrower than FINRA’s measure), over that quarter’s nominal GDP (BEA, seasonally adjusted annual rate). ')
+    + 'Quarter-ends only: GDP is quarterly, so the months in between are not drawn and no GDP figure is carried forward'
+    + (lastM && lastM.t > tNow ? `; FINRA already has ${monthLab(lastM.t)}, which appears once GDP for ${q(addMonths(tNow, 3))} is published.` : '.'));
+  setSource(c, fin ? 'FINRA margin statistics (debit balances); BEA via FRED (GDP); calculated' : 'FRED: Fed Financial Accounts Z.1 (BOGZ1FL663067003Q), BEA (GDP); calculated');
+}
 function renderUsMargin(c) {
   const fin = state.usMarginSrc === 'finra';
   if (fin && typeof ldWait === 'function' && ldWait(c)) return;   // FINRA's file comes with leads.json
+  if (state.usMarginVs === 'gdp') return renderUsMarginGdp(c, fin);   // Design plan 11, chart 5
   const R = marginRatios(fin ? 'finra' : 'z1'); if (!R) return setEmpty(c, fin ? 'FINRA margin statistics arrive with the next data run.' : 'Waiting for the next data run (Fed Financial Accounts via FRED).');
   const { m2, cc } = R;
   drawPair(c, { name: 'Margin debt ÷ currency in circulation (left)', data: pts(cc, state.from, state.to) }, { name: 'Margin debt ÷ M2 (right)', data: pts(m2, state.from, state.to) },

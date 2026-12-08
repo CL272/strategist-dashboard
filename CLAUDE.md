@@ -8,7 +8,7 @@ owner's rules for these cards: free public sources checked before any code; a so
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
 where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
 reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0, charts 1, 3 and 4.
+far: Step 0, charts 1, 3, 4 and 5.
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
 from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
@@ -223,10 +223,14 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Household saving (table, quarterly, annual) plus one card on the US, Europe, UK, Japan, Korea and China pages (Australia's
   is in au.js). Gross and net rates differ by several points: never put them on one axis as if comparable. Malaysia,
   Singapore, Taiwan, Indonesia and India publish no household rate.
-- **Margin debt** (owner's request, 22 Nov 2026): US → Equities, "Margin debt vs money supply" (`renderUsMargin`), as a
+- **Margin debt** (owner's request, 22 Nov 2026): US → Equities, "Margin debt vs money and GDP" (`renderUsMargin`), as a
   share of M2 and of currency in circulation. "FINRA monthly" (default) reads FINRA's margin statistics file in
   `pipeline/leads.py` (`finra_margin`: `FINRA_DEBIT`, free credit balances; from Jan 1997); "Fed quarterly" uses the
   Financial Accounts on FRED (`MARGIN_Z1`). FINRA updates the same .xlsx address in place; the page link is read first.
+  Second toggle (Design plan 11, chart 5): "vs money" (as above) · **"vs GDP"** (`renderUsMarginGdp`, `marginGdp`): margin debt
+  ÷ that quarter's nominal GDP, **quarter-ends only** (FINRA at the quarter's last month, or the Fed's quarter), dated at the
+  quarter's last month; months after the last GDP quarter are not drawn and GDP is never carried forward. The note gives the
+  record and the quarter-ends nearest the S&P 500 highs of Mar 2000, Oct 2007 and Jan 2022 (`MARGIN_PEAKS`).
 - **After VIX spikes** (owner's request, 23 Nov 2026): Positioning & Vol → After VIX spikes (`docs/leads.js`, end of file;
   card "After a volatility spike" since Design plan 3: MOVE triggers 120/140/160 from Nov 2002, a "1M before" column for
   every trigger, UST 7–10Y (IEF) in the picker, a third quick pick, and "MOVE vs the S&P 500", the rolling 1-year
