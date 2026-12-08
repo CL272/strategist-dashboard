@@ -81,6 +81,24 @@ def shiller(status: dict) -> pd.DataFrame | None:
     return df
 
 
+# Design plan 11, chart 8 (owner's request, 7 Dec 2026): the IMF's monthly average gold price (primary commodity prices, PCPS,
+# London afternoon fix), the longest live free monthly gold price found (Jan 1992 on; the World Bank's file stops in 2025 at the
+# addresses found, FRED has none since 2022).
+IMF_GOLD = "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,PCPS/G001.PGOLD.USD.M"
+
+
+def imf_gold(status: dict) -> pd.Series | None:
+    import re
+    r = get(IMF_GOLD, params={"startPeriod": "1990"}, tries=2)
+    if r is None:
+        status["GOLD_IMF"] = "missing"
+        return None
+    obs = re.findall(r'TIME_PERIOD="(\d{4})-M(\d{2})"[^>]*OBS_VALUE="([^"]+)"', r.text)
+    s = pd.Series({pd.Timestamp(int(y), int(m), 1): float(v) for y, m, v in obs}, dtype="float64").sort_index()
+    status["GOLD_IMF"] = "ok" if len(s) > 100 else "missing"
+    return s if len(s) > 100 else None
+
+
 def acm(status: dict) -> pd.DataFrame | None:
     """The 10Y term premium (ACMTP10) and the 10Y expected average short rate (ACMRNY10, the risk-neutral yield); the two add
     up to the model's fitted 10Y yield (ACMY10)."""
@@ -127,4 +145,9 @@ def build(status: dict) -> dict[str, tuple[pd.Series, dict]]:
         out["ACM_RN10"] = (a["ACMRNY10"].dropna(), dict(label="10Y expected average short rate (ACM risk-neutral yield)", unit="%", kind="yield",
                            group="Valuation", source="Federal Reserve Bank of New York (ACM model, ACMRNY10)"))
     print(f"  ACM_TP       {status.get('ACM_TP')}")
+    g = imf_gold(status)   # Design plan 11, chart 8
+    if g is not None:
+        out["GOLD_IMF"] = (g, dict(label="Gold price, monthly average (IMF)", unit="USD/oz", kind="price", group="Commodities",
+                                   source="IMF primary commodity prices (PCPS, PGOLD: London afternoon fix, monthly average)"))
+    print(f"  GOLD_IMF     {status.get('GOLD_IMF')}")
     return out

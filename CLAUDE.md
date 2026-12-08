@@ -8,7 +8,8 @@ owner's rules for these cards: free public sources checked before any code; a so
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
 where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
 reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0, charts 1, 3, 4, 5 and 7.
+far: Step 0, charts 1, 3, 4, 5, 7 and 8 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
+order without a stop between them).
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
 from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
@@ -257,6 +258,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   QQQ ÷ TLT (`QQQ` added to `YAHOO`; Yahoo adjusted closes, so dividends and coupon payouts are in), each set to 100 at the start of
   the range, with a small table of each ratio's change over the last 21 and 63 trading days (`SS_PAIRS`). The series only: no lead,
   no signal.
+- **Gold cover of the monetary base** (Design plan 11, chart 8; `gold_base`, Markets → Gold): 261.5 million troy ounces (`UST_GOLD_OZ`,
+  the Treasury's stock since the early 2000s, within 1% since 1980) × the IMF's monthly average gold price (`GOLD_IMF`, `imf_gold` in
+  `pipeline/valuation.py`, IMF PCPS `G001.PGOLD.USD.M` from Jan 1992: the longest live free monthly price; FRED has none since 2022 and
+  the World Bank's file was found only in editions that stop in 2025) ÷ the monetary base (`MBASE` = FRED `BOGMBASE`), months both
+  have, with a dashed rule at the average since 1992. Never read as convertibility. Its card is in the Markets page's `EXTRA_RENDER`.
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

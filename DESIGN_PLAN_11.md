@@ -2,7 +2,8 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3, 4, 5 and 7 (see "As built" at the end).**
+charts 1, 3, 4, 5, 7 and 8 (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
+steps are built in order without a stop between them.**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
 reviews Step 1 of Design plan 10 as Opus built it. `CLAUDE.md` rules still apply.
@@ -330,3 +331,8 @@ Design check, search check (89 of 89) and click check (US) passed.
 beside "Canary vs what it leads" (which sat alone): 1,890px. `QQQ` (Yahoo, Jan 2005 on) added to `YAHOO`; SPY and TLT were held as
 adjusted closes. Three months to 7 Dec 2026: SPY ÷ TLT −4.6%, QQQ ÷ TLT −8.1% (long Treasuries did better); one month: SPY ÷ TLT
 0.0%. Design check, search check (90 of 90) and click check (Regime & Leading) passed.
+
+**Chart 8 (8 Dec 2026).** Built as designed. `GOLD_IMF` (IMF PCPS, Jan 1992 to Oct 2026, read as SDMX XML like the bank
+indicators) in `derived.json`; `MBASE` (FRED `BOGMBASE`) in the FRED list. October 2026: 19.6% (gold $4,102 an ounce, base $5.46tn),
+against an average of 15.0% since 1992; high 30.4% (Mar 2008), low 7.1% (Nov 2015). Gold sub-tab 1,962px. Design check, search check
+(91 of 91) and click check (Markets) passed.

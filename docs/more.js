@@ -232,6 +232,26 @@ function renderGoldRatio(c) {
   setNote(c, `${q ? fmtNum(q.v, 1) + ', ' + ordF(q.p) + ' percentile of 10 years' : ''}. A high ratio = silver cheap against gold; it tends to fall when industry and risk appetite recover.`);
   setSource(c, 'Yahoo Finance; calculated');
 }
+// Design plan 11, chart 8 (owner's request, 7 Dec 2026): the market value of the US Treasury's gold (261.5 million troy ounces, the stock
+// since the early 2000s and within 1% of it since 1980) at the IMF's monthly average price, as % of the monetary base (currency in
+// circulation plus bank reserves). Monthly from Jan 1992, the start of the live free monthly price; months both have only.
+const UST_GOLD_OZ = 261.5e6;
+function renderGoldBase(c) {
+  if (!has('GOLD_IMF', 'MBASE')) return setEmpty(c, 'The IMF gold price and the monetary base arrive with the next data refresh.');
+  const r = combine(S.GOLD_IMF, S.MBASE, (g, b) => UST_GOLD_OZ * g / 1e9 / b * 100, { id: 'GOLD_COVER', label: 'Gold cover of the monetary base', unit: '%' }, DAY);   // same month only
+  if (!r.t.length) return setEmpty(c, 'No month with both series yet.');
+  const avg = r.v.reduce((a, b) => a + b, 0) / r.v.length, y0 = new Date(r.t[0]).getUTCFullYear();
+  drawLines(c, [{ name: 'US Treasury gold at market value, % of the monetary base', data: pts(r, state.from, state.to) }],
+    { fmt: v => fmtNum(v, 1) + '%', axisFmt: v => fmtNum(v, 0) + '%', hlines: [{ y: avg, label: `average since ${y0}: ${fmtNum(avg, 1)}%` }], endLabels: false });
+  const n = r.v.length - 1, L = r.v[n], t = r.t[n], g = asOf(S.GOLD_IMF, t), b = asOf(S.MBASE, t);
+  let pk = 0, lo = 0; r.v.forEach((v, i) => { if (v > r.v[pk]) pk = i; if (v < r.v[lo]) lo = i; });
+  setNote(c, `In ${monthLab(t)} the Treasury’s gold was worth ${fmtNum(L, 1)}% of the monetary base, ${L >= avg ? 'above' : 'below'} its ${y0}–${new Date(t).getUTCFullYear()} average of ${fmtNum(avg, 1)}%; `
+    + `the high was ${fmtNum(r.v[pk], 1)}% (${monthLab(r.t[pk])}) and the low ${fmtNum(r.v[lo], 1)}% (${monthLab(r.t[lo])}). `
+    + `261.5 million troy ounces × the month’s average gold price (IMF, London afternoon fix: $${fmtNum(g.v, 0)} an ounce) over the monetary base, currency in circulation plus bank reserves (Federal Reserve: $${fmtNum(b.v / 1000, 2)}tn). `
+    + 'The ounces are the Treasury’s stock since the early 2000s, within 1% of it since 1980. The line starts in January 1992 because that is as far back as a live free monthly gold price goes; the World Bank’s longer series was found only in files that stop in 2025. '
+    + 'A measure of the gold’s market value against the base, not of any link between them: the dollar has not been convertible into gold since 1971.');
+  setSource(c, 'IMF primary commodity prices (PCPS, gold); Federal Reserve via FRED (BOGMBASE); calculated');
+}
 function renderGoldVol(c) {
   if (!has('SP_GVZ')) return setEmpty(c, 'Waiting for data.');
   const g = typeof spU === 'function' ? spU('GOLD') : null, M = SPD && SPD._meta, i1 = M ? M.mny.indexOf(1) : -1;
@@ -352,7 +372,7 @@ function renderSgLoans(c) {
 }
 
 // ------------------------------------------------------------------ build and wiring
-const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol'] };   // pages whose own render function lists its cards: render these too
+const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol', 'gold_base'] };   // pages whose own render function lists its cards: render these too
 SUBTABS.fixed.push(['Income menu', ['inc_menu', 'inc_chart']]);
 SUBTABS.regime.push(['Playbook', ['pb_chart', 'pb_table', 'pb_events'], 'Leading']);
 SUBTABS.asia[0][1].push('etf_flows');   // Asia ex-Japan → Across Asia
@@ -360,7 +380,7 @@ SUBTABS.stress.push(['Credit cycle', ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credi
 SUBTABS.stress.push(['Bank health', ['bk_table', 'bk_chart']]);
 SUBTABS.my.push(['Credit', ['#sa_my_credit', 'my_hh_flow', 'my_hh_purpose', 'my_banks']]);   // part of Malaysia's Economy, split for height
 SUBTABS.sg.find(x => x[0] === 'Economy')[1].push('sg_loans');
-SUBTABS.markets.push(['Gold', ['gold_ccy', 'gold_real', 'gold_dxy', 'gold_ratio', 'gold_vol']]);
+SUBTABS.markets.push(['Gold', ['gold_ccy', 'gold_real', 'gold_dxy', 'gold_ratio', 'gold_vol', 'gold_base']]);
 function buildMore() {
   const fi = $('#fiGrid');
   makeCard(fi, { key: 'inc_menu', title: 'Income menu: what pays what', wide: true, range: false, render: renderIncMenu });
@@ -394,6 +414,8 @@ function buildMore() {
   makeCard(mg, { key: 'gold_dxy', title: 'Gold vs the US dollar', defaultRange: '3Y', render: renderGoldDxy });
   makeCard(mg, { key: 'gold_ratio', title: 'Gold ÷ silver', defaultRange: '10Y', render: renderGoldRatio });
   makeCard(mg, { key: 'gold_vol', title: 'Gold volatility', defaultRange: '10Y', render: renderGoldVol });
+  makeCard(mg, { key: 'gold_base', title: 'Gold cover of the monetary base', defaultRange: 'MAX', earliest: Date.UTC(1992, 0, 1), render: renderGoldBase,   // Design plan 11, chart 8
+    kw: ['gold coverage', 'monetary base', 'gold backing', 'treasury gold'] });
 }
 
 // ------------------------------------------------------------------ PROFITS (Design plan 3, Step 6): US → Economy → Profits

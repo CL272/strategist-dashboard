@@ -339,6 +339,8 @@ FRED = [
     ("AWOTMAN",     "AWOTMAN",     "Avg weekly overtime hours, manufacturing", "Macro · Labour", "level", "hours", MACRO_START),
     # Design plan 11, chart 4 (owner's request, 7 Dec 2026): all private employees, the series the owner named; BLS starts it in Mar 2006
     ("AHE",         "CES0500000003", "Average hourly earnings, all private employees", "Macro · Labour", "level", "USD", "2006-01-01"),
+    # Design plan 11, chart 8 (owner's request, 7 Dec 2026): currency in circulation plus bank reserves, monthly
+    ("MBASE",       "BOGMBASE",    "US monetary base",            "Liquidity", "level", "USD bn", MACRO_START),
     ("FT_EMP",      "LNS12500000", "Full-time employment",        "Macro · Labour", "level", "k", MACRO_START),
     ("JOLTS",       "JTSJOL",      "Job openings (JOLTS)",        "Macro · Labour", "level", "k", "2000-01-01"),
     ("QUITS",       "JTSQUR",      "Quits rate (JOLTS)",          "Macro · Labour", "level", "%", "2000-01-01"),
