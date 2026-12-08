@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from fetch import load_existing, pack, unpack, write
+from fetch import ARCHIVE_DIR, load_existing, pack, unpack, write
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dashboard data refresh)"}
 GSCPI_URL = "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
@@ -188,6 +188,133 @@ def finra_margin() -> dict:
     d = unpack(out["FINRA_DEBIT"])
     if len(d) < 300 or d.index[-1] < pd.Timestamp.today() - pd.DateOffset(months=4):
         raise RuntimeError("FINRA file short or stale")
+    return out
+
+
+# ------------------------------------------------------------------ foreign holders of Treasuries (Design plan 11, chart 9)
+# Treasury's TIC tables of major foreign holders: the history file (Mar 2000 to the last December, one block a year, newest
+# first) and the current table (the last 13 months, which carries revisions). Holdings are by country of custody. Each run
+# archives every figure read (archive/tic_holders.csv), because the current table keeps 13 months only.
+TIC_DOCS = "https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/"
+TIC_HOLDERS = {"TIC_CN": ("China, Mainland", "China"), "TIC_JP": ("Japan", "Japan"), "TIC_UK": ("United Kingdom", "United Kingdom"),
+               "TIC_IN": ("India", "India"), "TIC_AE": ("United Arab Emirates", "United Arab Emirates"), "TIC_TOTAL": ("Grand Total", "All foreign holders")}
+TIC_MON = {m: i + 1 for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])}
+TIC_ARCH = ARCHIVE_DIR / "tic_holders.csv"
+
+
+def _tic_name(cell: str) -> tuple[str, bool]:
+    """Row name without quotes and footnote marks; True when the row carries a footnote (the UK's "2/": with the Channel
+    Islands and the Isle of Man)."""
+    s = cell.strip().strip('"').strip()
+    m = re.match(r"^(.*?)\s*\d+/$", s)
+    return (m.group(1).strip(), True) if m else (s, False)
+
+
+def _tic_hist(text: str) -> tuple[dict, list, dict]:
+    """Figures, series-break months and the months each row was footnoted, from mfhhis01.txt. Where a year's block shows a
+    month twice at a series break, the first column is the new series and the second the old one "shown for comparison
+    only": the second is skipped."""
+    rows = [ln.rstrip("\r").split("\t") for ln in text.splitlines()]
+    vals, breaks, marked = {}, set(), {}
+    heads = [i for i, r in enumerate(rows) if r and r[0].strip() == "Country"]
+    for n, i in enumerate(heads):
+        mon, yrs = rows[i - 1], rows[i]
+        ser = rows[i - 3] if i >= 3 else []
+        cols, seen = {}, set()
+        for j in range(1, len(yrs)):
+            y, m = yrs[j].strip(), (mon[j].strip() if j < len(mon) else "")
+            if not y.isdigit() or m not in TIC_MON:
+                continue
+            t = f"{y}-{TIC_MON[m]:02d}"
+            if t in seen:
+                continue
+            seen.add(t)
+            cols[j] = t
+            if j < len(ser) and re.match(r"\s*Series \d+/", ser[j]):
+                breaks.add(t)
+        end = heads[n + 1] - 4 if n + 1 < len(heads) else len(rows)
+        for r in rows[i + 1:end]:
+            if not r or not r[0].strip():
+                continue
+            name, foot = _tic_name(r[0])
+            sid = next((k for k, (nm, _) in TIC_HOLDERS.items() if nm == name), None)
+            if not sid:
+                continue
+            for j, t in cols.items():
+                v = r[j].strip() if j < len(r) else ""
+                if re.fullmatch(r"-?\d+(\.\d+)?", v):
+                    vals[(sid, t)] = float(v)
+                    if foot:
+                        marked.setdefault(sid, set()).add(t)
+    return vals, sorted(breaks), marked
+
+
+def _tic_cur(text: str) -> dict:
+    rows = [ln.rstrip("\r").split("\t") for ln in text.splitlines()]
+    h = next(r for r in rows if r and r[0].strip() == "Country")
+    cols = {j: c.strip() for j, c in enumerate(h) if re.fullmatch(r"\d{4}-\d{2}", c.strip())}
+    vals = {}
+    for r in rows[rows.index(h) + 1:]:
+        if not r:
+            continue
+        name, _ = _tic_name(r[0])
+        sid = next((k for k, (nm, _) in TIC_HOLDERS.items() if nm == name), None)
+        if not sid:
+            continue
+        for j, t in cols.items():
+            v = r[j].strip() if j < len(r) else ""
+            if re.fullmatch(r"-?\d+(\.\d+)?", v):
+                vals[(sid, t)] = float(v)
+    return vals
+
+
+def tic_holders() -> dict:
+    """$bn by month. The current table wins where it has the month, then the history file; months in neither come from the
+    archive. Series breaks (each June from 2002 to 2011 and December 2011, the yearly surveys) go into the meta, with the
+    months the UK row included the Channel Islands and the Isle of Man."""
+    import csv
+    arch, arch_breaks = {}, []
+    if TIC_ARCH.exists():
+        for r in csv.DictReader(TIC_ARCH.open()):
+            if r["series"] == "_break":
+                arch_breaks.append(r["month"])
+            else:
+                arch[(r["series"], r["month"])] = (float(r["value"]), r["table"])
+    hist, breaks, marked = {}, arch_breaks, {}
+    try:
+        r = requests.get(TIC_DOCS + "mfhhis01.txt", headers=UA, timeout=60)
+        r.raise_for_status()
+        hist, breaks, marked = _tic_hist(r.text)
+        if len(hist) < 1500:
+            raise RuntimeError(f"history file short ({len(hist)} figures)")
+    except Exception as e:
+        print(f"    TIC history file not read ({type(e).__name__}: {str(e)[:80]}); archive used")
+        hist, breaks = {}, arch_breaks
+    r = requests.get(TIC_DOCS + "slt_table5.txt", headers=UA, timeout=60)
+    r.raise_for_status()
+    cur = _tic_cur(r.text)
+    if len(cur) < 60:
+        raise RuntimeError(f"current table short ({len(cur)} figures)")
+    allv = {k: v for k, v in arch.items()}
+    allv.update({k: (v, "mfhhis01") for k, v in hist.items()})
+    allv.update({k: (v, "slt_table5") for k, v in cur.items()})
+    ARCHIVE_DIR.mkdir(exist_ok=True)
+    lines = ["series,month,value,table"] + [f"{s},{t},{v},{tb}" for (s, t), (v, tb) in sorted(allv.items())] + [f"_break,{t},," for t in breaks]
+    body = "\n".join(lines) + "\n"
+    if not TIC_ARCH.exists() or TIC_ARCH.read_text() != body:
+        TIC_ARCH.write_text(body)
+    uk = sorted(marked.get("TIC_UK", ()))
+    out = {}
+    for sid, (_, lab) in TIC_HOLDERS.items():
+        s = pd.Series({pd.Timestamp(t + "-01"): v for (k, t), (v, _) in allv.items() if k == sid}, dtype="float64").sort_index()
+        if not len(s):
+            continue
+        out[sid] = {**_ser(s, f"Treasuries held by {lab}" if sid != "TIC_TOTAL" else "Treasuries held by all foreign holders", "USD bn",
+                           "US Treasury, TIC: major foreign holders of Treasury securities (by country of custody)", group="Rates · US", freq="M"),
+                    "meta": {"breaks": [t for t in breaks if t > s.index[0].strftime("%Y-%m")],
+                             **({"uk_with_islands": [uk[0], uk[-1]]} if sid == "TIC_UK" and uk else {})}}
+    if "TIC_TOTAL" not in out or unpack(out["TIC_TOTAL"]).index[-1] < pd.Timestamp.today() - pd.DateOffset(months=5):
+        raise RuntimeError("TIC tables short or stale")
     return out
 
 
@@ -618,6 +745,7 @@ def build(status: dict) -> None:
              ("Japan household saving (OECD sector accounts)", savings_japan, ("SAVQN_JPN",)),
              ("Euro area household saving (ECB sector accounts)", savings_ea, ("SAVQ_EA",)),
              ("FINRA margin statistics", finra_margin, ("FINRA_",)),
+             ("Treasury TIC major foreign holders", tic_holders, ("TIC_",)),   # Design plan 11, chart 9
              ("derived", lambda: derived(files, out), ("LD_OI", "LD_PP", "LD_BASKET", "CAN_", "LD_ASIA", "LD_CN")))
     for name, fn, prefixes in steps:
         try:

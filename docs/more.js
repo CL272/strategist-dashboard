@@ -472,6 +472,73 @@ function buildProfits() {
   makeCard(g, { key: 'pf_eps', title: 'S&P 500 earnings', defaultRange: '10Y', earliest: Date.UTC(1950, 0, 1), render: renderPfEps });
 }
 
+// ------------------------------------------------------------------ US → ECONOMY → PUBLIC FINANCES (Design plan 11, charts 9 and 10)
+// Chart 9 (owner's request, 7 Dec 2026): Treasury's TIC tables of major foreign holders (pipeline/leads.py, tic_holders: the history
+// file from Mar 2000 and the current 13-month table, archived), by country of custody, with a gap at each yearly survey break the
+// history file marks; the total; and, from FRED, debt held by the public split into foreign investors, the Federal Reserve and
+// everyone else, % of GDP.
+const PUBF_SUB = ['Public finances', ['us_holders'], 'Economy'];   // pushed last on the US page in init, after Profits
+state.usHoldView = 'countries';
+const TIC_LINES = [['TIC_JP', 'Japan'], ['TIC_UK', 'United Kingdom'], ['TIC_CN', 'China'], ['TIC_IN', 'India'], ['TIC_AE', 'United Arab Emirates']];
+function ticPts(id) {   // the series over the range shown, broken before each yearly survey break (figures either side are on different bases)
+  const s = S[id], br = new Set(((s.meta || {}).breaks || []).map(m => Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1))), out = [];
+  pts(s, state.from, state.to).forEach(([t, v]) => { if (br.has(t) && out.length) out.push([t - 15 * DAY, null]); out.push([t, v]); });
+  return out;
+}
+function ticYoY(id) {   // latest figure and its change on the same month a year before
+  const s = S[id], n = s.v.length - 1, t = s.t[n], i = s.t.indexOf(addMonths(t, -12));
+  return { t, v: s.v[n], ch: i >= 0 ? (s.v[n] / s.v[i] - 1) * 100 : null };
+}
+function pubfByType() {   // quarters with debt held by the public, the foreign share, the Fed's holdings and GDP, all % of GDP
+  if (!has('US_DEBT_PUB', 'US_DEBT_FGN', 'US_DEBT_FED', 'GDP')) return null;
+  const m = id => new Map(S[id].t.map((t, i) => [t, S[id].v[i]])), F = m('US_DEBT_FGN'), R = m('US_DEBT_FED'), G = m('GDP'), P = S.US_DEBT_PUB, out = [];
+  P.t.forEach((t, i) => { const f = F.get(t), r = R.get(t), g = G.get(t); if (f != null && r != null && g) { const fed = r / g * 100; out.push({ t, pub: P.v[i], fgn: f, fed, rest: P.v[i] - f - fed }); } });
+  return out.length ? out : null;
+}
+function renderUsHolders(c) {
+  const view = state.usHoldView;
+  if (view === 'type') {
+    const Q = pubfByType(); if (!Q) return setEmpty(c, 'The FRED series on who holds the federal debt arrive with the next data refresh.');
+    pts({ id: 'US_DEBT_SPLIT', label: 'Debt held by the public, by holder', t: Q.map(q => q.t), v: Q.map(q => q.pub) }, state.from, state.to);   // dated by the last quarter all parts have
+    const inR = Q.filter(q => q.t >= state.from && q.t <= state.to), ser = (k, name) => ({ name, data: inR.map(q => [q.t, q[k]]) });
+    drawLines(c, [ser('fgn', 'Foreign and international investors'), ser('fed', 'Federal Reserve'), ser('rest', 'Everyone else in the US')],
+      { fmt: v => fmtNum(v, 1) + '% of GDP', axisFmt: v => fmtNum(v, 0) + '%', endLabels: false, yExtra: { min: 0 } });
+    const L = Q[Q.length - 1], q10 = Q.find(q => q.t === addMonths(L.t, -120)), sh = (q, k) => fmtNum(q[k] / q.pub * 100, 0) + '%', ql = t => dateLab(t, 'q');
+    setNote(c, `In ${ql(L.t)} federal debt held by the public was ${fmtNum(L.pub, 1)}% of GDP: foreign and international investors held ${fmtNum(L.fgn, 1)}% of GDP (${sh(L, 'fgn')} of it), `
+      + `the Federal Reserve ${fmtNum(L.fed, 1)}% (${sh(L, 'fed')}) and everyone else in the US ${fmtNum(L.rest, 1)}% (${sh(L, 'rest')}).`
+      + (q10 ? ` Ten years earlier, in ${ql(q10.t)}, the shares were ${sh(q10, 'fgn')}, ${sh(q10, 'fed')} and ${sh(q10, 'rest')} of ${fmtNum(q10.pub, 1)}% of GDP.` : '')
+      + ' Debt held by the public is all federal debt outside the government’s own trust funds. Foreign holdings are the Treasury’s estimate (Treasury Bulletin), the Federal Reserve’s are what its banks hold, '
+      + 'and “everyone else” is what is left: US banks, funds, pension funds, insurers, households, state and local governments. Each is % of that quarter’s nominal GDP; a quarter is drawn only when all of them are published.');
+    return setSource(c, 'FRED: Treasury and BEA (FYGFGDQ188S debt held by the public, HBFIGDQ188S foreign holders, FDHBFRBN Federal Reserve holdings, GDP); calculated');
+  }
+  if (typeof ldWait === 'function' && ldWait(c)) return;   // the TIC tables come with leads.json
+  if (view === 'total') {
+    if (!has('TIC_TOTAL')) return setEmpty(c, 'Treasury’s foreign-holder tables arrive with the next data refresh.');
+    drawLines(c, [{ name: 'All foreign holders, $bn', data: ticPts('TIC_TOTAL') }], { fmt: v => '$' + fmtNum(v, 0) + 'bn', axisFmt: v => '$' + fmtNum(v / 1000, 1) + 'tn', endLabels: false });
+    const T = ticYoY('TIC_TOTAL'); let pk = 0; S.TIC_TOTAL.v.forEach((v, i) => { if (v > S.TIC_TOTAL.v[pk]) pk = i; });
+    setNote(c, `In ${monthLab(T.t)} foreign holders held $${fmtNum(T.v / 1000, 2)}tn of Treasury bills, notes and bonds${T.ch != null ? `, ${T.ch >= 0 ? 'up' : 'down'} ${fmtNum(Math.abs(T.ch), 1)}% on a year` : ''}; `
+      + (pk === S.TIC_TOTAL.v.length - 1 ? 'a record.' : `the high was $${fmtNum(S.TIC_TOTAL.v[pk] / 1000, 2)}tn in ${monthLab(S.TIC_TOTAL.t[pk])}.`)
+      + ' Official and private holders together, at market value, as reported to the Treasury’s TIC system. Gaps mark the yearly survey breaks the Treasury marks (each June from 2002 to 2011, and December 2011): figures either side of a gap are on different survey bases.');
+    return setSource(c, 'US Treasury, TIC: major foreign holders of Treasury securities (mfhhis01, slt_table5)');
+  }
+  const L = TIC_LINES.filter(([id]) => has(id)); if (!L.length) return setEmpty(c, 'Treasury’s foreign-holder tables arrive with the next data refresh.');
+  drawLines(c, L.map(([id, name]) => ({ name, data: ticPts(id) })), { fmt: v => '$' + fmtNum(v, 0) + 'bn', axisFmt: v => '$' + fmtNum(v, 0) + 'bn', endLabels: false });
+  const Y = L.map(([id, name]) => ({ name, ...ticYoY(id) })), t = Y[0].t, ae = S.TIC_AE, ind = S.TIC_IN, uk = ((S.TIC_UK || {}).meta || {}).uk_with_islands;
+  setNote(c, `In ${monthLab(t)}: ` + Y.map(y => `${y.name === 'United Arab Emirates' ? 'the UAE' : y.name === 'United Kingdom' ? 'the UK' : y.name} $${fmtNum(y.v, 0)}bn${y.ch != null ? ` (${sign(y.ch)}${fmtNum(Math.abs(y.ch), 1)}% on a year)` : ''}`).join(', ') + '. '
+    + 'Holdings are recorded by where the securities are held in custody, not by who owns them: London, Brussels and Luxembourg hold for investors elsewhere, and a country’s own holdings can sit in another’s line. '
+    + `Each line starts where the Treasury’s own row starts: India in ${ind ? monthLab(ind.t[0]) : 'January 2002'}; the UAE was reported inside “oil exporters” before ${ae ? monthLab(ae.t[0]) : 'January 2012'}, so its line cannot go further back. `
+    + (uk ? `Until ${monthLab(Date.UTC(+uk[1].slice(0, 4), +uk[1].slice(5, 7) - 1, 1))} the UK row includes the Channel Islands and the Isle of Man. ` : '')
+    + 'Gaps mark the yearly survey breaks the Treasury marks (each June from 2002 to 2011, and December 2011): figures either side of a gap are on different survey bases. Total and By type are one click away.');
+  setSource(c, 'US Treasury, TIC: major foreign holders of Treasury securities (mfhhis01, slt_table5)');
+}
+function buildPubFin() {
+  const g = $('#usGrid'); if (!g) return;
+  makeCard(g, { key: 'us_holders', title: 'Who holds US Treasuries', wide: true, defaultRange: '10Y', render: renderUsHolders,   // Design plan 11, chart 9
+    earliest: () => state.usHoldView === 'type' ? Date.UTC(1970, 0, 1) : Date.UTC(2000, 2, 1),
+    seg: { key: 'usHoldView', options: [['countries', 'Countries'], ['total', 'Total'], ['type', 'By type']] },
+    kw: ['treasury holders', 'foreign holders', 'tic', 'who owns us debt', 'china treasuries', 'japan treasuries', 'federal debt holders'] });
+}
+
 // ------------------------------------------------------------------ MALAYSIA → FLOWS & FINANCES (Design plan 3, Step 7)
 // Bank Negara's Monthly Statistical Bulletin (pipeline/cbwatch.py, bnm_msb): non-resident holdings of ringgit debt securities
 // (table 3.7, quarterly), international reserves (3.8, monthly) and the federal government's finances (3.1, quarterly).

@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3, 4, 5, 7 and 8 (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
+charts 1, 3, 4, 5, 7, 8 and 9 (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
 steps are built in order without a stop between them.**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
@@ -336,3 +336,12 @@ adjusted closes. Three months to 7 Dec 2026: SPY ÷ TLT −4.6%, QQQ ÷ TLT −8
 indicators) in `derived.json`; `MBASE` (FRED `BOGMBASE`) in the FRED list. October 2026: 19.6% (gold $4,102 an ounce, base $5.46tn),
 against an average of 15.0% since 1992; high 30.4% (Mar 2008), low 7.1% (Nov 2015). Gold sub-tab 1,962px. Design check, search check
 (91 of 91) and click check (Markets) passed.
+
+**Chart 9 (8 Dec 2026).** Built as designed, titled "Who holds US Treasuries" because the third view covers holders at home too.
+`tic_holders` (in `leads.py`, archived to `archive/tic_holders.csv`) read 1,684 figures from the history file and 78 from the current
+table; the two agree where they overlap except for revisions of 0.1 to 1.0 ($bn) in Sep–Dec 2025, where the current table wins.
+September 2026: Japan $1,063bn (−10.6% on a year), the UK $986bn (+14.3%), China $564bn (−19.4%), India $228bn (+12.6%), the UAE
+$108bn (+4.6%); all foreign holders $9.24tn. The eleven survey breaks are drawn as gaps; the UK line drops at most of them (the
+surveys found less held in London than the monthly reports), which the gaps make plain rather than hide. By type (Q1 2026, the last
+quarter every part has): debt held by the public 98.6% of GDP, of which foreign 29.3% of GDP (30%), the Federal Reserve 14.7%
+(15%), everyone else 54.6% (55%). Design check, search check (92 of 92) and click check (US) passed.

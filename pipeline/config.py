@@ -341,6 +341,10 @@ FRED = [
     ("AHE",         "CES0500000003", "Average hourly earnings, all private employees", "Macro · Labour", "level", "USD", "2006-01-01"),
     # Design plan 11, chart 8 (owner's request, 7 Dec 2026): currency in circulation plus bank reserves, monthly
     ("MBASE",       "BOGMBASE",    "US monetary base",            "Liquidity", "level", "USD bn", MACRO_START),
+    # Design plan 11, chart 9 (Design plan 10, Step 2): federal debt held by the public and who holds it, quarterly, from 1970
+    ("US_DEBT_PUB", "FYGFGDQ188S", "Federal debt held by the public, % of GDP", "Macro · Fiscal", "level", "% of GDP", MACRO_START),
+    ("US_DEBT_FGN", "HBFIGDQ188S", "Federal debt held by foreign and international investors, % of GDP", "Macro · Fiscal", "level", "% of GDP", MACRO_START),
+    ("US_DEBT_FED", "FDHBFRBN",    "Federal debt held by the Federal Reserve banks", "Macro · Fiscal", "level", "USD bn", MACRO_START),
     ("FT_EMP",      "LNS12500000", "Full-time employment",        "Macro · Labour", "level", "k", MACRO_START),
     ("JOLTS",       "JTSJOL",      "Job openings (JOLTS)",        "Macro · Labour", "level", "k", "2000-01-01"),
     ("QUITS",       "JTSQUR",      "Quits rate (JOLTS)",          "Macro · Labour", "level", "%", "2000-01-01"),

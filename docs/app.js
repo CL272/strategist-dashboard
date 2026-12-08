@@ -191,7 +191,7 @@ function makeCard(parent, o) {
     if (!subActive(c.root)) return;   // drawn when its sub-tab is opened
     const keep = [state.from, state.to];
     if (c.range) [state.from, state.to] = resolveRange(c.range);
-    if (o.earliest != null && c.range && c.range.preset === 'MAX') state.from = o.earliest;
+    if (o.earliest != null && c.range && c.range.preset === 'MAX') state.from = typeof o.earliest === 'function' ? o.earliest() : o.earliest;
     c.lastRange = [state.from, state.to];
     // a hand-set y-axis fits one view: a new date range, toggle or layout goes back to automatic scaling
     const view = JSON.stringify([c.range, o.seg ? state[o.seg.key] : null, o.seg2 ? state[o.seg2.key] : null, c.pairMode || null]);
@@ -3174,7 +3174,7 @@ const PUB_LAG = id => /^CLI_|^BCI_|^KR_LI_XSP/.test(id) ? 2 : /^MY_LEAD/.test(id
   // WP51: canary ratios and the dashboard's own option volumes are live; regional Fed surveys come out in the survey month;
   // JOLTS, OECD money and leading-index diffusion about two months late; Malaysian monthly data about two; BIS China credit about a year
   : /^(CAN_|SP_PC|LB_|PHILLY|EMPIRE|LD_OI|LD_PP|MY_FPX)/.test(id) ? 0 : /^(QUITS|JOLTS|LD_CLI_DIFF|LD_GC|LD_RNM6|LD_RBM6|MY_CARS|MY_ARR|MY_ELEC|MY_EXP_EE|MY_EXP_VOL)/.test(id) ? 2
-  : /^(LD_CN_|CN_CREDIT)/.test(id) ? 12 : 1;
+  : /^(LD_CN_|CN_CREDIT)/.test(id) ? 12 : /^TIC_/.test(id) ? 2 : 1;   // Treasury's TIC tables: about seven weeks after the month
 function leadStats(a, ma, b, mb, k) {
   if (!has(a, b)) return null;
   const A = llSeries(a, ma), B = llSeries(b, mb), ts = [...A.keys()].filter(t => B.has(addMonths(t, k))).sort((p, q) => p - q);
@@ -7968,6 +7968,7 @@ async function init() {
   buildOverview(); buildLiquidity(); buildRegime(); buildFixedIncome(); buildAsia(); buildCnJp(); buildAsiaMore(); buildMySectors(); buildAI(); buildChip(); buildValuation(); buildPosVol(); buildSentiment(); buildStress(); buildMarkets(); buildTrend(); buildSeasonality(); buildSens(); buildUncertainty(); buildSignals(); buildScorecard(); buildBreadth(); buildStyles(); buildCommod(); buildCorrelation(); buildLeadLag(); buildFedPath(); buildCbWatch(); applySources(); applyPairToggles(); wire();
   SUBTABS.markets.push(['Watchlist', ['idea_watch', 'idea_chart']]);   // Design plan 3, Step 2: moved from the Idea log, the last sub-tab
   if (typeof PF_SUB !== 'undefined') SUBTABS.us.push(PF_SUB);   // Design plan 3, Step 6: US → Economy → Profits, last so older links keep their place
+  if (typeof PUBF_SUB !== 'undefined') SUBTABS.us.push(PUBF_SUB);   // Design plan 11, chart 9: US → Economy → Public finances, after Profits
   if (typeof MYF_SUB !== 'undefined') SUBTABS.my.push(MYF_SUB);   // Design plan 3, Step 7: Malaysia → Flows & finances, last for the same reason
   if (typeof CNP_SUB !== 'undefined') { SUBTABS.cn.push(CNP_SUB); (EXTRA_HOOKS.cn = EXTRA_HOOKS.cn || []).push(cnpTiles); }   // Design plan 5, Step 2: China → Property, last
   mergeMarkets();   // Design plan 2, Step 4: the indexes below are the merged ones
@@ -7993,7 +7994,7 @@ async function init() {
   if (h.get('tab') === 'fedpath') { h.set('tab', 'cbwatch'); h.set('sub', String(1 + (+h.get('sub') || 0))); }
   const nSub = t => (SUBTABS[t] || (t === 'calendar' ? CAL_VIEWS : [])).length;
   if (h.get('tab') && +h.get('sub') > 0 && +h.get('sub') < nSub(h.get('tab'))) state.sub[h.get('tab')] = +h.get('sub');
-  buildRegions(); buildEuroCountries(); buildGapCards(); buildSP(); buildMore(); if (typeof buildProfits === 'function') buildProfits(); if (typeof buildMyFlows === 'function') buildMyFlows(); if (typeof buildCnProp === 'function') buildCnProp(); if (typeof buildLeads === 'function') buildLeads(); if (typeof buildSavings === 'function') buildSavings(); if (typeof buildVixEvents === 'function') buildVixEvents(); if (typeof buildPmi === 'function') buildPmi(); if (typeof buildAu === 'function') buildAu(); if (typeof buildShell === 'function') buildShell(); if (typeof buildVault === 'function') buildVault(); buildWatch(); buildAlloc(); moveRegionCards(); buildSeeAlso(); mergeSeeAlso(); labelAssetCards();
+  buildRegions(); buildEuroCountries(); buildGapCards(); buildSP(); buildMore(); if (typeof buildProfits === 'function') buildProfits(); if (typeof buildPubFin === 'function') buildPubFin(); if (typeof buildMyFlows === 'function') buildMyFlows(); if (typeof buildCnProp === 'function') buildCnProp(); if (typeof buildLeads === 'function') buildLeads(); if (typeof buildSavings === 'function') buildSavings(); if (typeof buildVixEvents === 'function') buildVixEvents(); if (typeof buildPmi === 'function') buildPmi(); if (typeof buildAu === 'function') buildAu(); if (typeof buildShell === 'function') buildShell(); if (typeof buildVault === 'function') buildVault(); buildWatch(); buildAlloc(); moveRegionCards(); buildSeeAlso(); mergeSeeAlso(); labelAssetCards();
   buildSubtabs();
   buildSearch();
   buildCalendar(); buildWeekly();

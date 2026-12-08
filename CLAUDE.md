@@ -8,7 +8,7 @@ owner's rules for these cards: free public sources checked before any code; a so
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
 where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
 reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0, charts 1, 3, 4, 5, 7 and 8 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
+far: Step 0, charts 1, 3, 4, 5, 7, 8 and 9 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
 order without a stop between them).
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
@@ -263,6 +263,17 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `pipeline/valuation.py`, IMF PCPS `G001.PGOLD.USD.M` from Jan 1992: the longest live free monthly price; FRED has none since 2022 and
   the World Bank's file was found only in editions that stop in 2025) ÷ the monetary base (`MBASE` = FRED `BOGMBASE`), months both
   have, with a dashed rule at the average since 1992. Never read as convertibility. Its card is in the Markets page's `EXTRA_RENDER`.
+- **Who holds US Treasuries** (Design plan 11, chart 9; `us_holders`, wide, 10Y, first card of US → Economy → **Public finances**,
+  a sub-tab pushed after Profits: `PUBF_SUB` and `buildPubFin` in `docs/more.js`): `tic_holders` in `pipeline/leads.py` reads Treasury's
+  TIC tables of major foreign holders, the history file `mfhhis01.txt` (Mar 2000 to the last December) and the current
+  `slt_table5.txt` (13 months), into `TIC_CN/JP/UK/IN/AE/TOTAL` ($bn): the current table wins, then the history file, then the
+  archive (`archive/tic_holders.csv`, every figure read). Where a year's block shows a month twice at a survey break, the first
+  column (the new series) is kept and the second ("for comparison only") skipped; the break months (each June 2002–2011 and Dec
+  2011) are in each series' `meta.breaks` and drawn as gaps (`ticPts`). India from Jan 2002; the UAE from Jan 2012 (inside "oil
+  exporters" before: never extended back); the UK row includes the Channel Islands and the Isle of Man to Dec 2011
+  (`meta.uk_with_islands`). By country of custody: never read as who owns the bonds. Views: Countries · Total · **By type**
+  (FRED, quarterly from 1970: `US_DEBT_PUB` FYGFGDQ188S, `US_DEBT_FGN` HBFIGDQ188S, `US_DEBT_FED` FDHBFRBN ÷ GDP; everyone else is
+  what is left; only quarters every part has). A card's `earliest` may be a function of its view (Countries from 2000, By type from 1970).
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that
