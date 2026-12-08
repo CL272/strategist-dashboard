@@ -2832,6 +2832,37 @@ function seriesCard(ids, fmt, axisFmt, opts = {}) {
     setSource(c, srcOf(ok)); if (opts.note) setNote(c, opts.note); };
 }
 const pct1 = v => fmtNum(v, 1) + '%', pct2 = v => fmtNum(v, 2) + '%', pct0 = v => fmtNum(v, 0) + '%';
+// Design plan 11, chart 4 (owner's request, 7 Dec 2026): average hourly earnings of all private employees against CPI, both % on a
+// year, with the gap between them shaded (one tint while wages rise faster, the other while prices do) and NBER recession bands.
+// The earnings series starts in Mar 2006, so the lines start in Mar 2007; nothing is spliced in front of it.
+function renderUsRealWage(c) {
+  if (!has('AHE', 'CPI')) return setEmpty(c, 'Hourly earnings arrive with the next data refresh.');
+  const w = yoyOf('AHE'), p = yoyOf('CPI'), nW = 'Hourly earnings, % on a year', nP = 'Consumer prices (CPI), % on a year', cW = col(0), cP = col(1);
+  drawLines(c, [{ name: nW, data: pts(w, state.from, state.to), color: cW }, { name: nP, data: pts(p, state.from, state.to), color: cP }],
+    { fmt: v => sign(v) + fmtNum(Math.abs(v), 1) + '%', axisFmt: v => fmtNum(v, 0) + '%', zero: true, endLabels: false, areas: recessionAreas(state.from, state.to) });
+  // the gap: months both have, stacked so that the shading runs from the lower line to the higher one
+  const pm = new Map(p.t.map((t, i) => [t, p.v[i]])), G = [];
+  w.t.forEach((t, i) => { const y = pm.get(t); if (y != null && w.v[i] != null) G.push([t, w.v[i], y]); });
+  const inR = G.filter(([t]) => t >= state.from && t <= state.to), base = inR.map(([t, a, b]) => [t, Math.min(a, b)]);
+  const gapSer = (name, data, color) => ({ name, type: 'line', data, stack: 'gap', stackStrategy: 'all', symbol: 'none', silent: true, z: 1,
+    lineStyle: { width: 0 }, areaStyle: color ? { color: hexA(color, 0.16) } : { opacity: 0 }, emphasis: { disabled: true } });
+  const hide = ['·base', '·wages ahead', '·prices ahead'];
+  c.inst.setOption({ legend: { data: [nW, nP] },
+    tooltip: { formatter: (f => ps => f((Array.isArray(ps) ? ps : [ps]).filter(x => !hide.includes(x.seriesName))))(tipFormatter(v => sign(v) + fmtNum(Math.abs(v), 1) + '%')) },
+    series: [{}, {}, gapSer(hide[0], base), gapSer(hide[1], inR.map(([t, a, b]) => [t, Math.max(a - b, 0)]), cW), gapSer(hide[2], inR.map(([t, a, b]) => [t, Math.max(b - a, 0)]), cP)] });
+  if (!G.length) return;
+  const [L, a, b] = G[G.length - 1], gap = a - b, up = gap >= 0;
+  let k = G.length - 1; while (k > 0 && (G[k - 1][1] - G[k - 1][2] >= 0) === up) k--;
+  const run = G.length - k, since = G[k][0];
+  const r = inR.length ? inR.reduce((m, x) => x[1] - x[2] < m[1] - m[2] ? x : m) : null;
+  setNote(c, `In ${monthLab(L)} hourly earnings were up ${fmtNum(a, 1)}% on a year and consumer prices ${fmtNum(b, 1)}%: wages ${up ? 'ahead' : 'behind'} by ${fmtNum(Math.abs(gap), 1)} points, `
+    + `${run > 1 ? `for ${run} months in a row (since ${monthLab(since)})` : 'for the first month'}.`
+    + (r && r[1] - r[2] < 0 ? ` Over the range shown, prices were furthest ahead in ${monthLab(r[0])}, by ${fmtNum(r[2] - r[1], 1)} points.` : '')
+    + ' Average hourly earnings of all private employees (BLS) and the consumer price index for all urban consumers (BLS), both seasonally adjusted, each against the same month a year before. '
+    + 'Shaded in the earnings colour while wages rise faster than prices, in the prices colour while prices do; grey bands are US recessions (NBER). '
+    + 'The earnings series begins in March 2006, so the lines begin in March 2007 and cover two recessions. In 2020 the average jumped because lower-paid jobs were lost first, not because pay rose.');
+  setSource(c, 'BLS via FRED (CES0500000003 average hourly earnings, CPIAUCSL consumer prices); recession shading NBER (USREC); calculated');
+}
 function yoyOf(id, k = 12) {   // YoY % of a monthly index series (cached)
   const key = id + '_YOYc'; if (S[key]) return S[key];
   const s = S[id], t = [], v = [];
@@ -6666,7 +6697,7 @@ const SUBTABS = {
   regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],
     ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['gl_cycle', 'bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
   us: [['Equities', ['#sig_us', 'us_eq', 'br_hl_US', 'br_trend_US', 'br_table_US', 'us_margin']], ['Sectors & styles', ['sty_ratio', 'sty_sect', 'sty_style']], ['Rates & bonds', ['#sa_us_rates', 'us_rates', 'us_be', 'us_fed']], ['Currency', ['#sa_us_fx', 'us_usd_drv']],
-    ['Growth & jobs', ['us_jobs', 'us_retail', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
+    ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
     ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
   europe: [['Equities', ['#sig_europe', 'eu_eq']], ['Rates & bonds', ['#sa_europe_rates', 'eu_yields', 'eu_spread', 'eu_hy', 'eu_ecb']], ['Currency', ['#sa_europe_fx', 'eu_fx']], ['Economy', ['eu_infl', 'eu_unemp', 'eu_gdp', 'eu_bci', 'eu_m3']], ['Countries compared', ['#sa_eu_cmp', 'eu_cmp']]],
   de: [['Equities', ['#sig_de', 'eq_de', 'lead_de']], ['Rates & bonds', ['#sa_de_rates', 'y10_de', 'de_ecb']], ['Economy', ['infl_de', 'jobs_de', 'gdp_de', 'act_de', 'conf_de']]],
@@ -6926,6 +6957,8 @@ function buildRegions() {
     const a = asOf(ch, state.to), u = asOf(S.UNRATE, state.to);
     setNote(c, `Payrolls ${a ? sign(a.v) + fmtNum(Math.abs(a.v), 0) + 'k a month (3-month average)' : '–'}; unemployment ${u ? fmtNum(u.v, 1) + '%' : '–'} (${u ? monthLab(u.t) : ''}).`);
     setSource(c, 'BLS via FRED (PAYEMS, UNRATE)'); } });
+  makeCard(us, { key: 'us_realwage', title: 'Wages vs prices', wide: true, defaultRange: 'MAX', earliest: Date.UTC(2007, 2, 1), render: renderUsRealWage,   // Design plan 11, chart 4
+    kw: ['real wages', 'real wage cushion', 'hourly earnings', 'wage growth', 'ahe'] });
   makeCard(us, { key: 'us_retail', title: 'Real retail sales', defaultRange: '5Y', render: c => {
     if (!has('RETAIL_REAL')) return setEmpty(c, NO_FRED);
     lines(c, [{ name: 'Real retail sales, % YoY', data: pts(yoyOf('RETAIL_REAL'), state.from, state.to) }], pctF1, v => fmtNum(v, 0) + '%', { zero: true });

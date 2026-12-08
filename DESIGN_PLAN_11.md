@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1 and 3 (see "As built" at the end).**
+charts 1, 3 and 4 (see "As built" at the end).**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
 reviews Step 1 of Design plan 10 as Opus built it. `CLAUDE.md` rules still apply.
@@ -310,3 +310,10 @@ the ISM over 1995–2026, as the note works it out: 0.06 with no shift, 0.34 at 
 any chart 3 change: its week ahead had eight events on four days. The list now stops at 11 rows counting the day headings
 (`WK_CAL_ROWS`), and the scoreboard note fits one line: 1,482px. Design check, search check (87 of 87) and click check
 (Central banks, Weekly brief) passed.
+
+**Chart 4 (8 Dec 2026).** Built as designed: `AHE` (FRED `CES0500000003`, Mar 2006 to Nov 2026, 249 months) added to the FRED
+list; the card sits full width after "Real retail sales" so the six existing cards keep their pairs. The shaded gap is three
+stacked series (the lower line, then the gap in whichever colour leads), stacked across zero so the 2009 months, when CPI fell
+below zero, shade correctly. October 2026: earnings +3.2%, CPI +4.1%, wages behind by 0.9 points for the seventh month in a row
+(since April 2026); over 2007–2026 prices were furthest ahead in June 2022, by 3.6 points. The note says that the 2020 jump in
+average earnings came from lower-paid jobs being lost first. Design check, search check (88 of 88) and click check (US) passed.
