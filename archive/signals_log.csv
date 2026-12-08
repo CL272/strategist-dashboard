@@ -4,6 +4,7 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2024-04-30,gc_trough,LH_SPX,1,ret,Context only,6,5035.69,2026-12-01
 2025-02-28,cli_fra_up_cac,CAC,1,ret,Context only,3,8111.63,2026-11-12
 2025-04-30,kr_exp_accel_kospi,KOSPI,1,ret,Context only,6,2556.61,2026-11-22
+2025-05-31,cli_ind_up_nifty,NIFTY,1,ret,Context only,6,24750.7,2026-12-08
 2025-07-31,cli_kor_up_kospi,KOSPI,1,ret,Thin evidence,6,3245.44,2026-11-11
 2025-07-31,cli_kor_up_twse,TWSE,1,ret,Thin evidence,6,23542.5,2026-11-11
 2025-07-31,kr_lixsp_up_kospi,KOSPI,1,ret,Tested edge,12,3245.44,2026-11-12
@@ -26,6 +27,7 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2026-05-31,cli_ita_dn_ftsemib,FTSEMIB,-1,ret,Context only,3,50037.0,2026-11-12
 2026-05-31,gpu_rent_up,NVDA,1,ret,Not enough history,3,210.658,2026-11-11
 2026-06-30,cli_esp_dn_ibex,IBEX,-1,ret,Context only,3,19471.9,2026-11-12
+2026-06-30,cli_ita_dn_ftsemib,FTSEMIB,-1,ret,Context only,3,51682.0,2026-12-08
 2026-06-30,fed_hikes_priced,SPX,-1,ret,Thin evidence,12,7499.36,2026-11-11
 2026-06-30,tw_orders_accel_twse,TWSE,1,ret,Context only,3,46125.9,2026-11-20
 2026-07-31,can_xhb_below,SPX,-1,ret,Context only,6,7489.72,2026-11-13
@@ -39,6 +41,7 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2026-08-31,oil_up_myr,USDMYR,-1,ret,Context only,12,4.0233,2026-11-11
 2026-08-31,tw_m1b_dn,TWSE,-1,ret,Context only,3,46128.5,2026-11-30
 2026-09-30,baa_tight,LH_SPX,-1,ret,Context only,12,7651.54,2026-11-11
+2026-09-30,cli_fra_up_cac,CAC,1,ret,Context only,3,7964.51,2026-12-08
 2026-09-30,oil_hot_in10y,IN_10Y,1,chg,Not enough history,6,7.06,2026-11-11
 2026-09-30,rnm_dn,EEM,-1,ret,Thin evidence,6,66.79,2026-11-13
 2026-10-31,can_sphb_splv_below,SPX,-1,ret,Thin evidence,3,7580.07,2026-11-13
@@ -58,6 +61,8 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2026-11-30,vix_inverted,SPX,1,ret,Context only,12,6910.39,2026-11-23
 2026-12-31,baa_tight,LH_SPX,-1,ret,Context only,12,7297.07,2026-12-05
 2026-12-31,can_iyt_xlu_below,SPX,-1,ret,Context only,12,7246.34,2026-12-07
+2026-12-31,cli_kor_dn_kospi,KOSPI,-1,ret,Context only,12,5264.17,2026-12-08
+2026-12-31,cli_kor_dn_twse,TWSE,-1,ret,Context only,6,38988.9,2026-12-08
 2026-12-31,cu_au_dn,UST10Y,-1,chg,Tested edge,3,4.94,2026-12-01
 2026-12-31,r_klci_aaxj_up,R_KLCI_AAXJ,1,ret,Context only,12,3.7627532402457735,2026-12-07
 2026-12-31,vix_inverted,SPX,1,ret,Context only,12,7405.98,2026-12-04
