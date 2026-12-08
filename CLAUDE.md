@@ -8,7 +8,7 @@ owner's rules for these cards: free public sources checked before any code; a so
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
 where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
 reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0, charts 1, 3, 4, 5, 7, 8, 9 and 10 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
+far: Step 0 and all nine charts to build: 1, 3, 4, 5, 7, 8, 9, 10 and 12 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
 order without a stop between them).
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
@@ -281,6 +281,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   drawn (`UST30_GAP`), and the note says so. Second view "Held by public · deficit": `US_DEBT_PUB` and the deficit over four quarters
   (`US_DEFICIT_M` = MTSDS133FMS summed over the quarters' twelve months ÷ the average of those four quarters' GDP, `pubfDeficit`, a
   deficit drawn positive), quarter-ends only: months after the last GDP quarter wait for it.
+- **China M2 and gold** (Design plan 11, chart 12; `gold_cn`, Markets → Gold, half width after "Gold vs the US dollar"; in the Markets
+  `EXTRA_RENDER`): China's M2, % on a year as the PBoC publishes it (`CN_M2_YOY`, from Jan 2008), read by `eastmoney_m2` in
+  `pipeline/valuation.py` from Eastmoney's data-centre table of the official figures (the bank's own pages refuse programs; the owner
+  confirmed this source, decision 4), every reading archived in `archive/cn_m2.csv`, Eastmoney named on the card; against the IMF gold
+  price % on a year (`yoyOf('GOLD_IMF')`), from Jan 2009, with the lead slider (`state.goldCnShift`, 0 to 24, M2 moved forward). The note
+  works out the correlation at the chosen shift over the dates shown, and for the months before and from 2017 when both have 24 months
+  (8 Dec 2026, no shift: −0.05 overall, +0.37 to 2016, −0.27 since). Never a typed lead or a signal.
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

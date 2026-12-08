@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3, 4, 5, 7, 8, 9 and 10 (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
+charts 1, 3, 4, 5, 7, 8, 9, 10 and 12, all nine (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
 steps are built in order without a stop between them.**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
@@ -354,3 +354,12 @@ Q2 2026: total federal debt 121.2% of GDP (103.6% ten years earlier, 61.2% twent
 4.69%). Second view: debt held by the public 97.4% of GDP (Q2 2026); the deficit over the four quarters to Q3 2026 6.2% of GDP
 (3.2% ten years earlier); the statement's October figure waits for Q4 GDP. Design check, search check (93 of 93) and click check
 (US) passed.
+
+**Chart 12 (8 Dec 2026).** Built as designed. Eastmoney's table answered from this session with every month from Jan 2008 to Oct 2026
+(226 months, none missing) and matched the bank's published growth rates where checked (Dec 2008 17.82%, Nov 2009 29.74%, Dec 2016
+11.3%, Dec 2019 8.7%, Dec 2020 10.1%, Dec 2023 9.7%, Dec 2024 7.3%). It must still be seen to answer from GitHub's servers on the
+first run (rule 2); the archive (`archive/cn_m2.csv`, committed with the code) keeps the card drawn if it later refuses. `CN_M2_YOY` is
+in `derived.json`, beside `GOLD_IMF`. The card is half width after "Gold vs the US dollar", so the Gold sub-tab keeps its rows:
+2,040px. Correlation of M2 growth with gold's change on a year, 2009–2026, as the note works it out: −0.05 with no shift (+0.37 for
+2009–2016, −0.27 from 2017); at 6 months 0.02 (+0.62, −0.40); at 12 months −0.01 (+0.61, −0.47). Design check, search check (94 of 94)
+and click check (Markets) passed.

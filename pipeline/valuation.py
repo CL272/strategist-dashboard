@@ -15,7 +15,7 @@ import io
 
 import pandas as pd
 
-from fetch import DIAG, ROOT, get
+from fetch import ARCHIVE_DIR, DIAG, ROOT, get
 
 SHILLER_URLS: list[str] = []   # Yale page frozen since Sep 2023; shillerdata.com is the live source (repo copy as fallback)
 ACM_URL = "https://www.newyorkfed.org/medialibrary/media/research/data_indicators/ACMTermPremium.xls"
@@ -99,6 +99,40 @@ def imf_gold(status: dict) -> pd.Series | None:
     return s if len(s) > 100 else None
 
 
+# Design plan 11, chart 12 (owner's request, 7 Dec 2026; source confirmed by the owner, decision 4): China's M2, % on a year, as the
+# People's Bank of China publishes it. The bank's own pages refuse programs, so this reads Eastmoney's data-centre table of the official
+# monthly figures (from Jan 2008; checked against the bank's published growth rates), named as the source on the card. Every reading is
+# archived (archive/cn_m2.csv), so a later refusal loses nothing; nothing is filled in between readings.
+EM_M2 = "https://datacenter-web.eastmoney.com/api/data/v1/get"
+CN_M2_ARCH = ARCHIVE_DIR / "cn_m2.csv"
+
+
+def eastmoney_m2(status: dict) -> pd.Series | None:
+    import csv
+    arch = {}
+    if CN_M2_ARCH.exists():
+        arch = {r["month"]: (r["m2_yoy"], r["m2_cny_100m"]) for r in csv.DictReader(CN_M2_ARCH.open())}
+    r = get(EM_M2, params={"reportName": "RPT_ECONOMY_CURRENCY_SUPPLY", "columns": "ALL", "pageNumber": 1, "pageSize": 500,
+                           "sortColumns": "REPORT_DATE", "sortTypes": -1, "source": "WEB", "client": "WEB"}, tries=2)
+    got = 0
+    try:
+        for x in (r.json().get("result") or {}).get("data") or [] if r is not None else []:
+            m, y = str(x.get("REPORT_DATE", ""))[:7], x.get("BASIC_CURRENCY_SAME")
+            if len(m) == 7 and y is not None:
+                arch[m] = (str(y), "" if x.get("BASIC_CURRENCY") is None else str(x["BASIC_CURRENCY"]))
+                got += 1
+    except ValueError:
+        pass
+    status["CN_M2_YOY"] = "ok" if got > 100 else ("stale (archive)" if arch else "missing")
+    if not arch:
+        return None
+    ARCHIVE_DIR.mkdir(exist_ok=True)
+    body = "month,m2_yoy,m2_cny_100m\n" + "".join(f"{m},{y},{lv}\n" for m, (y, lv) in sorted(arch.items()))
+    if not CN_M2_ARCH.exists() or CN_M2_ARCH.read_text() != body:
+        CN_M2_ARCH.write_text(body)
+    return pd.Series({pd.Timestamp(m + "-01"): float(y) for m, (y, _) in arch.items()}, dtype="float64").sort_index()
+
+
 def acm(status: dict) -> pd.DataFrame | None:
     """The 10Y term premium (ACMTP10) and the 10Y expected average short rate (ACMRNY10, the risk-neutral yield); the two add
     up to the model's fitted 10Y yield (ACMY10)."""
@@ -150,4 +184,9 @@ def build(status: dict) -> dict[str, tuple[pd.Series, dict]]:
         out["GOLD_IMF"] = (g, dict(label="Gold price, monthly average (IMF)", unit="USD/oz", kind="price", group="Commodities",
                                    source="IMF primary commodity prices (PCPS, PGOLD: London afternoon fix, monthly average)"))
     print(f"  GOLD_IMF     {status.get('GOLD_IMF')}")
+    m2 = eastmoney_m2(status)   # Design plan 11, chart 12
+    if m2 is not None:
+        out["CN_M2_YOY"] = (m2, dict(label="China M2, % on a year (as published)", unit="%", kind="level", group="Macro · China",
+                                     source="People's Bank of China, via Eastmoney's data centre (official monthly figures)"))
+    print(f"  CN_M2_YOY    {status.get('CN_M2_YOY')}")
     return out

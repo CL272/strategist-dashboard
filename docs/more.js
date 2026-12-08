@@ -236,6 +236,31 @@ function renderGoldRatio(c) {
 // since the early 2000s and within 1% of it since 1980) at the IMF's monthly average price, as % of the monetary base (currency in
 // circulation plus bank reserves). Monthly from Jan 1992, the start of the live free monthly price; months both have only.
 const UST_GOLD_OZ = 261.5e6;
+// Design plan 11, chart 12 (owner's request, 7 Dec 2026): China's M2, % on a year as published (PBoC figures read from Eastmoney's table,
+// from Jan 2008), against the IMF's monthly gold price, % on a year, two axes, with the lead slider (M2 moved forward, 0 to 24 months).
+// The note gives the correlation at the chosen shift over the dates shown, and before and from 2017 when the range covers both.
+function renderGoldCn(c) {
+  if (!has('CN_M2_YOY', 'GOLD_IMF')) return setEmpty(c, 'China’s M2 and the IMF gold price arrive with the next data refresh.');
+  const k = +state.goldCnShift || 0, M = S.CN_M2_YOY, G = yoyOf('GOLD_IMF');
+  const lead = k ? { t: M.t.map(t => addMonths(t, k)), v: M.v, _src: M } : M, xmax = k ? addMonths(state.to, k) : state.to;
+  drawPair(c, { name: k ? `China M2, % on a year, moved forward ${k} month${k > 1 ? 's' : ''}` : 'China M2, % on a year', data: pts(lead, state.from, xmax) },
+    { name: 'Gold price, % on a year', data: pts(G, state.from, state.to) },
+    { fmtA: v => fmtNum(v, 1) + '%', fmtB: v => sign(v) + fmtNum(Math.abs(v), 1) + '%', axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) + '%', zeroB: true });
+  if (k) c.inst.setOption({ xAxis: c.pairMode === 'stack' ? [{ max: xmax }, { max: xmax }] : { max: xmax } });
+  const gm = new Map(G.t.map((t, i) => [t, G.v[i]])), cut = Date.UTC(2017, 0, 1), P = [];   // M2 at t against gold at t + k, gold months inside the range shown
+  M.t.forEach((t, i) => { const u = addMonths(t, k), y = gm.get(u); if (u >= state.from && u <= state.to && y != null) P.push([u, M.v[i], y]); });
+  const corr = ps => ps.length >= 24 ? pearson(ps.map(p => p[1]), ps.map(p => p[2])) : null, r = corr(P);
+  const A = P.filter(p => p[0] < cut), B = P.filter(p => p[0] >= cut), ra = corr(A), rb = corr(B);
+  const yr = t => new Date(t).getUTCFullYear(), say = (x, n) => x == null ? 'not measurable (too few months)' : `${Math.abs(x) < 0.005 ? '0.00' : sign(x) + fmtNum(Math.abs(x), 2)} (${n} months)`;
+  const m = M.t.length - 1, g = G.t.length - 1;
+  setNote(c, `With China’s M2 ${k ? `moved forward ${k} month${k > 1 ? 's' : ''}` : 'as it is'}, its correlation with gold’s change on a year over the dates shown is ${say(r, P.length)}`
+    + (A.length >= 24 && B.length >= 24 ? `: ${say(ra, A.length)} for ${yr(A[0][0])}–2016 and ${say(rb, B.length)} from 2017.` : '.')
+    + ` In ${monthLab(M.t[m])} M2 was ${fmtNum(M.v[m], 1)}% higher than a year before; in ${monthLab(G.t[g])} gold averaged ${sign(G.v[g])}${fmtNum(Math.abs(G.v[g]), 1)}% on a year. `
+    + 'M2 growth is as the People’s Bank of China publishes it (month-end, % on a year), read from Eastmoney’s table of the official figures because the bank’s own pages cannot be read by a program; every reading is archived. '
+    + 'Gold is the IMF’s monthly average of the London afternoon fix. The line starts in January 2009, a year after the M2 table begins. '
+    + 'The slider moves M2 forward by whole months to compare it with gold later on; it starts at 0 and nothing is assumed about a lead.');
+  setSource(c, 'People’s Bank of China via Eastmoney data centre (M2 growth); IMF primary commodity prices (PCPS, gold); calculated');
+}
 function renderGoldBase(c) {
   if (!has('GOLD_IMF', 'MBASE')) return setEmpty(c, 'The IMF gold price and the monetary base arrive with the next data refresh.');
   const r = combine(S.GOLD_IMF, S.MBASE, (g, b) => UST_GOLD_OZ * g / 1e9 / b * 100, { id: 'GOLD_COVER', label: 'Gold cover of the monetary base', unit: '%' }, DAY);   // same month only
@@ -372,7 +397,7 @@ function renderSgLoans(c) {
 }
 
 // ------------------------------------------------------------------ build and wiring
-const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol', 'gold_base'] };   // pages whose own render function lists its cards: render these too
+const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol', 'gold_base', 'gold_cn'] };   // pages whose own render function lists its cards: render these too
 SUBTABS.fixed.push(['Income menu', ['inc_menu', 'inc_chart']]);
 SUBTABS.regime.push(['Playbook', ['pb_chart', 'pb_table', 'pb_events'], 'Leading']);
 SUBTABS.asia[0][1].push('etf_flows');   // Asia ex-Japan → Across Asia
@@ -380,7 +405,7 @@ SUBTABS.stress.push(['Credit cycle', ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credi
 SUBTABS.stress.push(['Bank health', ['bk_table', 'bk_chart']]);
 SUBTABS.my.push(['Credit', ['#sa_my_credit', 'my_hh_flow', 'my_hh_purpose', 'my_banks']]);   // part of Malaysia's Economy, split for height
 SUBTABS.sg.find(x => x[0] === 'Economy')[1].push('sg_loans');
-SUBTABS.markets.push(['Gold', ['gold_ccy', 'gold_real', 'gold_dxy', 'gold_ratio', 'gold_vol', 'gold_base']]);
+SUBTABS.markets.push(['Gold', ['gold_ccy', 'gold_real', 'gold_dxy', 'gold_cn', 'gold_ratio', 'gold_vol', 'gold_base']]);
 function buildMore() {
   const fi = $('#fiGrid');
   makeCard(fi, { key: 'inc_menu', title: 'Income menu: what pays what', wide: true, range: false, render: renderIncMenu });
@@ -412,6 +437,9 @@ function buildMore() {
   makeCard(mg, { key: 'gold_ccy', title: 'Gold in USD, ringgit and SGD', wide: true, defaultRange: '3Y', render: renderGoldCcy });
   makeCard(mg, { key: 'gold_real', title: 'Gold vs the real yield', defaultRange: '10Y', render: renderGoldReal });
   makeCard(mg, { key: 'gold_dxy', title: 'Gold vs the US dollar', defaultRange: '3Y', render: renderGoldDxy });
+  makeCard(mg, { key: 'gold_cn', title: 'China M2 and gold', defaultRange: 'MAX', earliest: Date.UTC(2009, 0, 1), render: renderGoldCn,   // Design plan 11, chart 12
+    shift: { key: 'goldCnShift', max: 24, label: 'Move China’s M2 growth forward by whole months (starts at 0 each visit)' },
+    kw: ['china m2', 'china money supply', 'china liquidity', 'pboc', 'gold china'] });
   makeCard(mg, { key: 'gold_ratio', title: 'Gold ÷ silver', defaultRange: '10Y', render: renderGoldRatio });
   makeCard(mg, { key: 'gold_vol', title: 'Gold volatility', defaultRange: '10Y', render: renderGoldVol });
   makeCard(mg, { key: 'gold_base', title: 'Gold cover of the monetary base', defaultRange: 'MAX', earliest: Date.UTC(1992, 0, 1), render: renderGoldBase,   // Design plan 11, chart 8
