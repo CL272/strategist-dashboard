@@ -397,3 +397,11 @@ from November 2025 to October 2026 was a 13-month change. It now matches by date
 read before the fix: it now reads September 2026, earnings +3.2%, prices +3.7%, wages behind by 0.5 points for six months (since
 April 2026). The same row counting in the pipeline (`shift(12)`, signals and composites) is left for a separate task, because it
 changes signal records. Design check, search check (97 of 97) and click check (Regime & Leading) passed.
+
+**Step D (8 Dec 2026).** `CLAUDE.md`: Design plans 10 and 11 marked built; the owner's seven rules kept as standing rules for any card
+built from an outside chart idea ("Cards from outside chart ideas", in the data section); the video channel added to the list of
+what is never shown. Search pairs for 'us debt' and 'interest bill' (99 of 99 pass). The full click check before the last push:
+890 controls (721 presses), 4,600 date-range, menu and focus presses, no script errors, every control does something. Live check
+after the last publish run: all thirteen new or changed cards draw on the site with their dates (hedge funds Q2 2026, central banks
+Oct 2026, wages vs prices Sep 2026 for prices, margin debt Oct 2026, shares vs long Treasuries 7 Dec 2026, gold cover and China M2
+Oct 2026, foreign holders Sep 2026, federal debt Q2 2026 and Nov 2026, interest bill Q3 2026, Look-alikes Dec 2026), no script errors.
