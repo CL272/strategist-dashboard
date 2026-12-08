@@ -22,3 +22,8 @@ changes: change bar, Holdings, and the right-hand card on its three tabs), with 
 (already named `po-*`). Its figures are real, from the planning prototype (185 funds read from Yahoo on 26 Nov 2026). Built on 27 Nov 2026
 (see the plan's "As built" list for where the build differs from the mock: the stepper column carries "was x", the
 benchmark weight sits under the active figure, the picker shows eight rows at rest, and the change bar stays on one line).
+
+Design plan 12 (`DESIGN_PLAN_12.md`, 8 Dec 2026) adds `design/brief2.html` and `design/brief2.png`: the Weekly brief's first page,
+"What moved and why". The tables are the live page's own, for the week to 4 Dec 2026. The "What drove it" lines are a dry run,
+drafted from web-search results to test the method and not checked article by article; they are not on the site. The mock's
+classes (`wb2-*`) are in the page's own `<style>`.
