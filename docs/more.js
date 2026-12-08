@@ -505,7 +505,7 @@ function buildProfits() {
 // file from Mar 2000 and the current 13-month table, archived), by country of custody, with a gap at each yearly survey break the
 // history file marks; the total; and, from FRED, debt held by the public split into foreign investors, the Federal Reserve and
 // everyone else, % of GDP.
-const PUBF_SUB = ['Public finances', ['us_holders', 'us_debt'], 'Economy'];   // pushed last on the US page in init, after Profits
+const PUBF_SUB = ['Public finances', ['us_holders', 'us_debt', 'us_int'], 'Economy'];   // pushed last on the US page in init, after Profits
 state.usHoldView = 'countries';
 const TIC_LINES = [['TIC_JP', 'Japan'], ['TIC_UK', 'United Kingdom'], ['TIC_CN', 'China'], ['TIC_IN', 'India'], ['TIC_AE', 'United Arab Emirates']];
 function ticPts(id) {   // the series over the range shown, broken before each yearly survey break (figures either side are on different bases)
@@ -604,6 +604,55 @@ function renderUsDebt(c) {
     + 'Two series side by side: no fitted line and no lead.');
   setSource(c, 'FRED: Treasury and BEA (GFDEGDQ188S total public debt, % of GDP); Federal Reserve H.15 (GS30, the monthly average of DGS30)');
 }
+// Design plan 10, Step 2 (Design plan 11, Step A): federal interest payments in the national accounts (BEA, annual rate), % of GDP or
+// % of federal current receipts, with interest ÷ debt held by the public on the right axis. The national accounts count interest the
+// Treasury pays federal employees' pension funds and interest imputed on those plans' underfunding, which the budget nets out, so the
+// ratio runs above the average rate on Treasury securities: it is labelled as the ratio it is, never as the rate paid.
+state.usIntView = 'gdp';
+const pubfQ = (...ids) => { if (!has(...ids)) return null; const M = ids.map(id => new Map(S[id].t.map((t, i) => [t, S[id].v[i]]))), out = [];
+  S[ids[0]].t.forEach(t => { const v = M.map(m => m.get(t)); if (v.every(x => x != null)) out.push([t, ...v]); }); return out; };
+function pubfInt(view) {   // quarters: interest as % of GDP or of receipts
+  const Q = view === 'rev' ? pubfQ('US_INT_PAY', 'US_FED_RCPT') : pubfQ('US_INT_PAY', 'GDP');
+  return Q && Q.length ? { id: 'US_INT_' + view.toUpperCase(), label: view === 'rev' ? 'Federal interest, % of current receipts' : 'Federal interest, % of GDP', unit: '%', t: Q.map(q => q[0]), v: Q.map(q => q[1] / q[2] * 100) } : null;
+}
+function pubfIntRate() {   // interest at an annual rate over debt held by the public at the quarter's end ($bn: its % of GDP × GDP)
+  const Q = pubfQ('US_INT_PAY', 'US_DEBT_PUB', 'GDP');
+  return Q && Q.length ? { id: 'US_INT_DEBT', label: 'Federal interest ÷ debt held by the public', unit: '%', t: Q.map(q => q[0]), v: Q.map(q => q[1] / (q[2] / 100 * q[3]) * 100) } : null;
+}
+function renderUsInt(c) {
+  const rev = state.usIntView === 'rev', A = pubfInt(rev ? 'rev' : 'gdp'), R = pubfIntRate();
+  if (!A) return setEmpty(c, 'Federal interest payments and receipts arrive with the next data refresh.');
+  const nameA = rev ? 'Federal interest, % of federal current receipts' : 'Federal interest, % of GDP', ql = t => dateLab(t, 'q');
+  if (R) drawPair(c, { name: nameA, data: pts(A, state.from, state.to) }, { name: 'Interest ÷ debt held by the public', data: pts(R, state.from, state.to) },
+    { fmtA: v => fmtNum(v, 1) + '%', fmtB: v => fmtNum(v, 2) + '%', axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) + '%' });
+  else drawLines(c, [{ name: nameA, data: pts(A, state.from, state.to) }], { fmt: v => fmtNum(v, 1) + '%', axisFmt: v => fmtNum(v, 0) + '%' });
+  const n = A.v.length - 1, now = A.v[n];
+  let since = null; for (let i = n - 1; i >= 0; i--) if (A.v[i] >= now) { since = A.t[i]; break; }
+  let pk = 0; A.v.forEach((v, i) => { if (v > A.v[pk]) pk = i; });
+  const y0 = new Date(A.t[0]).getUTCFullYear(), r = R ? R.v.length - 1 : -1;
+  setNote(c, `Federal interest payments were ${fmtNum(now, 1)}% of ${rev ? 'federal current receipts' : 'GDP'} in ${ql(A.t[n])} (at an annual rate), `
+    + (pk === n ? `a record since ${y0}.` : `${since ? `the highest since ${ql(since)}` : `the highest since ${y0}`}; the record was ${fmtNum(A.v[pk], 1)}% in ${ql(A.t[pk])}.`)
+    + (r >= 0 ? ` On the right, interest over debt held by the public at the quarter’s end: ${fmtNum(R.v[r], 2)}% in ${ql(R.t[r])}.` : '') + ' '
+    + 'Interest paid by the federal government as the national accounts record it (BEA): before the Federal Reserve’s remittances to the Treasury, which count as receipts, and before interest the government receives, '
+    + 'and including interest paid to federal employees’ pension funds and interest imputed on those plans’ underfunding, which the budget nets out; so it is higher than the budget’s “net interest”, '
+    + 'and the right-hand ratio runs above the average rate on Treasury securities: read its moves, not its level. The bill moves with the stock of debt and the rate it is refinanced at.'
+    + (rev ? ' Receipts are federal current receipts in the national accounts (taxes, social insurance contributions and the Fed’s remittances), annual rate.' : ''));
+  setSource(c, 'FRED: BEA national accounts (A091RC1Q027SBEA interest payments, FGRECPT current receipts, GDP); Treasury (FYGFGDQ188S debt held by the public); calculated');
+}
+function pubfTiles() {   // EXTRA_HOOKS.us: the five tiles of Public finances (TILE_SETS.us picks them); quarterly figures, each with its own quarter
+  if (((SUBTABS.us[state.sub.us || 0] || [])[0]) !== 'Public finances') return;
+  const box = $('#usKpis'); if (!box) return;
+  const tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
+  const last = s => s && s.t.length ? { t: s.t[s.t.length - 1], v: s.v[s.v.length - 1], y: (i => i >= 0 ? s.v[i] : null)(s.t.indexOf(addMonths(s.t[s.t.length - 1], -12))) } : null;
+  const ch = x => x.y == null ? '' : Math.abs(x.v - x.y) < 0.05 ? ' · unchanged on a year' : ` · ${sign(x.v - x.y)}${fmtNum(Math.abs(x.v - x.y), 1)} pt on a year`, q = t => dateLab(t, 'q');
+  const g = last(pubfInt('gdp')), r = last(pubfInt('rev')), p = last(has('US_DEBT_PUB') ? S.US_DEBT_PUB : null), d = last(pubfDeficit());
+  if (g) tile('Interest bill (% GDP)', fmtNum(g.v, 1) + '%', 'of GDP' + ch(g), 'BEA · ' + q(g.t));
+  if (r) tile('Interest ÷ revenue', fmtNum(r.v, 1) + '%', 'of receipts' + ch(r), 'BEA · ' + q(r.t));
+  if (p) tile('Debt held by public', fmtNum(p.v, 1) + '%', 'of GDP' + ch(p), 'Treasury · ' + q(p.t));
+  if (d) tile('Deficit, 12M', fmtNum(d.v, 1) + '%', 'of GDP, four quarters' + ch(d), 'Treasury · ' + q(d.t));
+  const F = pubfQ('US_DEBT_FGN', 'US_DEBT_PUB'), f = F && F.length ? last({ t: F.map(x => x[0]), v: F.map(x => x[1] / x[2] * 100) }) : null;
+  if (f) tile('Foreign-held share', fmtNum(f.v, 1) + '%', 'of debt held by public' + ch(f), 'Treasury · ' + q(f.t));
+}
 function buildPubFin() {
   const g = $('#usGrid'); if (!g) return;
   makeCard(g, { key: 'us_holders', title: 'Who holds US Treasuries', wide: true, defaultRange: '10Y', render: renderUsHolders,   // Design plan 11, chart 9
@@ -614,6 +663,9 @@ function buildPubFin() {
     earliest: () => state.usDebtView === 'pub' ? Date.UTC(1970, 0, 1) : Date.UTC(1977, 0, 1),
     seg: { key: 'usDebtView', options: [['total', 'Debt & 30Y yield'], ['pub', 'Held by public · deficit']] },
     kw: ['us debt', 'national debt', 'debt to gdp', 'federal debt', '30 year yield', 'long bond', 'budget deficit', 'debt crisis'] });
+  makeCard(g, { key: 'us_int', title: 'Federal interest bill', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1959, 0, 1), render: renderUsInt,   // Design plan 10, Step 2
+    seg: { key: 'usIntView', options: [['gdp', '% of GDP'], ['rev', '% of revenue']] },
+    kw: ['interest payments', 'interest bill', 'interest expense', 'debt service', 'net interest', 'interest costs'] });
 }
 
 // ------------------------------------------------------------------ MALAYSIA → FLOWS & FINANCES (Design plan 3, Step 7)

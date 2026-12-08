@@ -7706,6 +7706,7 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     'Inflation': ['CPI', 'Core PCE', '10Y breakeven', 'Prices paid', 'Asking rents'],
     'ISM': ['ISM manufacturing', 'Manufacturing output', 'Services payrolls'],
     'Housing & consumer': ['Housing starts', 'Home prices', 'Mortgage rate', 'Consumer sentiment'],
+    'Public finances': ['Interest bill (% GDP)', 'Interest ÷ revenue', 'Debt held by public', 'Deficit, 12M', 'Foreign-held share'],
   },
   europe: { 'Countries compared': ['Euro Stoxx 50', 'ECB deposit rate', 'Euro HICP', 'Italy − Germany', 'EUR/USD'], 'Markets': ['Euro Stoxx 50', 'EUR/USD', 'ECB deposit rate', 'Italy − Germany', 'Euro HICP'], '*': ['ECB deposit rate', 'Euro HICP', 'Euro unemployment', 'Italy − Germany', 'EUR/USD'] },
   japan: { 'Markets': ['Nikkei 225', 'USD/JPY', 'JGB 10Y', 'BoJ call rate', 'Japan core CPI'], '*': ['BoJ call rate', 'Japan core CPI', 'Tankan', 'JGB 10Y', 'USD/JPY'] },
@@ -7968,7 +7969,7 @@ async function init() {
   buildOverview(); buildLiquidity(); buildRegime(); buildFixedIncome(); buildAsia(); buildCnJp(); buildAsiaMore(); buildMySectors(); buildAI(); buildChip(); buildValuation(); buildPosVol(); buildSentiment(); buildStress(); buildMarkets(); buildTrend(); buildSeasonality(); buildSens(); buildUncertainty(); buildSignals(); buildScorecard(); buildBreadth(); buildStyles(); buildCommod(); buildCorrelation(); buildLeadLag(); buildFedPath(); buildCbWatch(); applySources(); applyPairToggles(); wire();
   SUBTABS.markets.push(['Watchlist', ['idea_watch', 'idea_chart']]);   // Design plan 3, Step 2: moved from the Idea log, the last sub-tab
   if (typeof PF_SUB !== 'undefined') SUBTABS.us.push(PF_SUB);   // Design plan 3, Step 6: US → Economy → Profits, last so older links keep their place
-  if (typeof PUBF_SUB !== 'undefined') SUBTABS.us.push(PUBF_SUB);   // Design plan 11, chart 9: US → Economy → Public finances, after Profits
+  if (typeof PUBF_SUB !== 'undefined') { SUBTABS.us.push(PUBF_SUB); (EXTRA_HOOKS.us = EXTRA_HOOKS.us || []).push(pubfTiles); }   // Design plan 11, chart 9: US → Economy → Public finances, after Profits
   if (typeof MYF_SUB !== 'undefined') SUBTABS.my.push(MYF_SUB);   // Design plan 3, Step 7: Malaysia → Flows & finances, last for the same reason
   if (typeof CNP_SUB !== 'undefined') { SUBTABS.cn.push(CNP_SUB); (EXTRA_HOOKS.cn = EXTRA_HOOKS.cn || []).push(cnpTiles); }   // Design plan 5, Step 2: China → Property, last
   mergeMarkets();   // Design plan 2, Step 4: the indexes below are the merged ones

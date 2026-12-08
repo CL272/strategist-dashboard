@@ -12,7 +12,7 @@ far: Step 0 and all nine charts to build: 1, 3, 4, 5, 7, 8, 9, 10 and 12 (the ow
 order without a stop between them).
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
-from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
+from Bank Negara's open data portal, and the interbank refill); Step 2 (US public finances) was built as Design plan 11's charts 9 and 10 and its Step A; Steps 3 to 5 are Design plan 11's Steps B to D. Its rules so far are in the list below.
 
 **Design plan 9** (`DESIGN_PLAN_9.md`, approved and built 1 Dec 2026, Steps 1 to 4, one commit each): "Silver miners vs chip
 stocks" on AI → Chip cycle and a "Global cycle composite" on Regime & Leading → Global business cycle, both close copies of
@@ -288,6 +288,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   price % on a year (`yoyOf('GOLD_IMF')`), from Jan 2009, with the lead slider (`state.goldCnShift`, 0 to 24, M2 moved forward). The note
   works out the correlation at the chosen shift over the dates shown, and for the months before and from 2017 when both have 24 months
   (8 Dec 2026, no shift: −0.05 overall, +0.37 to 2016, −0.27 since). Never a typed lead or a signal.
+- **Federal interest bill** (Design plan 10, Step 2, built as Design plan 11, Step A; `us_int`, wide, MAX from 1959, last card of
+  Public finances): federal interest payments in the national accounts (`US_INT_PAY` = FRED A091RC1Q027SBEA, annual rate) as % of GDP
+  or of federal current receipts (`US_FED_RCPT` = FGRECPT), with interest ÷ debt held by the public (`pubfIntRate`) on the right axis.
+  The national accounts count interest paid to federal employees' pension funds and interest imputed on their underfunding, which the
+  budget nets out: the ratio runs above the average rate on Treasury securities, so it is named as the ratio, never "the rate paid",
+  and the note says to read its moves, not its level. The sub-tab's five tiles (`pubfTiles`, pushed onto `EXTRA_HOOKS.us` in `init`):
+  Interest bill (% GDP) · Interest ÷ revenue · Debt held by public · Deficit, 12M · Foreign-held share, each dated by its own quarter.
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

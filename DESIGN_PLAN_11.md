@@ -363,3 +363,12 @@ in `derived.json`, beside `GOLD_IMF`. The card is half width after "Gold vs the 
 2,040px. Correlation of M2 growth with gold's change on a year, 2009–2026, as the note works it out: −0.05 with no shift (+0.37 for
 2009–2016, −0.27 from 2017); at 6 months 0.02 (+0.62, −0.40); at 12 months −0.01 (+0.61, −0.47). Design check, search check (94 of 94)
 and click check (Markets) passed.
+
+**Step A (8 Dec 2026).** Built as Design plan 10 described, with one change of name: BEA's interest payments (A091RC1Q027SBEA) also
+count interest the Treasury pays federal employees' pension funds and interest imputed on those plans' underfunding (BEA NIPA
+handbook, chapter 14; CBO's primer on the NIPA projections), which the budget nets out. So interest ÷ debt held by the public runs
+above the average rate on Treasury securities (about 11% in 1970, when Treasury rates were about 7%). The right axis is labelled as
+that ratio, not "the average rate paid", and the note says to read its moves, not its level. Q3 2026: interest 4.0% of GDP (highest
+since Q4 2025; record 5.0% in Q1 1991), 21.8% of current receipts; ratio 4.04% in Q2 2026. Tiles: Interest bill (% GDP), Interest ÷
+revenue, Debt held by public, Deficit 12M, Foreign-held share. Public finances: 1,659px. Design check, search check (95 of 95) and
+click check (US) passed.

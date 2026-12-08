@@ -350,6 +350,9 @@ FRED = [
     ("US_DEBT_GDP", "GFDEGDQ188S", "Total federal debt, % of GDP", "Macro · Fiscal", "level", "% of GDP", MACRO_START),
     ("UST30Y_LONG", "GS30",        "UST 30Y yield, monthly average", "Rates · US", "yield", "%", "1977-01-01"),
     ("US_DEFICIT_M", "MTSDS133FMS", "Federal surplus or deficit, monthly", "Macro · Fiscal", "level", "USD mn", "1980-01-01"),
+    # Design plan 10, Step 2 (Design plan 11, Step A): federal interest payments and current receipts in the national accounts, annual rates
+    ("US_INT_PAY",  "A091RC1Q027SBEA", "Federal interest payments (national accounts, annual rate)", "Macro · Fiscal", "level", "USD bn", MACRO_START),
+    ("US_FED_RCPT", "FGRECPT",     "Federal current receipts (national accounts, annual rate)", "Macro · Fiscal", "level", "USD bn", MACRO_START),
     ("FT_EMP",      "LNS12500000", "Full-time employment",        "Macro · Labour", "level", "k", MACRO_START),
     ("JOLTS",       "JTSJOL",      "Job openings (JOLTS)",        "Macro · Labour", "level", "k", "2000-01-01"),
     ("QUITS",       "JTSQUR",      "Quits rate (JOLTS)",          "Macro · Labour", "level", "%", "2000-01-01"),
