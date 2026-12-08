@@ -1,8 +1,7 @@
 # Design plan 11: twelve charts, one at a time, and the rest of Design plan 10
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
-reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3, 4, 5, 7, 8, 9, 10 and 12, all nine (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
+reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built: Step 0, charts 1, 3, 4, 5, 7, 8, 9, 10 and 12, and Steps A to D (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
 steps are built in order without a stop between them.**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also

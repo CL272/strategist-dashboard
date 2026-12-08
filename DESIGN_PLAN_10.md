@@ -1,7 +1,8 @@
 # Design plan 10: charts from a YouTube research channel, and the ringgit interbank rate back to 2015
 
-**Status (7 Dec 2026): approved by the owner ("go with the defaults": all six decisions as recommended). Step 1 built the same
-day; see "As built" at the end. Steps 2 to 5 not built yet.**
+**Status (8 Dec 2026): approved by the owner ("go with the defaults": all six decisions as recommended). Step 1 built on 7 Dec
+2026 (see "As built" at the end); Steps 2 to 5 built on 8 Dec 2026 inside Design plan 11 (charts 5, 9 and 10, Steps A to D; see its
+"As built").**
 Written after the owner asked for two things: go through a market-research channel on YouTube and "see if there is any
 useful chart you can utilise from there", to be built by Opus afterwards; and "add the historical data for KLIBOR 3M over
 the past 5 years using BNM API if there is". `CLAUDE.md` rules still apply.

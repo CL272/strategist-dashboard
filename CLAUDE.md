@@ -2,17 +2,18 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 11** (`DESIGN_PLAN_11.md`, approved 7 Dec 2026 with the defaults): the owner's twelve charts (three already existed and
-were skipped) and the rest of Design plan 10, built **one chart at a time with a stop for the owner's go-ahead after each**. The
-owner's rules for these cards: free public sources checked before any code; a source that is missing, stopped or cut short is
-reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
-where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
-reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0 and all nine charts to build: 1, 3, 4, 5, 7, 8, 9, 10 and 12 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
-order without a stop between them).
+**Design plan 11** (`DESIGN_PLAN_11.md`, approved 7 Dec 2026 with the defaults; built 7–8 Dec 2026, one commit each): the owner's
+twelve charts (three already existed and were skipped: recession probability, financial conditions, profits) and the rest of
+Design plan 10. Built: Step 0, charts 1, 3, 4, 5, 7, 8, 9, 10 and 12, then Steps A (interest bill), B (Playbook event, Lead-lag
+pairs), C (Look-alikes) and D (these notes); one stop for the owner's go-ahead after each chart up to chart 7, then "Go for the
+rest". Its rules now stand for every card built from an outside chart idea (see "Cards from outside chart ideas" below); the lead
+slider is the `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is reset to 0 on
+every visit and never stored or put in the link.
 
-**Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
-from Bank Negara's open data portal, and the interbank refill); Step 2 (US public finances) was built as Design plan 11's charts 9 and 10 and its Step A; Step 4 was built as Design plan 11's Step B and Step 3 (Look-alikes) as its Step C; Step 5 is its Step D. Its rules so far are in the list below.
+**Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults; all five steps built): Step 1 on 7 Dec 2026 (the
+KLIBOR fixing from Bank Negara's open data portal, and the interbank refill); the rest on 8 Dec 2026 inside Design plan 11: Step 2
+(US public finances) as its charts 9 and 10 and Step A, Step 4 as chart 5 and Step B, Step 3 (Look-alikes) as Step C, Step 5 as
+Step D. Its rules are folded into the list below.
 
 **Design plan 9** (`DESIGN_PLAN_9.md`, approved and built 1 Dec 2026, Steps 1 to 4, one commit each): "Silver miners vs chip
 stocks" on AI → Chip cycle and a "Global cycle composite" on Regime & Leading → Global business cycle, both close copies of
@@ -510,9 +511,19 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Licensed or private data: never scraped or shown**: S&P Global PMIs; Robinhood, JPMorgan and Vanda retail-flow data; the
   Redbook index; the Conference Board's consumer confidence index and its party split; Bloomberg's own indices and its
   excess-liquidity series; forward earnings; China's daily property sales, developers' sales, land sales and developer bond
-  prices (Wind, CRIC, CREIS); TrendForce / DRAMeXchange memory prices; banks' proprietary cycle indicators and analysts'
+  prices (Wind, CRIC, CREIS); TrendForce / DRAMeXchange memory prices; anything from the video channel reviewed in Design plan 10 (its
+  frames, figures or data terminal); banks' proprietary cycle indicators and analysts'
   earnings revisions (Design plan 9 rebuilds the idea from public parts). Where a free equivalent exists, the dashboard shows
   that and says what it is.
+- **Cards from outside chart ideas** (videos, brokers' or banks' exhibits; the owner's rules of Design plan 11, standing): say first
+  which ideas the dashboard already shows and skip them; free, public sources only, each series or endpoint seen to return data
+  before any chart code is written (and, for a new host, seen to answer from GitHub's servers on the first run); a series that is
+  unavailable, discontinued or cut short is reported and that chart stops or shows only what exists: no filling forward, no
+  interpolation, no stand-in series, and a month never published stays a gap (the 30-year yield's 2002–2006 hole, US CPI's
+  October 2025); no lead typed into a chart: where a lead may help, the `shift` slider starting at 0, with the correlation at the
+  chosen shift worked out live; if it cannot be built, say "can't" and why, no workarounds; the underlying series only, never the
+  source's fitted overlays (Look-alikes draws overlays only with their measured record leading the note); never the channel's,
+  broker's or bank's name, images, figures or wording, and never their series.
 - The repository and site are public. Everything the owner writes (watchlist, saved portfolios, signal watch and dismiss,
   structured notes) goes through `pstore()`, which is the **private vault**
   (`docs/vault.js`) once it is set up: AES-256-GCM with a key derived from the owner's passphrase (PBKDF2-SHA-256,
