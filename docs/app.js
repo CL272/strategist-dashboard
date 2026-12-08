@@ -147,6 +147,16 @@ function makeCard(parent, o) {
   // a second toggle (seg2, e.g. "As measured / Lead +7m" beside a "vs" picker) sits with the first as one compact group
   if (o.seg && o.seg2) { c.seg2El = segEl(o.seg2); tools.append(el('div', { class: 'tool-row' }, segEl(o.seg), c.seg2El)); }
   else if (o.seg) tools.append(segEl(o.seg));
+  // Design plan 11 (owner's rule, 7 Dec 2026): no typed lead. Where a lead may help, a slider moves the first series forward by whole
+  // months; it starts at 0 on every visit and is neither stored nor put in the link
+  if (o.shift) {
+    const sh = o.shift, lab = el('span', { class: 'shift-lab', text: 'Shift: 0 months' });
+    state[sh.key] = 0;
+    const inp = el('input', { type: 'range', min: 0, max: sh.max || 24, step: 1, value: 0, 'aria-label': sh.label || 'Move the first series forward, months' });
+    inp.addEventListener('input', () => { state[sh.key] = +inp.value; lab.textContent = `Shift: ${inp.value} month${inp.value === '1' ? '' : 's'}`; c.render(); });
+    c.shiftEl = inp;
+    tools.append(el('label', { class: 'shift-ctl', title: sh.label || '' }, lab, inp));
+  }
   // rarely used tools live in one "⋯" menu; toggles stay visible in .card-tools
   c.yBtn = el('button', { class: 'menu-item', type: 'button', text: '↕ Y-axis range…', title: 'Y-axis: drag the axis numbers on the chart up or down to stretch or squeeze the scale (Shift-drag slides it, Ctrl + mouse wheel zooms, double-click resets; ↕ Auto in the header undoes it). Click here for exact values', onclick: () => { closePops(); toggleYPanel(c); } });
   c.menuEl = el('div', { class: 'card-menu pop', hidden: true, role: 'menu' }, c.yBtn,
@@ -5918,6 +5928,7 @@ function buildWeekly() {
     el('span', { class: 'muted small', text: 'One A4 page. Built from this dashboard’s data: facts only.' })),
     el('article', { class: 'wb', id: 'wkPage' }));
 }
+const WK_CAL_ROWS = 11;   // the Weekly brief's week-ahead list: event rows plus day headings
 function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-brief.html)
   const sel = $('#wkSel'), latest = lastFriday(state.latest);
   if (!sel.options.length) for (let k = 0; k < 12; k++) { const t = latest - k * 7 * DAY; sel.append(el('option', { value: t, text: `Fri ${dShort(t)} ${new Date(t).getUTCFullYear()}` + (k === 0 ? ' (latest)' : '') })); }
@@ -5964,7 +5975,7 @@ function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-b
   }
   tbl.append(tb);
   left.append(el('h3', { text: 'Cross-asset scoreboard' }), tbl,
-    el('p', { class: 'muted small wb-note', text: 'Local currency; yields and spreads in bp; VIX in points. 1W = Friday to Friday. Tinted = a move of 2σ or more for that asset.' }));
+    el('p', { class: 'muted small wb-note', text: 'Local currency; yields, spreads in bp; VIX in points; 1W = Fri to Fri; tint = a 2σ move.' }));
   txt.push('');
   // Asia focus
   const asia = wkAsia(end);
@@ -5998,16 +6009,19 @@ function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-b
     right.append(el('h3', { text: 'Signals to watch' }), ul);
     txt.push('SIGNALS TO WATCH (research prompts, not recommendations)', ...sw.map(g => '  ' + sigHeadline(g, sigById(g.signals[0]).best_h)), ...(ls ? ['  Leads: ' + ls] : []), '');
   }
-  // week ahead: at most eight key events after the Friday
+  // week ahead: at most eight key events after the Friday, and at most WK_CAL_ROWS list rows with the day headings (8 Dec 2026: a
+  // week whose events fell on four days made the brief 6px taller than its 1,500px cap)
   const ah = wkAhead(end);
-  const cal = el('ul', { class: 'rows cal' }); let day = null;
-  for (const { e, day: d } of ah.slice(0, 8)) {
-    if (d !== day) { day = d; cal.append(el('li', { class: 'day', text: dLong(d) })); }
+  const cal = el('ul', { class: 'rows cal' }); let day = null, nRows = 0, shown = 0;
+  for (const { e, day: d } of ah) {
+    if (shown >= 8 || nRows + (d !== day ? 2 : 1) > WK_CAL_ROWS) break;
+    if (d !== day) { day = d; cal.append(el('li', { class: 'day', text: dLong(d) })); nRows++; }
+    nRows++; shown++;
     cal.append(el('li', {}, el('span', { class: 'm', text: (e.sgt || '').replace(' (+1 day)', '⁺¹') || '–' }), el('span', { class: 't', title: `${e.region}: ${e.name}` }, el('span', { class: 'm', text: e.region + ' · ' }), e.name),
       el('span', { class: 'm', text: e.prev ? `prev ${e.prev}` : e.end ? `${dShort(calSpan(e)[0])}–${dShort(calSpan(e)[1])}` : '' })));
   }
   right.append(el('h3', { text: 'Week ahead (SGT)' }), ah.length ? cal : el('p', { class: 'muted small', text: 'No calendar loaded.' }));
-  if (ah.length > 8) right.append(el('p', { class: 'muted small wb-note', text: `+${ah.length - 8} more on the Calendar page.` }));
+  if (ah.length > shown) right.append(el('p', { class: 'muted small wb-note', text: `+${ah.length - shown} more on the Calendar page.` }));
   txt.push('WEEK AHEAD (SGT)', ...ah.map(({ e, day: d }) => `  ${dLong(d)} ${e.sgt || ''} ${e.region}: ${e.name}${e.prev ? ` (prev ${e.prev})` : ''}`), '');
   page.append(el('footer', { class: 'wb-foot', text: 'Sources: Yahoo Finance, FRED (Federal Reserve, BLS, BEA, ICE BofA), US Treasury, Bank Negara Malaysia, MAS/SingStat, DOSM, RBA, Bank of Japan, OECD, CBOT fed funds futures. Generated from public data by the Strategist Dashboard; facts only, not investment advice.' }));
   state.weekText = txt.join('\n');
@@ -6258,6 +6272,39 @@ function renderCbSpread(c, k) {
   setNote(c, (st && st.spread ? `${bTxt}${C.gShort} now ${bp(st.spread.v)}${gov ? '' : `, normal ${bp(st.avg)}`}: ${st.read.toLowerCase()} (±${CB_DEAD}bp band).${chk} Normal premium: ${nm.how}. A market-rate read, not OIS pricing or a probability.` : bTxt));
   setSource(c, C.src + (bill ? '; Bank Negara Malaysia API (gov-sec-yield: Malaysian Treasury Bills, indicative)' : ''));
 }
+// Design plan 11, chart 3 (owner's request, 7 Dec 2026): the share of central banks whose last move was a cut (BIS policy rates, built
+// in pipeline/cbwatch.py, cb_breadth) against the ISM manufacturing index the dashboard already uses. The slider moves the share
+// forward; the note gives the correlation at that shift over the dates shown. No lead is typed or tested here.
+function renderCbBreadth(c) {
+  ismPrep();
+  if (!has('CB_CUT_SHARE')) return setEmpty(c, 'The BIS policy-rate breadth arrives with the next data refresh.');
+  const k = +state.cbShift || 0, A = S.CB_CUT_SHARE, I = has('ISM_PMI') ? S.ISM_PMI : null;
+  const lead = k ? { t: A.t.map(t => addMonths(t, k)), v: A.v, _src: A } : A, xmax = k ? addMonths(state.to, k) : state.to;
+  const nameA = k ? `Central banks cutting, moved forward ${k} month${k > 1 ? 's' : ''}` : 'Central banks whose last move was a cut';
+  if (I) {
+    drawPair(c, { name: nameA, data: pts(lead, state.from, xmax) }, { name: 'ISM manufacturing PMI', data: pts(I, state.from, state.to) },
+      { fmtA: v => fmtNum(v, 0) + '%', fmtB: v => fmtNum(v, 1), axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) });
+    c.inst.setOption({ yAxis: [{ min: 0, max: 100 }, {}], series: [{}, { markLine: { silent: true, symbol: 'none', lineStyle: { color: col(1), type: 'dashed', width: 1, opacity: 0.7 },
+      label: { formatter: '50', color: col(1), fontSize: 11, position: 'insideStartTop' }, data: [{ yAxis: 50 }] } }], ...(k ? { xAxis: c.pairMode === 'stack' ? [{ max: xmax }, { max: xmax }] : { max: xmax } } : {}) });
+  } else drawLines(c, [{ name: nameA, data: pts(lead, state.from, xmax) }], { fmt: v => fmtNum(v, 0) + '%', axisFmt: v => fmtNum(v, 0) + '%' });
+  const meta = A.meta || {}, L = asOf(A, state.latest), n = L ? asOf(S.CB_CUT_N, L.t) : null;
+  const inR = A.t.map((t, i) => [t, A.v[i]]).filter(([t, v]) => t >= state.from && t <= state.to && v != null);
+  const hi = inR.reduce((m, x) => x[1] > m[1] ? x : m, [0, -1]), lo = inR.reduce((m, x) => x[1] < m[1] ? x : m, [0, 101]);
+  let r = null, np = 0;
+  if (I) {   // share at t against the ISM at t + k, months both have, ISM months inside the range shown
+    const im = new Map(I.t.map((t, i) => [t, I.v[i]])), xs = [], ys = [];
+    A.t.forEach((t, i) => { const u = addMonths(t, k); if (u < state.from || u > state.to || A.v[i] == null) return; const y = im.get(u); if (y == null) return; xs.push(A.v[i]); ys.push(y); });
+    np = xs.length; r = np >= 24 ? pearson(xs, ys) : null;
+  }
+  const nx = meta.next;
+  setNote(c, `In ${monthLab(L.t)}, ${fmtNum(L.v, 0)}% of the ${n ? fmtNum(n.v, 0) : ''} central banks that reported had cut at their most recent move`
+    + (inR.length > 12 ? `; over the range shown the share ran from ${fmtNum(lo[1], 0)}% (${monthLab(lo[0])}) to ${fmtNum(hi[1], 0)}% (${monthLab(hi[0])}).` : '.')
+    + (I ? ` ${k ? `With the share moved forward ${k} month${k > 1 ? 's' : ''}, its` : 'Its'} correlation with the ISM over the dates shown is ${r == null ? 'not measurable (too few months)' : fmtNum(r, 2)}${r == null ? '' : ` (${np} months)`}. ` : ' ')
+    + `${meta.rule || ''} `
+    + (nx ? `${monthLab(addMonths(L.t, 1))} is not shown yet: ${nx.reported} of the ${nx.of} banks still reporting have published it. ` : '')
+    + 'The slider moves the share forward by whole months to compare it with the ISM later on; it starts at 0 and nothing is assumed about a lead. A count of decisions, not a forecast.');
+  setSource(c, 'BIS central bank policy rates (WS_CBPOL, monthly); ISM manufacturing PMI (OECD balance form via FRED, BSCICP02USM460S); calculated');
+}
 function renderCbInfo(c, k) {
   const b = htmlBody(c), C = CBS[k], st = cbStats(k);
   c.titleEl.textContent = `${C.short}: decisions`;
@@ -6286,6 +6333,9 @@ function buildCbWatch() {
   makeCard(g, { key: 'cb_table', range: false, title: 'Policy monitor', wide: true, sub: 'Where each central bank stands and what markets price next.', render: renderCbTable });
   makeCard(g, { key: 'cb_rates', title: 'Policy rates', defaultRange: '5Y', render: renderCbRates });
   makeCard(g, { key: 'cb_real', title: 'Real policy rates', defaultRange: '5Y', render: renderCbReal });
+  makeCard(g, { key: 'cb_breadth', title: 'Central banks cutting vs ISM', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1995, 0, 1),   // Design plan 11, chart 3
+    shift: { key: 'cbShift', max: 24, label: 'Move the share of central banks cutting forward by whole months (starts at 0 each visit)' },
+    kw: ['easing breadth', 'rate cuts', 'global easing', 'central banks cutting', 'policy rate breadth', 'bis policy rates'], render: renderCbBreadth });
   for (const k of Object.keys(CBS)) {
     makeCard(g, { key: `cb_path_${k}`, range: false, title: `${CBS[k].name}: policy rate and what markets imply`, wide: true, render: c => renderCbPath(c, k) });
     makeCard(g, { key: `cb_spread_${k}`, title: CBS[k].gaugeLab, defaultRange: '3Y', render: c => renderCbSpread(c, k) });
@@ -6295,7 +6345,7 @@ function buildCbWatch() {
 }
 const cbFedSub = () => (SUBTABS.cbwatch[state.sub.cbwatch || 0][2] || '') === 'Fed';
 function renderCbWatch() { cbKpis(); if (cbFedSub()) fpKpis();
-  ['cb_table', 'cb_rates', 'cb_real', ...Object.keys(CBS).flatMap(k => [`cb_path_${k}`, `cb_spread_${k}`, `cb_info_${k}`]), 'fp_path', 'fp_years', 'fp_table', 'fp_bars', 'fp_hist', 'fp_2y'].forEach(k => cards[k].render()); }
+  ['cb_table', 'cb_rates', 'cb_real', 'cb_breadth', ...Object.keys(CBS).flatMap(k => [`cb_path_${k}`, `cb_spread_${k}`, `cb_info_${k}`]), 'fp_path', 'fp_years', 'fp_table', 'fp_bars', 'fp_hist', 'fp_2y'].forEach(k => cards[k].render()); }
 
 // ------------------------------------------------------------------ FED PATH vs MARKET PRICING
 let FP = null;
@@ -6610,7 +6660,7 @@ const SUBTABS = {
   liquidity: [['Fed & reserves', ['netliq', 'comp', 'fund', 'scarcity', 'hf_basis', 'gcb']], ['Credit, money & rates', ['credit', 'nfci', 'm2', 'rates']]],
   alloc: [['Portfolio', ['#poBar', '#poKpis', '#poChanges', 'idea_model', 'po_side', 'idea_modelchart', 'po_src', 'idea_stress']]],   // Design plan 4 (was "Model portfolio"); Design plan 6 folded "Add a fund" in
   markets: [['Performance', ['rebased', 'yields', '#perfCard']], ['Breadth & trend', ['#brKpis', '#sa_mkt_br', 'br_cross', 'br_ew', 'tr_table', 'rs_table', 'rs_chart']], ['Seasonality', ['sea_chart', 'sea_path', 'sea_table']], ['Commodities', ['#sa_mkt_cm', 'cm_rebased', 'cm_curve', 'cm_table']]],
-  cbwatch: [['Policy monitor', ['cb_table', 'cb_rates', 'cb_real']],
+  cbwatch: [['Policy monitor', ['cb_table', 'cb_rates', 'cb_real', 'cb_breadth']],
     ['Path vs dots', ['fp_path', 'fp_years'], 'Fed'], ['By meeting', ['fp_table', 'fp_bars'], 'Fed'], ['Pricing history', ['fp_hist', 'fp_2y'], 'Fed'],
     ...Object.keys(CBS).map(k => [CBS[k].sub, [`cb_path_${k}`, `cb_spread_${k}`, `cb_info_${k}`], 'Asia & Europe'])],
   regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],

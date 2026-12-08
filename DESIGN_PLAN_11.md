@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-chart 1 (see "As built" at the end).**
+charts 1 and 3 (see "As built" at the end).**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
 reviews Step 1 of Design plan 10 as Opus built it. `CLAUDE.md` rules still apply.
@@ -299,3 +299,14 @@ Treasury exposure $2.36tn (+2.9% on a year), short $1.50tn (−7.6%), repo borro
 their Q1 2013 levels. Reserves are 9.0% of GDP, between the 10% and 8% rules. Design check, search check (86 of 86) and
 click check (Liquidity, Central banks) passed.
 
+**Chart 3 (8 Dec 2026).** Built as designed. BIS file: 49 banks; the share starts in Nov 1951 (the month 10 banks had moved)
+and the card shows it from 1995. The completeness rule needed one refinement the plan did not spell out: it compares a month's
+reporters with the banks *still reporting* (a bank silent for more than six months, such as Argentina since Jun 2025, is not
+waited for); comparing with three months earlier, as first written, would have hidden Jan 1999, when eight euro members
+stopped and the euro area started. October 2026 is the last full month: 50% of 36 banks had cut at their last move; November
+has 26 of 38. The lead slider is a new `makeCard` option (`shift`), reset to 0 each visit and not in the link. Correlation with
+the ISM over 1995–2026, as the note works it out: 0.06 with no shift, 0.34 at 3 months, 0.53 at 6, 0.61 at 9 and 12, 0.40 at 18.
+**Also fixed, outside the chart**: the Weekly brief measured 1,506px (cap 1,500) on the live site with this week's data, before
+any chart 3 change: its week ahead had eight events on four days. The list now stops at 11 rows counting the day headings
+(`WK_CAL_ROWS`), and the scoreboard note fits one line: 1,482px. Design check, search check (87 of 87) and click check
+(Central banks, Weekly brief) passed.

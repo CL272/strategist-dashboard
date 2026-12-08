@@ -1315,3 +1315,10 @@ table.po-cmp-t th { white-space: nowrap; max-width: 120px; overflow: hidden; tex
 /* ===== Design plan 8, Step 5: words left, numbers right (alignTables marks text columns with class l) ===== */
 table th.l.l, table td.l.l { text-align: left; }   /* doubled class: wins over table-specific number rules (e.g. a last column set right) */
 table th.l.la, table td.l.la { white-space: nowrap; min-width: 0; max-width: none; overflow-wrap: normal; }   /* the column keeps its width: heights do not change */
+
+/* Design plan 11: a lead slider in a card's tool row (starts at 0; moves the first series forward by whole months) */
+.shift-ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.shift-ctl input[type=range] { width: 110px; accent-color: var(--navy, #1f3a68); margin: 0; }
+.shift-lab { min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .shift-ctl input[type=range] { width: 80px; } .shift-lab { min-width: 0; } }
+

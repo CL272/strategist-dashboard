@@ -6,7 +6,9 @@ The owner cannot edit code; every change is made here and published by GitHub Ac
 were skipped) and the rest of Design plan 10, built **one chart at a time with a stop for the owner's go-ahead after each**. The
 owner's rules for these cards: free public sources checked before any code; a source that is missing, stopped or cut short is
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
-where a lead may help); the series themselves, never a video's fitted overlays. Built so far: Step 0, chart 1.
+where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
+reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
+far: Step 0, charts 1 and 3.
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
 from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
@@ -81,7 +83,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Headlines) written as quiet lists (`.rows`); Talking points fold into a bar at the foot. At most 1,350px at 1440 and 1280.
 - **Weekly brief** (Design plan 2): masthead, the same `weekLine`, three takeaways, five tiles, a 25-row scoreboard (`WK_ROWS`,
   numbers in colour, a faint tint only on a 2σ week) beside Asia focus, unusual moves, signals and the week ahead. At most
-  1,500px on screen and exactly one A4 page in print (the design check prints it).
+  1,500px on screen and exactly one A4 page in print (the design check prints it). The week ahead shows at most eight events
+  and at most `WK_CAL_ROWS` (11) list rows counting the day headings, so a week whose events fall on many days stays inside the cap.
 - **Say each thing once on a page**: a fact lives in one card; other places link to it (What changed leaves market moves to
   What moved; the stress composite is in the tile, the gauges in the card).
 - **No lone half-width card** (`layoutLone` widens it for that view; design check `lone`), and every sub-tab ends with a
@@ -240,6 +243,15 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   the basis trade: the filings do not split it. "Reserve scarcity" draws thin rules at 10% and 8% of GDP on the reserves line
   (`RES_GDP_LINES`, owner's request) beside the 10–11% band. The Liquidity page renders a fixed list of its cards: add new
   ones to it (`renderLiquidity`).
+- **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
+  `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
+  of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that
+  reported the month whose most recent change was a cut; a bank counts once it has moved; from the month 10 banks qualify) and
+  `CB_CUT_N`, with the rule and the first unpublished month (`meta.next`: reported of still reporting) on `CB_CUT_SHARE.meta`. A month
+  is published only when `CB_FULL` (90%) of the banks still reporting have reported it; a bank silent for more than `CB_STOPPED`
+  (6) months has stopped. Drawn from 1995 against `ISM_PMI` (with its 50 line), with the lead slider (`state.cbShift`, 0 to 24):
+  the note gives the correlation at the chosen shift over the dates shown, worked out live (on 8 Dec 2026: 0.06 at 0, 0.61 at
+  9–12 months, 1995–2026). Never a typed lead or a signal. The Central banks page renders a fixed list of cards: add new ones to it.
 - **KLIBOR** (Design plan 10, Step 1; owner's request 7 Dec 2026): `bnm_klibor` in `pipeline/cbwatch.py` reads Bank Negara's open
   data portal (`data.bnm.gov.my/dataset/klibor_daily.csv`, every business day from 3 Jan 2005, the whole file each run) into
   `MY_KLIBOR_1M/3M/6M` (the 2M, 9M and 12M tenors stopped; 12M on 4 Jan 2023: not used). The API's interbank rates (`MY_IB_*`) are

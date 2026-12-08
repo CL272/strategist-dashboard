@@ -6,6 +6,7 @@ probabilities.
 
   BNM  interbank rates (overnight to 6 months)      Bank Negara Malaysia API, interest-rate?product=interbank
        KLIBOR fixing (1, 3, 6 months)                Bank Negara open data portal, data.bnm.gov.my (klibor_daily)
+  All  share of central banks whose last move was a cut   BIS policy rates (WS_CBPOL, monthly, every bank in the set)
        Monthly Statistical Bulletin (msb): reserves, non-resident holdings of ringgit debt, federal finance, MGS by tenor
   RBA  bank bills (1, 3, 6 months), 3Y bond         RBA tables F1 (daily) and F2 (daily)
   ECB  deposit facility rate; instantaneous forwards (3M, 6M, 1Y, 2Y) on the AAA government curve
@@ -173,6 +174,61 @@ def bnm_klibor() -> dict[str, pd.Series]:
         s3 = out.get("MY_KLIBOR_3M")
         print(f"  KLIBOR: {len(out)} tenors" + (f", 3M from {s3.index[0]:%d %b %Y} to {s3.index[-1]:%d %b %Y}" if s3 is not None else ""))
     return out
+
+
+# Design plan 11, chart 3 (owner's request, 7 Dec 2026): of the central banks that reported a month, the share whose most recent change
+# in the policy rate was a cut. BIS central bank policy rates, monthly, end of period: 49 banks in the file (the euro members count
+# one by one until 1998 and as the euro area from 1999). A bank counts once it has made one change. The latest months are
+# incomplete (each bank reports with its own delay), so a month is published only when at least CB_FULL of the banks still
+# reporting have reported it; a bank whose last figure is more than CB_STOPPED months older than the file's last month has
+# stopped (Argentina after Jun 2025, Croatia after joining the euro) and is not waited for.
+BIS_CBPOL = "https://stats.bis.org/api/v1/data/WS_CBPOL/M../all"
+CB_FULL, CB_STOPPED, CB_MIN_BANKS = 0.9, 6, 10
+CB_RULE = ("Of the central banks that reported a policy rate for the month (BIS, monthly, end of period), the share whose most recent "
+           "change was a cut. A bank counts once it has made one change; euro members count one by one until 1998 and as the euro "
+           f"area from 1999. A month is shown only when at least {CB_FULL:.0%} of the banks still reporting have reported it.")
+
+
+def cb_breadth() -> tuple[pd.Series, pd.Series, dict] | None:
+    r = get(BIS_CBPOL, params={"format": "csv", "detail": "dataonly"}, tries=2)
+    if r is None:
+        return None
+    df = pd.read_csv(io.StringIO(r.text))
+    if not {"REF_AREA", "TIME_PERIOD", "OBS_VALUE"} <= set(df.columns):
+        return None
+    df = df.dropna(subset=["OBS_VALUE"])
+    df["m"] = pd.PeriodIndex(df["TIME_PERIOD"].astype(str), freq="M")
+    ser = {a: dict(zip(g["m"], g["OBS_VALUE"].astype(float))) for a, g in df.groupby("REF_AREA")}
+    first = {a: min(s) for a, s in ser.items()}
+    last = {a: max(s) for a, s in ser.items()}
+    end = max(last.values())
+    months = pd.period_range(min(first.values()), end, freq="M")
+    side, prev, share, count, full = {}, {}, {}, {}, {}
+    for m in months:
+        for a, s in ser.items():
+            if m in s:
+                v = s[m]
+                if a in prev and abs(v - prev[a]) > 1e-9:
+                    side[a] = -1 if v < prev[a] else 1
+                prev[a] = v
+        reported = [a for a in ser if m in ser[a]]
+        active = [a for a in ser if first[a] <= m and (last[a] >= m or (end - last[a]).n <= CB_STOPPED)]
+        known = [a for a in reported if a in side]
+        full[m] = (len(reported), len(active))
+        if len(known) >= CB_MIN_BANKS:
+            share[m] = 100.0 * sum(side[a] < 0 for a in known) / len(known)
+            count[m] = len(known)
+    while months.size and full[months[-1]][0] < CB_FULL * full[months[-1]][1]:   # drop the incomplete latest months
+        share.pop(months[-1], None), count.pop(months[-1], None)
+        months = months[:-1]
+    if not share:
+        return None
+    nxt = months[-1] + 1
+    nxt_n = full.get(nxt)
+    meta = {"rule": CB_RULE, "last_full": str(months[-1]), "banks_in_file": len(ser),
+            "next": {"month": str(nxt), "reported": nxt_n[0], "of": nxt_n[1]} if nxt_n else None}
+    to_ts = lambda d: pd.Series({p.to_timestamp(): v for p, v in d.items()}, dtype="float64").sort_index()
+    return to_ts(share), to_ts(count), meta
 
 
 # Malaysian Treasury bill yields (owner's request, 23 Nov 2026): Bank Negara's API, gov-sec-yield?date=YYYY-MM-DD
@@ -440,6 +496,18 @@ def build(status: dict) -> None:
         first = next(iter(series))
         if first in out:
             out[first]["msb_years"] = (msb_years or {}).get(t) or (old.get(first) or {}).get("msb_years", [])
+    try:   # Design plan 11, chart 3
+        br = cb_breadth()
+    except Exception as e:
+        print(f"  BIS policy rates failed ({type(e).__name__}); kept previous")
+        br = None
+    keep("CB_CUT_SHARE", br[0] if br else None, dict(label="Central banks whose last move was a cut", group="Rates · Global", kind="level", unit="%",
+                                                     source="BIS central bank policy rates (WS_CBPOL, monthly); calculated"))
+    keep("CB_CUT_N", br[1] if br else None, dict(label="Central banks counted (with a known last move)", group="Rates · Global", kind="level", unit="",
+                                                 source="BIS central bank policy rates (WS_CBPOL, monthly); calculated"))
+    if br and "CB_CUT_SHARE" in out:
+        out["CB_CUT_SHARE"]["meta"] = br[2]
+        print(f"  BIS breadth: {br[0].iloc[-1]:.0f}% of {br[1].iloc[-1]:.0f} banks cutting at their last move, {br[2]['last_full']}")
     import rba
     tables = {t: rba.rba_table(t) for t in ("f1", "f2")}
     for sid, t, code, label in RBA_SERIES:
