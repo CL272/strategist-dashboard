@@ -78,6 +78,8 @@ YAHOO = [
     ("IWM",      "IWM",       "US Small size (IWM)",  "Equities · US styles", "price", "USD"),
     ("DVY",      "DVY",       "US Dividend (DVY)",    "Equities · US styles", "price", "USD"),
     ("SPY",      "SPY",       "US market, with dividends (SPY)", "Equities · US styles", "price", "USD"),
+    # Design plan 11, chart 7 (owner's request, 7 Dec 2026): the Nasdaq 100 fund, adjusted closes (dividends in), for QQQ ÷ TLT
+    ("QQQ",      "QQQ",       "Nasdaq 100, with dividends (QQQ)", "Equities · US", "price", "USD"),
     # AI complex
     ("NVDA",     "NVDA",      "Nvidia",               "Equities · AI",        "price", "USD"),
     ("AVGO",     "AVGO",      "Broadcom",             "Equities · AI",        "price", "USD"),

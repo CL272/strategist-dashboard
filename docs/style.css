@@ -1321,4 +1321,5 @@ table th.l.la, table td.l.la { white-space: nowrap; min-width: 0; max-width: non
 .shift-ctl input[type=range] { width: 110px; accent-color: var(--navy, #1f3a68); margin: 0; }
 .shift-lab { min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .shift-ctl input[type=range] { width: 80px; } .shift-lab { min-width: 0; } }
-
+/* Design plan 11, chart 7: the 1-month / 3-month table under "Shares vs long Treasuries" stays compact */
+.ss-tbl table { max-width: 520px; }

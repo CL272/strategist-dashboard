@@ -8,7 +8,7 @@ owner's rules for these cards: free public sources checked before any code; a so
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
 where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
 reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0, charts 1, 3, 4 and 5.
+far: Step 0, charts 1, 3, 4, 5 and 7.
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
 from Bank Negara's open data portal, and the interbank refill); Steps 2 to 5 are not built yet. Its rules so far are in the list below.
@@ -252,6 +252,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `earliest`) against CPI, both % on a year (`yoyOf`), with NBER recession bands. The gap is three stacked, unlabelled series added
   after `drawLines` (`stackStrategy: 'all'`, because CPI went below zero in 2009; left out of the legend and tooltip): shaded in the
   earnings colour while wages rise faster, in the CPI colour while prices do. Never spliced onto the production-workers series.
+- **Shares vs long Treasuries** (Design plan 11, chart 7; `ss_ratio`, Regime & Leading → Market signals, half width beside "Canary
+  vs what it leads": `leads.js` pushes it after the canaries so the two pair and the sub-tab stays under 2,300px): SPY ÷ TLT and
+  QQQ ÷ TLT (`QQQ` added to `YAHOO`; Yahoo adjusted closes, so dividends and coupon payouts are in), each set to 100 at the start of
+  the range, with a small table of each ratio's change over the last 21 and 63 trading days (`SS_PAIRS`). The series only: no lead,
+  no signal.
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

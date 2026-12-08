@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3, 4 and 5 (see "As built" at the end).**
+charts 1, 3, 4, 5 and 7 (see "As built" at the end).**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
 reviews Step 1 of Design plan 10 as Opus built it. `CLAUDE.md` rules still apply.
@@ -324,3 +324,9 @@ from Q1 1997 to Q3 2026; 4.48% in Q3 2026, below the record 4.61% in Q2 2026; 3.
 Q4 2021 (the quarter-ends nearest the S&P 500 highs). Fed ÷ GDP: 2.28% in Q2 2026, below its record 2.64% in Q1 2000. October's
 FINRA figure is not drawn until Q4 GDP is out, and the note says so; the card is dated by the quarters drawn ("Data to Q3 2026").
 Design check, search check (89 of 89) and click check (US) passed.
+
+**Chart 7 (8 Dec 2026).** Built as designed, with one change of place: Market signals also holds the two canary cards that
+`leads.js` adds, so a full-width card made the sub-tab 2,342px (over 2,300). The card is half width and placed after the canaries,
+beside "Canary vs what it leads" (which sat alone): 1,890px. `QQQ` (Yahoo, Jan 2005 on) added to `YAHOO`; SPY and TLT were held as
+adjusted closes. Three months to 7 Dec 2026: SPY ÷ TLT −4.6%, QQQ ÷ TLT −8.1% (long Treasuries did better); one month: SPY ÷ TLT
+0.0%. Design check, search check (90 of 90) and click check (Regime & Leading) passed.

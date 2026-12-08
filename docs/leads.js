@@ -1023,7 +1023,7 @@ ASIA_LL.push(['LD_CLI_DIFF', 'level', 'EEM', 'yoy', 3], ['LB_KRW', 'yoy', 'KR_EX
 Object.assign(SHORT, { LD_CLI_DIFF: 'Leading-index breadth', LB_KRW: 'Korean won', LD_ASIA_PULSE: 'Asian trade pulse', MY_EXP_EE: 'Malaysia electronics exports', EEM: 'EM equities' });
 { const R = SUBTABS.regime, i = R.findIndex(x => x[0] === 'Indicators'); R.splice(i < 0 ? R.length : i, 0, ['Leading board', ['lb_table', 'lb_breadth', 'lb_changes'], 'Leading']);
   const g = R.findIndex(x => x[0] === 'Global business cycle'); R.splice(g + 1, 0, ['Global breadth & money', ['gl_diff', 'gl_money', 'gl_el', 'gl_table'], 'Leading']);
-  R.find(x => x[0] === 'Market signals')[1].push('can_table', 'can_chart'); }
+  R.find(x => x[0] === 'Market signals')[1].push('can_table', 'can_chart', 'ss_ratio'); }   // ss_ratio (Design plan 11, chart 7) pairs with can_chart
 SUBTABS.asia.push(['Trade pulse', ['#sa_asia_pulse', 'ax_pulse', 'ax_pulse_table', 'ax_krw']]);
 SUBTABS.cn.find(x => x[0] === 'Economy')[1].push('cn_credit');
 { const M = SUBTABS.my, i = M.findIndex(x => x[0] === 'Economy'); M.splice(i + 1, 0, ['Pulse', ['my_pulse', 'my_pay', 'my_cars', 'my_arrivals', 'my_ee']]); }

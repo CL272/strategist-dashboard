@@ -2254,6 +2254,32 @@ function renderCopperGold(c) {
   setNote(c, 'Copper (industrial demand) relative to gold (safety) is a market-based read on growth; it has historically tracked the 10Y yield. A rising ratio with flat yields hints yields may follow, and vice versa.');
   setSource(c, srcOf(['COPPER', 'GOLD', 'UST10Y']) + '; ratio calculated');
 }
+// Design plan 11, chart 7 (owner's request, 7 Dec 2026): the S&P 500 and Nasdaq 100 funds against the long Treasury fund, each ratio set to
+// 100 at the start of the range shown, with the change in each ratio over the last 1 and 3 months (21 and 63 trading days) in a small
+// table under the chart. Adjusted closes, so dividends and coupon payouts are in both sides. The series only; no lead, no signal.
+const SS_PAIRS = [['SPY', 'S&P 500 fund ÷ long Treasuries (SPY ÷ TLT)', 'SPY ÷ TLT'], ['QQQ', 'Nasdaq 100 fund ÷ long Treasuries (QQQ ÷ TLT)', 'QQQ ÷ TLT']];
+function renderSsRatio(c) {
+  const old = c.root.querySelector('.ss-tbl'); if (old) old.replaceChildren();
+  const R = SS_PAIRS.filter(([a]) => has(a, 'TLT')).map(([a, name, short]) => ({ a, name, short, s: combine(S[a], S.TLT, (x, y) => x / y, {}, DAY) })).filter(r => r.s.t.length);
+  if (!R.length) return setEmpty(c, 'The fund prices arrive with the next data refresh.');
+  drawLines(c, R.map(r => { const p = pts(r.s, state.from, state.to), b = p.length ? p[0][1] : 1; return { name: r.name, data: p.map(([t, v]) => [t, v / b * 100]) }; }),
+    { fmt: v => fmtNum(v, 1), axisFmt: v => fmtNum(v, 0), hlines: [{ y: 100, label: '100 = start of range' }], endLabels: false });
+  const ch = (s, k) => { const n = s.v.length - 1; return n >= k ? { v: (s.v[n] / s.v[n - k] - 1) * 100, from: s.t[n - k], to: s.t[n] } : null; };
+  const rows = R.map(r => ({ ...r, m1: ch(r.s, 21), m3: ch(r.s, 63) }));
+  let wrap = c.root.querySelector('.ss-tbl'); if (!wrap) { wrap = el('div', { class: 'table-wrap ss-tbl' }); c.root.insertBefore(wrap, c.noteEl); }
+  const pc = x => x == null ? '–' : Math.abs(x.v) < 0.05 ? '0.0%' : pctF1(x.v);
+  const cell = x => el('td', { class: 'num ' + (x == null || Math.abs(x.v) < 0.05 ? '' : x.v > 0 ? 'up' : 'dn'), text: pc(x), title: x ? `${nice(x.from)} to ${nice(x.to)}` : 'Not enough days yet' });
+  wrap.append(el('table', { class: 'perf' }, el('thead', {}, el('tr', {}, el('th', { class: 'l', text: 'Ratio (latest close)' }), el('th', { text: '1 month' }), el('th', { text: '3 months' }))),
+    el('tbody', {}, ...rows.map(r => el('tr', {}, el('td', { class: 'l', text: r.short }), cell(r.m1), cell(r.m3))))));
+  const who = xs => { const v = xs.filter(Boolean).map(x => x.v); return !v.length ? 'no comparison is possible yet' : v.every(a => a >= 0.05) ? 'shares did better than long Treasuries'
+    : v.every(a => a <= -0.05) ? 'long Treasuries did better than shares' : 'shares and long Treasuries were close or went different ways'; };
+  const L = Math.max(...rows.map(r => r.s.t[r.s.t.length - 1])), late = rows.filter(r => r.s.t[r.s.t.length - 1] < L);
+  setNote(c, `Over the last three months to ${nice(L)} ${who(rows.map(r => r.m3))} (${rows.map(r => `${r.short} ${pc(r.m3)}`).join(', ')}); over one month: ${rows.map(r => `${r.short} ${pc(r.m1)}`).join(', ')}`
+    + (late.length ? ` (${late.map(r => `${r.short} to ${nice(r.s.t[r.s.t.length - 1])}`).join(', ')})` : '') + '.'
+    + ' Each line is the fund’s price over the long Treasury fund’s (TLT, bonds of 20 years or more), both with dividends and coupon payouts reinvested (adjusted closes), set to 100 at the start of the range shown: a rising line means shares did better than long bonds, a falling one that long bonds did better. '
+    + 'The table gives the change in each ratio over the last 21 and 63 trading days (hover for the dates). The series only: no lead or signal is read from it.');
+  setSource(c, srcOf(['SPY', 'QQQ', 'TLT'].filter(id => has(id))) + '; ratios calculated');
+}
 function renderCycDef(c) {
   const r = ratioSeries(['XLY', 'XLI'], ['XLP', 'XLU']);
   if (!r || !has('SPX')) return setEmpty(c, 'Waiting for sector data (next daily run).');
@@ -2303,6 +2329,8 @@ function buildRegime() {
   makeCard(g, { key: 'cli', title: 'OECD leading indicators', wide: true, sub: 'Composite leading indicators for six economies: they tend to turn 6–9 months before activity. 100 = long-term trend.', render: renderCLI });
   makeCard(g, { key: 'cugold', title: 'Copper / gold ratio vs UST 10Y', render: renderCopperGold });
   makeCard(g, { key: 'cycdef', title: 'Cyclicals vs defensives', render: renderCycDef });
+  makeCard(g, { key: 'ss_ratio', title: 'Shares vs long Treasuries', defaultRange: '3Y', render: renderSsRatio,   // Design plan 11, chart 7 (beside "Canary vs what it leads": leads.js adds it to the sub-tab after the canaries)
+    kw: ['flight to safety', 'stocks vs bonds', 'spy tlt', 'qqq tlt', 'risk on risk off', 'equity bond ratio'] });
   g.append(el('h3', { class: 'section', text: 'Regime inputs and recession watch' }));
   const zcard = (key, title, prefix) => makeCard(g, { key, title, source: 'FRED', sub: 'z-scores against each input’s full history up to that month (capped at ±3). Grey = US recession.',
     render: c => { const ids = Object.keys(S).filter(k => k.startsWith(prefix)); if (!ids.length) return setEmpty(c, NO_FRED);
