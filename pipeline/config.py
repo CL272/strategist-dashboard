@@ -345,6 +345,11 @@ FRED = [
     ("US_DEBT_PUB", "FYGFGDQ188S", "Federal debt held by the public, % of GDP", "Macro · Fiscal", "level", "% of GDP", MACRO_START),
     ("US_DEBT_FGN", "HBFIGDQ188S", "Federal debt held by foreign and international investors, % of GDP", "Macro · Fiscal", "level", "% of GDP", MACRO_START),
     ("US_DEBT_FED", "FDHBFRBN",    "Federal debt held by the Federal Reserve banks", "Macro · Fiscal", "level", "USD bn", MACRO_START),
+    # Design plan 11, chart 10: total federal debt (quarterly, 1966), the 30-year yield as the Fed's monthly average of DGS30 (GS30, Feb 1977),
+    # and the Treasury's monthly surplus or deficit (Monthly Treasury Statement, Oct 1980)
+    ("US_DEBT_GDP", "GFDEGDQ188S", "Total federal debt, % of GDP", "Macro · Fiscal", "level", "% of GDP", MACRO_START),
+    ("UST30Y_LONG", "GS30",        "UST 30Y yield, monthly average", "Rates · US", "yield", "%", "1977-01-01"),
+    ("US_DEFICIT_M", "MTSDS133FMS", "Federal surplus or deficit, monthly", "Macro · Fiscal", "level", "USD mn", "1980-01-01"),
     ("FT_EMP",      "LNS12500000", "Full-time employment",        "Macro · Labour", "level", "k", MACRO_START),
     ("JOLTS",       "JTSJOL",      "Job openings (JOLTS)",        "Macro · Labour", "level", "k", "2000-01-01"),
     ("QUITS",       "JTSQUR",      "Quits rate (JOLTS)",          "Macro · Labour", "level", "%", "2000-01-01"),

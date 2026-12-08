@@ -8,7 +8,7 @@ owner's rules for these cards: free public sources checked before any code; a so
 reported and the chart stops (no filling forward, no interpolation, no stand-in series); no typed lead (a slider starting at 0
 where a lead may help: `makeCard` option `shift: { key, max, label }`, a "Shift: N months" range input in the tool row that is
 reset to 0 on every visit and never stored or put in the link); the series themselves, never a video's fitted overlays. Built so
-far: Step 0, charts 1, 3, 4, 5, 7, 8 and 9 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
+far: Step 0, charts 1, 3, 4, 5, 7, 8, 9 and 10 (the owner said "Go for the rest" on 8 Dec 2026: the remaining steps are built in
 order without a stop between them).
 
 **Design plan 10** (`DESIGN_PLAN_10.md`, approved 7 Dec 2026 with the defaults): Step 1 built the same day (the KLIBOR fixing
@@ -274,6 +274,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   (`meta.uk_with_islands`). By country of custody: never read as who owns the bonds. Views: Countries · Total · **By type**
   (FRED, quarterly from 1970: `US_DEBT_PUB` FYGFGDQ188S, `US_DEBT_FGN` HBFIGDQ188S, `US_DEBT_FED` FDHBFRBN ÷ GDP; everyone else is
   what is left; only quarters every part has). A card's `earliest` may be a function of its view (Countries from 2000, By type from 1970).
+- **Federal debt and the long yield** (Design plan 11, chart 10; `us_debt`, wide, MAX, Public finances): total federal debt, % of GDP
+  (`US_DEBT_GDP` = FRED GFDEGDQ188S, quarterly) against the 30-year yield as the Fed's monthly average of DGS30 (`UST30Y_LONG` = FRED
+  `GS30`, from Feb 1977; the daily `UST30Y` from 2005 is left alone), from 1977, no fit and no lead. FRED notes the 30-year series was
+  discontinued from 18 Feb 2002 to 9 Feb 2006 and the Treasury's own curve has no 30-year column then: Feb 2002 to Feb 2006 are not
+  drawn (`UST30_GAP`), and the note says so. Second view "Held by public · deficit": `US_DEBT_PUB` and the deficit over four quarters
+  (`US_DEFICIT_M` = MTSDS133FMS summed over the quarters' twelve months ÷ the average of those four quarters' GDP, `pubfDeficit`, a
+  deficit drawn positive), quarter-ends only: months after the last GDP quarter wait for it.
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

@@ -477,7 +477,7 @@ function buildProfits() {
 // file from Mar 2000 and the current 13-month table, archived), by country of custody, with a gap at each yearly survey break the
 // history file marks; the total; and, from FRED, debt held by the public split into foreign investors, the Federal Reserve and
 // everyone else, % of GDP.
-const PUBF_SUB = ['Public finances', ['us_holders'], 'Economy'];   // pushed last on the US page in init, after Profits
+const PUBF_SUB = ['Public finances', ['us_holders', 'us_debt'], 'Economy'];   // pushed last on the US page in init, after Profits
 state.usHoldView = 'countries';
 const TIC_LINES = [['TIC_JP', 'Japan'], ['TIC_UK', 'United Kingdom'], ['TIC_CN', 'China'], ['TIC_IN', 'India'], ['TIC_AE', 'United Arab Emirates']];
 function ticPts(id) {   // the series over the range shown, broken before each yearly survey break (figures either side are on different bases)
@@ -531,12 +531,61 @@ function renderUsHolders(c) {
     + 'Gaps mark the yearly survey breaks the Treasury marks (each June from 2002 to 2011, and December 2011): figures either side of a gap are on different survey bases. Total and By type are one click away.');
   setSource(c, 'US Treasury, TIC: major foreign holders of Treasury securities (mfhhis01, slt_table5)');
 }
+// Chart 10 (owner's request, 7 Dec 2026): total federal debt, % of GDP (quarterly), against the 30-year Treasury yield (the Fed's monthly
+// average of the daily yield), from 1977: two series, no fit, no lead. FRED notes the 30-year series was discontinued from 18 Feb 2002 to
+// 9 Feb 2006 and the Treasury's own curve has no 30-year column then, so those months are not drawn. Second view (Design plan 10, Step 2):
+// debt held by the public and the deficit over four quarters, as % of GDP over the same four quarters, on quarter-ends only.
+state.usDebtView = 'total';
+const UST30_GAP = [Date.UTC(2002, 1, 1), Date.UTC(2006, 1, 1)];   // months with any day in the discontinued period
+function pubfDeficit() {   // quarters: the surplus or deficit summed over the four quarters ÷ the average of those quarters' GDP (annual rates)
+  if (!has('US_DEFICIT_M', 'GDP')) return null;
+  const D = new Map(S.US_DEFICIT_M.t.map((t, i) => [t, S.US_DEFICIT_M.v[i]])), G = new Map(S.GDP.t.map((t, i) => [t, S.GDP.v[i]])), out = { id: 'US_DEFICIT_GDP', label: 'Federal deficit over four quarters, % of GDP', unit: '%', t: [], v: [] };
+  S.GDP.t.forEach(q => {
+    let sum = 0, gdp = 0;
+    for (let k = -9; k <= 2; k++) { const v = D.get(addMonths(q, k)); if (v == null) return; sum += v; }
+    for (let k = -9; k <= 0; k += 3) { const g = G.get(addMonths(q, k)); if (!g) return; gdp += g / 4; }
+    out.t.push(q); out.v.push(-sum / 1000 / gdp * 100);   // a deficit as a positive number
+  });
+  return out.t.length ? out : null;
+}
+function renderUsDebt(c) {
+  const ql = t => dateLab(t, 'q'), back = (s, t, m) => { const i = s.t.indexOf(addMonths(t, -m)); return i >= 0 ? s.v[i] : null; };
+  if (state.usDebtView === 'pub') {
+    const F = pubfDeficit(); if (!has('US_DEBT_PUB') || !F) return setEmpty(c, 'Debt held by the public and the monthly budget figures arrive with the next data refresh.');
+    drawPair(c, { name: 'Federal debt held by the public, % of GDP', data: pts(S.US_DEBT_PUB, state.from, state.to) },
+      { name: 'Deficit over four quarters, % of GDP (below 0: a surplus)', data: pts(F, state.from, state.to) },
+      { fmtA: v => fmtNum(v, 1) + '% of GDP', fmtB: v => fmtNum(v, 1) + '% of GDP', axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) + '%', zeroB: true });
+    const P = S.US_DEBT_PUB, pn = P.v.length - 1, fn = F.v.length - 1, m = S.US_DEFICIT_M, mL = m.t[m.t.length - 1], p10 = back(P, P.t[pn], 120), f10 = back(F, F.t[fn], 120);
+    setNote(c, `Federal debt held by the public was ${fmtNum(P.v[pn], 1)}% of GDP in ${ql(P.t[pn])}${p10 != null ? ` (${fmtNum(p10, 1)}% ten years earlier)` : ''}; `
+      + `the deficit over the four quarters to ${ql(F.t[fn])} was ${fmtNum(F.v[fn], 1)}% of GDP${f10 != null ? ` (${f10 >= 0 ? fmtNum(f10, 1) + '%' : 'a surplus of ' + fmtNum(-f10, 1) + '%'} ten years earlier)` : ''}. `
+      + 'Debt held by the public is federal debt outside the government’s own trust funds (it includes what the Federal Reserve holds). '
+      + 'The deficit is the Treasury’s monthly surplus or deficit (Monthly Treasury Statement) summed over four quarters, over GDP for the same four quarters (the average of their annual rates). '
+      + `Quarter-ends only, so no GDP figure is carried forward${addMonths(F.t[fn], 2) < mL ? `: the statement already runs to ${monthLab(mL)}, which appears once GDP for ${ql(addMonths(F.t[fn], 3))} is published.` : '.'}`);
+    return setSource(c, 'FRED: Treasury (FYGFGDQ188S debt held by the public; MTSDS133FMS Monthly Treasury Statement), BEA (GDP); calculated');
+  }
+  if (!has('US_DEBT_GDP', 'UST30Y_LONG')) return setEmpty(c, 'Federal debt and the long-run 30-year yield arrive with the next data refresh.');
+  const y30 = pts(S.UST30Y_LONG, state.from, state.to).map(([t, v]) => [t, t >= UST30_GAP[0] && t <= UST30_GAP[1] ? null : v]);
+  drawPair(c, { name: 'Total federal debt, % of GDP', data: pts(S.US_DEBT_GDP, state.from, state.to) }, { name: '30-year Treasury yield, monthly average', data: y30 },
+    { fmtA: v => fmtNum(v, 1) + '% of GDP', fmtB: v => fmtNum(v, 2) + '%', axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) + '%' });
+  const D = S.US_DEBT_GDP, Y = S.UST30Y_LONG, dn = D.v.length - 1, yn = Y.v.length - 1;
+  const ago = (s, t, yrs, f) => { const v = back(s, t, 12 * yrs), tt = addMonths(t, -12 * yrs); return v == null || (s === Y && tt >= UST30_GAP[0] && tt <= UST30_GAP[1]) ? null : `${f(v)} ${yrs === 10 ? 'ten' : 'twenty'} years earlier`; };
+  const dAgo = [10, 20].map(k => ago(D, D.t[dn], k, v => fmtNum(v, 1) + '%')).filter(Boolean), yAgo = [10, 20].map(k => ago(Y, Y.t[yn], k, v => fmtNum(v, 2) + '%')).filter(Boolean);
+  setNote(c, `Total federal debt was ${fmtNum(D.v[dn], 1)}% of GDP in ${ql(D.t[dn])}${dAgo.length ? ` (${dAgo.join(', ')})` : ''}; the 30-year Treasury yield averaged ${fmtNum(Y.v[yn], 2)}% in ${monthLab(Y.t[yn])}${yAgo.length ? ` (${yAgo.join(', ')})` : ''}. `
+    + 'Total federal debt includes what the government owes its own trust funds, such as Social Security; debt held by the public and the deficit are in the second view. '
+    + 'The yield is the Federal Reserve’s monthly average of the daily 30-year constant-maturity yield. FRED notes that series was discontinued from 18 February 2002 to 9 February 2006, and the Treasury’s own yield curve has no 30-year figure for those years, so the line is not drawn from February 2002 to February 2006. '
+    + 'Two series side by side: no fitted line and no lead.');
+  setSource(c, 'FRED: Treasury and BEA (GFDEGDQ188S total public debt, % of GDP); Federal Reserve H.15 (GS30, the monthly average of DGS30)');
+}
 function buildPubFin() {
   const g = $('#usGrid'); if (!g) return;
   makeCard(g, { key: 'us_holders', title: 'Who holds US Treasuries', wide: true, defaultRange: '10Y', render: renderUsHolders,   // Design plan 11, chart 9
     earliest: () => state.usHoldView === 'type' ? Date.UTC(1970, 0, 1) : Date.UTC(2000, 2, 1),
     seg: { key: 'usHoldView', options: [['countries', 'Countries'], ['total', 'Total'], ['type', 'By type']] },
     kw: ['treasury holders', 'foreign holders', 'tic', 'who owns us debt', 'china treasuries', 'japan treasuries', 'federal debt holders'] });
+  makeCard(g, { key: 'us_debt', title: 'Federal debt and the long yield', wide: true, defaultRange: 'MAX', render: renderUsDebt,   // Design plan 11, chart 10
+    earliest: () => state.usDebtView === 'pub' ? Date.UTC(1970, 0, 1) : Date.UTC(1977, 0, 1),
+    seg: { key: 'usDebtView', options: [['total', 'Debt & 30Y yield'], ['pub', 'Held by public · deficit']] },
+    kw: ['us debt', 'national debt', 'debt to gdp', 'federal debt', '30 year yield', 'long bond', 'budget deficit', 'debt crisis'] });
 }
 
 // ------------------------------------------------------------------ MALAYSIA → FLOWS & FINANCES (Design plan 3, Step 7)

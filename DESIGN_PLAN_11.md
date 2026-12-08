@@ -2,7 +2,7 @@
 
 **Status (7 Dec 2026): approved by the owner ("go with the defaults": all seven decisions as recommended). Designed and
 reviewed by Fable; Opus builds one chart at a time, stopping after each for the owner's go-ahead. Built so far: Step 0,
-charts 1, 3, 4, 5, 7, 8 and 9 (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
+charts 1, 3, 4, 5, 7, 8, 9 and 10 (see "As built" at the end). On 8 Dec 2026 the owner said "Go for the rest": the remaining
 steps are built in order without a stop between them.**
 Written after the owner approved Design plan 10 ("go with the defaults") and added a list of twelve charts with seven
 rules. This plan covers that list and the unbuilt part of Design plan 10 (its Steps 2 to 5), which overlap. It also
@@ -345,3 +345,12 @@ $108bn (+4.6%); all foreign holders $9.24tn. The eleven survey breaks are drawn 
 surveys found less held in London than the monthly reports), which the gaps make plain rather than hide. By type (Q1 2026, the last
 quarter every part has): debt held by the public 98.6% of GDP, of which foreign 29.3% of GDP (30%), the Federal Reserve 14.7%
 (15%), everyone else 54.6% (55%). Design check, search check (92 of 92) and click check (US) passed.
+
+**Chart 10 (8 Dec 2026).** Built as designed, with one thing the plan did not foresee: FRED notes that the 30-year series was
+discontinued from 18 Feb 2002 to 9 Feb 2006, yet it carries figures for those years, and the Treasury's own yield curve for them has
+no 30-year column. Under rule 3 those months (Feb 2002 to Feb 2006) are not drawn and the note says why. The 30-year line is FRED
+`GS30`, the Fed's monthly average of `DGS30` (checked: within 0.015 points of the average of the daily figures in every month).
+Q2 2026: total federal debt 121.2% of GDP (103.6% ten years earlier, 61.2% twenty); November 2026: the 30-year yield 5.34% (2.86%,
+4.69%). Second view: debt held by the public 97.4% of GDP (Q2 2026); the deficit over the four quarters to Q3 2026 6.2% of GDP
+(3.2% ten years earlier); the statement's October figure waits for Q4 GDP. Design check, search check (93 of 93) and click check
+(US) passed.
