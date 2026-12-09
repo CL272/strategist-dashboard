@@ -2,6 +2,13 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **awaiting the owner's approval; nothing built**): the two
+data faults found in the review of the first Weekly brief. (A) Commodity rows follow Yahoo's front-month symbols, which jump on the
+day the contract changes (Brent −5.46% on 1 Dec and again on 9 Dec, natural gas +11.90% on 27 Nov): the pipeline is to follow the
+dated contract, record every change, and work out changes of up to three months on one contract, with a "roll" tag. (B) Since about
+2010 Yahoo's currency value for a date is the price at the start of that day: each value is to be put on its own day, and USD/MYR
+taken from Bank Negara's 5pm rate. Six decisions with defaults; Steps 0 to 5 for Opus.
+
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
 "why" lines that a scheduled Claude task writes each Saturday into `docs/brief/`), year-on-year by date in `pipeline/`, a 3-month
