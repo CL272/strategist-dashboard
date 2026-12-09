@@ -6747,7 +6747,7 @@ const SUBTABS = {
   australia: [['Equities', ['#sig_australia', 'au_eq']], ['Rates & bonds', ['#sa_australia_rates', 'aurates', 'au_rba']], ['Currency', ['#sa_australia_fx', 'audiff', 'cm_iron']], ['Economy', ['auinfl', 'augrowth', 'autot']]],
   fixed: [['Curves & yields', ['curve', 'xcurve', 'slopes', 'teny', 'real']], ['Spreads', ['#sa_fi_sp', 'sp_credit', 'sp_ladder', 'sp_table', 'sp_eq']], ['FX & hedging', ['diff', 'hedged']]],
   asia: [['Across Asia', ['ax_cpi', 'ax_exp', 'ax_10y', 'ax_short', 'ax_ip', 'ax_conf']], ['Asian FX', ['fx_carry', 'asiafx', 'asiaidx']], ['What leads', ['asia_now', 'asia_ll', 'asia_llchart', 'asia_mktlead', 'asia_oil']]],
-  my: [['Equities', ['#sig_my', 'eq_my', 'br_hl_MY', 'br_trend_MY', 'br_table_MY']], ['Sectors', ['#sa_my_sec', 'my_sec_table', 'my_sec_rs', 'my_sec_drv', 'cm_palm']], ['Rates & bonds', ['#sa_my_rates', 'myrates', 'my_bnm', 'mylend', 'my_mgs', 'my_gap']],
+  my: [['Equities', ['#sig_my', 'eq_my', 'br_hl_MY', 'br_trend_MY', 'br_table_MY']], ['Sectors', ['#sa_my_sec', 'my_sec_table', 'my_sec_rs', 'my_sec_drv', 'cm_palm']], ['Rates & bonds', ['#sa_my_rates', 'myrates', 'my_bnm', 'mylend', 'my_mgs', 'my_klibor', 'my_gap']],
     ['Currency', ['#sa_my_fx', 'myrfx', 'myrtbl', 'fx_my']], ['Economy', ['mylead', 'mygrowth', 'mytrade', 'myprices', 'mymoney']]],
   sg: [['Equities', ['#sig_sg', 'eq_sg', 'br_hl_SG', 'br_trend_SG', 'br_table_SG']], ['Rates & bonds', ['#sa_sg_rates', 'sgrates', 'sgust', 'sghedge']], ['Currency', ['#sa_sg_fx', 'sneer', 'fx_sg']], ['Economy', ['sginfl', 'sggrowth']]],
   cn: [['Equities', ['#sig_cn', 'eq_cn']], ['Rates & bonds', ['#sa_cn_rates', 'cn_rates', 'cn_spread']], ['Currency', ['#sa_cn_fx', 'fx_cn']], ['Economy', ['cn_infl', 'cn_trade', 'cn_conf']]],
@@ -7229,6 +7229,25 @@ function buildGapCards() {
       + (y3 && y10 ? `, 3Y ${fmtNum(y3.v, 2)}%: the 10Y − 3Y slope is ${fmtNum((y10.v - y3.v) * 100, 0)}bp` : '') + (y3 && o ? `; the 3Y sits ${fmtNum((y3.v - o.v) * 100, 0)}bp over the OPR (${fmtNum(o.v, 2)}%). ` : '. ')
       + 'Malaysian Government Securities, benchmark issues, closing traded yield. A 3Y well above the OPR prices hikes or a term premium; a 3Y below it prices cuts. The Treasury bills (3 to 12 months) are on Central banks → BNM.');
     setSource(c, 'Bank Negara Malaysia API (gov-sec-yield: Malaysian Government Securities, benchmark close); OPR: Bank Negara Malaysia'); } });
+  // Design plan 12, Step 1 (owner's question, 8 Dec 2026): the 3-month KLIBOR fixing on its own line. The fixing came in Design plan 10,
+  // Step 1, but was drawn only as a spread to the OPR (Central banks → BNM) and used inside other cards.
+  state.myKlView = '3m';
+  makeCard($('#myGrid'), { key: 'my_klibor', title: '3-month KLIBOR', defaultRange: '5Y', earliest: Date.UTC(2005, 0, 1), wide: true,
+    seg: { key: 'myKlView', options: [['3m', '3M'], ['all', '1M · 3M · 6M']] },
+    kw: ['klibor', '3m klibor', 'klibor 3 month', 'interbank fixing', 'kuala lumpur interbank offered rate'], render: c => {
+    const ids = (state.myKlView === 'all' ? ['MY_KLIBOR_1M', 'MY_KLIBOR_3M', 'MY_KLIBOR_6M'] : ['MY_KLIBOR_3M']).filter(id => has(id));
+    if (!ids.length) return setEmpty(c, 'The KLIBOR fixing arrives with the next data run.');
+    drawLines(c, ids.map(id => ({ name: `${id.slice(-2)} KLIBOR`, data: pts(S[id], state.from, state.to), extra: { step: 'end' } })),
+      { fmt: v => fmtNum(v, 2) + '%', axisFmt: v => fmtNum(v, 2) + '%', endLabels: false });
+    const s = S.MY_KLIBOR_3M, a = asOf(s, state.to), y = a && asOf(s, addMonths(a.t, -12)), o = has('MY_OPR') ? asOf(S.MY_OPR, a.t) : null;
+    const i0 = idxLE(s, state.from) + 1, i1 = idxLE(s, state.to); let hi = i0, lo = i0;
+    for (let i = i0; i <= i1; i++) { if (s.v[i] > s.v[hi]) hi = i; if (s.v[i] < s.v[lo]) lo = i; }
+    setNote(c, `The 3-month KLIBOR was fixed at ${fmtNum(a.v, 2)}% on ${nice(a.t)}` + (y ? ` (${fmtNum(y.v, 2)}% a year earlier)` : '')
+      + (i1 > i0 ? `; over the range shown it ran from ${fmtNum(s.v[lo], 2)}% (${nice(s.t[lo])}) to ${fmtNum(s.v[hi], 2)}% (${nice(s.t[hi])})` : '') + '.'
+      + (o ? ` It sits ${fmtNum((a.v - o.v) * 100, 0)}bp over the OPR (${fmtNum(o.v, 2)}%); the spread and what it prices are on Central banks → BNM.` : '')
+      + ' The Kuala Lumpur Interbank Offered Rate is fixed each business day from the rates contributing banks offer one another; it is not the rate on deals actually traded (Bank Negara’s interbank rates). '
+      + 'Drawn as published, each fixing held until the next.');
+    setSource(c, 'Bank Negara Malaysia open data (data.bnm.gov.my, klibor_daily: KLIBOR fixing)'); } });
   // China rates (the inflation card keeps CPI only)
   makeCard($('#cnGrid'), { key: 'cn_rates', title: 'China: bond yield and money rate', sub: '10Y government bond yield and 3M interbank rate, %. Monthly.',
     render: idsCard(['CN_10Y', 'CN_3M'], v => fmtNum(v, 2) + '%', v => fmtNum(v, 1) + '%', { zero: true }) });

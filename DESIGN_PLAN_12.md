@@ -357,3 +357,7 @@ real file. After each push: the change is on the live site and the page loads wi
 uses it on both lines and on the shaded gap, so CPI's missing October 2025 and October 2026 show as breaks. `ticPts` breaks the
 foreign-holder lines at a missing month as well as at a survey break, and the note names India's missing year (`ticHoles`: "with
 no row in 2005"). Look-alikes' "Also show" reads "to Aug 1987 (S&P 500 high)" in the menu, the legend, the table and the note.
+
+**Step 1 (9 Dec 2026).** `my_klibor` built as Part B describes, wide, after "MGS yields"; Malaysia → Rates & bonds 2,060px. On 8 Dec
+2026 the fixing was 3.75% (3.26% a year earlier), 100bp over the OPR. The search pairs 'KLIBOR' and '3m klibor' land on it. Design
+check, search check (101 of 101) and click check (Malaysia) passed.

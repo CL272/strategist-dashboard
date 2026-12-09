@@ -340,7 +340,10 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   to June 2015, where the API starts (`IB_FIRST`, `IB_REFILL` = 40 months a run, progress in `ib_from` on `MY_IB_ON`). Never call the
   interbank rate KLIBOR. 3M KLIBOR is the BNM gauge's series (`CBS.BNM`, tenors 1M/3M/6M; `cbPrep` swaps in the interbank rates, `CB_BNM_IB`, if KLIBOR is missing), the hedging cost on Allocation → In ringgit
   (`RG_MY3M`, falls back to the interbank rate), the Malaysian banks driver and the range-accrual reference. The structured-products MYR
-  pricing curve stays on the interbank rates (changing it changes prices: `sp-check.js` first).
+  pricing curve stays on the interbank rates (changing it changes prices: `sp-check.js` first). **The fixing on its own line**
+  (Design plan 12, Step 1; `my_klibor`, "3-month KLIBOR", Malaysia → Rates & bonds after MGS yields, wide, 5Y by default, MAX from
+  2005): 3M (default) · 1M · 3M · 6M, drawn as published (each fixing held to the next); the note gives the latest, a year earlier, the
+  range shown and the gap to the OPR, and points to Central banks → BNM for the spread. The search check's 'KLIBOR' pair lands here.
 - **Malaysian Treasury bills** (owner's request, 23 Nov 2026): `pipeline/cbwatch.py` reads Bank Negara's API
   `gov-sec-yield?date=` ("short-terms_bills", from Jan 2019) into `MY_MTB_3M/6M/12M`, up to 200 days per full run (recent
   days, then a weekly sample, then the rest; holidays remembered in `no_trading`). Central banks → BNM's spread card adds
