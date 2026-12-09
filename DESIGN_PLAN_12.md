@@ -407,3 +407,28 @@ a "Weekly brief:" commit touching another file: stops; after `git revert`: passe
 `brief-guard` issue, not the data-health one (the data-health step edits and closes that issue on every run). `news.py` merges each
 build with the last file (eight days, 150 a feed; about 900 headlines, 250 KB, on a busy week); the News page's "Show more" shows them
 all. The writer commits with the session's own git identity, so no address is written into the repository.
+
+**Step 5 (9 Dec 2026).** *The first brief*, week to 4 Dec 2026, written by hand under `WRITER.md` from the facts (identical
+on the live site and locally). The moves explained, by the step-3 order: KOSPI (+1.8σ), the dollar index (the FX block's main market,
++0.9σ) with EUR/USD (−1.4σ), bitcoin (−3.8σ), gold (+1.4σ), Brent (the main market, −0.8σ), USD/MYR (+1.6σ), the ASX 200 (+2.1σ); no
+rates row qualified. Fourteen searches. Dropped by the cross-check: a report of a 14% week for the KOSPI (the dashboard has +6.6%: another
+window), two KOSPI reports dated 6 and 7 Dec (outside the week), a gold report quoting the December Comex contract 0.7% from the
+dashboard's close, and a single unnamed claim that Brent's weekly fall included a contract roll (no note written). Every kept report
+agrees with the dashboard's closes (KOSPI Monday 5,221.17 and Brent Thursday 92.94 exactly; the ringgit and the ASX 200 within 0.1%).
+Seven lines, 16 links, no `none`; the summary at 360 characters. Seeing it on the page showed each line repeating its bold label, so
+the lines were rewritten and `WRITER.md` asks for text that reads with the label as its subject. Live: 1,392px, no script errors.
+*The timetable*: the scheduled task "Weekly brief" (Saturday 09:07 Malaysia time, a fresh session in this environment, Opus, a phone
+notification and no email; connectors cannot be stored on tasks for this organisation and none is needed). *The test* (fired 9 Dec,
+08:12 UTC): the task's own prompt ran first and stopped correctly ("already written" for 4 Dec); the test's backfill of the week to
+27 Nov then cloned the public repository, followed `WRITER.md`, searched 14 times, passed the checker and committed, with no permission
+prompt in auto mode; **the push was refused: no repository is attached to the scheduled task**, so it has no write access. The tool that
+creates tasks cannot attach a repository, and asking the test session to attach one itself was refused by this session's auto-mode
+check. So: **can't, until the owner attaches CL272/strategist-dashboard to the task in the Claude app** (a one-time setting); no other
+route was tried, as the plan says. The alternative (GitHub Actions calling Claude with an API key) stays the owner's call. Until then
+the page says when the lines are written, and any session asked to "write the weekly brief" can write and push it.
+
+**Step 6 (9 Dec 2026).** `CLAUDE.md`: the brief's layout and budgets (Step 3), the writer's tools and guard (Step 4), the task, how to
+rerun and stop it, the ten rules in short and the repository it needs. Search: aliases "drivers", "what drove", "why markets moved",
+"market drivers" → What moved and why, and four pairs (`what moved`, `weekly brief`, `drivers`, `why markets moved`; 105 in all). The
+design check runs `brief-check.js` on `docs/brief/` and the fixture. Design check, search check, the click check for Weekly brief and
+News, then the full click check before the last push.

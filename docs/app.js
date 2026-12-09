@@ -7653,6 +7653,7 @@ const SEARCH_ALIAS = {
   'new home prices': 'china property', 'home prices china': 'china property', '70 cities': 'china property', 'fiscal deficit': 'federal budget',
   'budget deficit': 'federal budget', 'mmf': 'money market funds', 'ringgit': 'myr', 'ppi': 'producer prices', 'p e': 'valuation', 'pe ratio': 'valuation',
   'yen': 'jpy', 'euro': 'eur', 'bund': 'germany 10y', 'opr': 'overnight policy rate', 'tips': 'real yield', 'dxy': 'dollar index',
+  'drivers': 'what moved and why', 'what drove': 'what moved and why', 'why markets moved': 'what moved and why', 'market drivers': 'what moved and why',   // Design plan 12
 };
 const SR_KIND = { Page: 0, Section: 1, Chart: 2, Market: 3, Data: 4 };
 const SR_HOME = ['my', 'sg'];   // the owner's home pages: their cards come first when several draw a series

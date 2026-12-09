@@ -30,6 +30,8 @@ const PAIRS = [
   ['fiscal deficit', 'card:my_budget'], ['policy uncertainty', 'card:unc_us'], ['delinquencies', 'card:cc_delinq'], ['Germany', 'page:de'],
   ['silver miners', 'card:chip_silver'], ['global cycle', 'card:gl_cycle'],   // Design plan 9
   ['style tilts', 'card:gl_cycle'],   // the Styles view, 1 Dec 2026
+  ['what moved', 'sub:weekly/What moved and why'], ['weekly brief', 'page:weekly|sub:weekly/What moved and why'],   // Design plan 12
+  ['drivers', 'sub:weekly/What moved and why'], ['why markets moved', 'sub:weekly/What moved and why'],
   ['buybacks', 'none'], ['Treasury auctions', 'none'], ['tariffs', 'none'],
 ];
 

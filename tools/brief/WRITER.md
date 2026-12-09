@@ -84,7 +84,9 @@ drafted by Claude and links each one to its reports.
    `git add docs/brief`
    `git commit -m "Weekly brief: week to 4 Dec 2026"`
    `git push origin HEAD:main` (if it is refused because main moved: `git pull --rebase origin main`, then push again; up
-   to four tries). Check `git status` first: nothing else may be staged or changed.
+   to four tries). Check `git status` first: nothing else may be staged or changed. If the push is refused because the
+   repository is not attached to this session, stop: never push another way (a branch, the API); say so in the report
+   (the scheduled task needs the repository attached in the Claude app).
 
 8. **Report** in one paragraph: the week; the lines written (block: about); the rows with no driver; anything unusual (a
    holiday, reports that disagreed, a source dropped by the cross-check, a step that failed). The publish run puts the
