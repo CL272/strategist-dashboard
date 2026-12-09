@@ -669,3 +669,57 @@ on 1M. The first build would have let a past week's figure revert to the quoted 
 (`archive/futures_closes.csv`, the row's `fronts`) were added for that before anything was pushed. The 4 Dec brief's note and the
 Brent line's flag were reworded to match what the page now shows.
 
+
+**Step 5 (9 Dec 2026): notes, guardrails and Fable's final review.** No page code changed in this step.
+
+*Notes.* `CLAUDE.md`: the plan's status line (built, Steps 0 to 5); the rules moved out of the Weekly brief paragraph into two
+points of their own, "Commodity futures: one contract at a time" and "Currencies: each value on its own day"; the list of checks
+before a push now names `yoy-check.py`, `fx-check.py` and `roll-check.py` after any change to `pipeline/`. `WRITER.md`: rule 2 says
+what a commodity row's `days` now hold (below); rule 9 was rewritten in Step 4.
+
+*Guardrails, where each was built*: `fx-check.py` and `fx-breaks.py` (Steps 0 and 1), `roll-check.py` (Steps 0 and 3), Data health
+`USDMYR_CHECK` (Step 2), `ID_FRONT` and `ID_CLOSES` (Step 3), the design check's roll-tag rule and the brief checker's
+opposite-signs warning (Step 4).
+
+*Found in the final review and fixed here: the writer's daily figures.* The page showed a commodity's week on one contract, but
+`brief-facts.js` still worked out each day's change in `days` from the row as quoted, so the day a contract changed carried the
+jump between two contracts: Brent, Tuesday 1 Dec, read −0.91% when the February contract itself rose 4.81% on the day (the very
+figure the first brief got wrong). Now each day goes through the page's own `futWin`: `chg` is the move on one contract, and
+`chg_quoted` and `contract` are added on a day where the two differ by more than 0.1 point (Brent Tue 1 Dec: `chg` +4.81,
+`chg_quoted` −0.91; gold Mon 30 Nov: −0.07, quoted +0.72). `big_day` reads the same figures, and a row's usual day (one year of
+daily moves) leaves out the days of a recorded change. Brent's Tuesday is still not a "big day" by the rule: its usual day over
+the past year is 3.5% (March and April 2026), so 4.8% is 1.4 times it. The rule's threshold is left for the review after four
+briefs. Checked against the live site for the week to 4 Dec; `brief-check.js` passes.
+
+*The live site after Steps 3 and 4* (publish run of `060a863`, completed; read at about 17:35 UTC on 9 Dec):
+- The published `yahoo.json`: fronts BZG27 (Brent), CLF27 (WTI), GCG27 (gold), SIZ26 (silver), HGZ26 (copper), NGF27 (natural
+  gas), each with its recorded change, `closes_kept` true, no unmatched day and a companion of 449 to 503 days marked `aux`.
+  `roll-check.py --file` on it: **6 rows clean, 0 problems**. `fx-check.py --file` on it: **16 pass**, USD/MYR against Bank
+  Negara's reference rate a median 0.077% apart.
+- The page, in a browser, no script errors: the brief for the week to 4 Dec shows gold +3.1% and Brent +0.9%, each with the
+  "roll" tag and its hover ("Like for like, the February 2027 contract (BZG27): +0.9%. As quoted, front month to front month:
+  −4.0%; the contract changed on 1 Dec."); the Commodities scorecard tags its six rows. Each like-for-like week equals the dated
+  contract's own change recomputed from Yahoo by `roll-check.py` (BZG27 +0.87%, GCG27 +3.13%; the other four are the same
+  quoted and like for like that week).
+- `brief-facts.js --week 2026-12-04` against the live site: exit 0, both CONTRACT ROLL lines printed; `brief-check.js` passes.
+- Signals as published: `ecb_cuts_priced` and `us_my_gap_narrow` "Thin evidence", `ecb_hikes_priced` active since March 2026,
+  as recorded in Steps 1 and 2 and approved by the owner; Steps 3 and 4 moved none.
+- Data health: 4 rows flagged, none from this plan (Cboe's option chains, Indeed, the UK survey, `US_DEBT_FGN`);
+  `USDMYR_CHECK` reads Yahoo 4.1400 against Bank Negara 4.1415 (−0.04%; limit ±0.6%).
+- The archives are saved by the publish run's "Save history archive" step (`git add archive`): `futures_rolls.csv` (6 changes),
+  `futures_closes.csv` (420 closes), `usdmyr_bnm.csv` (5,389 days to 9 Dec). `fx_close.csv` does not exist yet: it is written by
+  the first full run at or after 22:00 UTC (the daily 22:30 UTC slot), tonight.
+
+*What could not be seen yet, and when it will be* (two check-ins are scheduled in this session):
+1. **The first change of contract after the build.** At 17:35 UTC on 9 Dec Yahoo's continuous symbols were on March for Brent
+   (87.97 against the February contract's 89.95), silver and copper; the completed close of 9 Dec should record those changes
+   on the 10:15 UTC run of 10 Dec. To check then: three new rows in `futures_rolls.csv`, the earlier fronts' closes riding on the
+   rows as `fronts`, Brent's week to 4 Dec still +0.9% with its tag, `roll-check.py --file` clean, the oil-curve pair on March.
+   Until now only the simulation of Step 4 covered this.
+2. **Friday's currency closes on Saturday**, and the brief of 12 Dec against Bank Negara's rates and the dated contracts
+   (then the brief of 19 Dec).
+
+*Checks for the last push*: the full `click-check.js` on the code of Steps 3 and 4 (local server): **passed, 910 controls (739
+presses), 4,614 date-range, menu and focus presses, no script errors, every control does something**; `brief-check.js` passed;
+`roll-check.py` and `fx-check.py` on the published data as above. This step changes no page code, so the design and search
+checks of Step 4 stand (passed; 105 of 105).

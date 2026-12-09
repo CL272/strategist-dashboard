@@ -38,10 +38,14 @@ if (WEEK && !/^\d{4}-\d\d-\d\d$/.test(WEEK)) { console.error('--week takes a Fri
         if (!has(id)) { rows.push({ id, missing: true }); continue; }
         const r = wkChange(id, end); if (!r) { rows.push({ id, missing: true }); continue; }
         const g = WK_ROWS.find(x => x[1].includes(id)), z = moveZ(id, 1), s = r.s;
-        const days = pts(s, end - 7 * DAY + 1, end).map(([t, v]) => { const p = asOf(s, t - 1); return { d: iso(t), day: WD[new Date(t).getUTCDay()], v: R(v, 4), chg: p ? R(chg(s, p.v, v), 2) : null }; });
+        // each day's change as the page works it out: a futures row's day on one contract (futWin), so the day the contract changed
+        // shows that contract's own move, with the front-month figure as quoted beside it (`chg_quoted`)
+        const days = pts(s, end - 7 * DAY + 1, end).map(([t, v]) => { const p = asOf(s, t - 1), f = p ? futWin(id, s, p, { t, v }) : null, lfl = f && f.lfl && Math.abs(f.v - f.q) > FUT_TAG_MIN;
+          return { d: iso(t), day: WD[new Date(t).getUTCDay()], v: R(v, 4), chg: f ? R(f.v, 2) : null, ...(lfl ? { chg_quoted: R(f.q, 2), contract: f.contract } : {}) }; });
         // a single day a reader would ask about: twice the row's usual day (its one-year daily root-mean-square move) or more, or 1.5
         // times it when it is also at least twice the whole week's change (a flat week hiding a sharp day: the S&P 500, 4 Dec 2026)
-        const dd = []; for (let i = Math.max(1, r.a.i - 260); i <= r.a.i; i++) dd.push(chg(s, s.v[i - 1], s.v[i]));
+        const dd = []; for (let i = Math.max(1, r.a.i - 260); i <= r.a.i; i++) { if (FUT_ROWS.includes(id) && futRolls(id, s.t[i - 1], s.t[i]).length) continue;   // not a day's trading: the contract changed
+          dd.push(chg(s, s.v[i - 1], s.v[i])); }
         const sdDay = dd.length > 60 ? Math.sqrt(dd.reduce((a, b) => a + b * b, 0) / dd.length) : null;
         const top = days.filter(d => d.chg != null).sort((a, b) => Math.abs(b.chg) - Math.abs(a.chg))[0];
         const ratio = top && sdDay ? Math.abs(top.chg) / sdDay : 0;

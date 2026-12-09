@@ -110,7 +110,10 @@ drafted by Claude and links each one to its reports.
    is about another day or week: drop it. **When several reports agree with each other and disagree with `days`, the
    dashboard's figure is the one to question, not the reports**: find out why before writing (week to 4 Dec 2026: every
    report had Brent up nearly 5% on the Tuesday while `days` showed −0.9%, because the front contract had rolled; the first
-   brief explained a 4% weekly fall that, like for like, was a 0.9% rise). The currency rows carry each day's own close (fixed 9 Dec 2026), and
+   brief explained a 4% weekly fall that, like for like, was a 0.9% rise). Since 9 Dec 2026 a commodity row's `days` are on
+   one contract, as its week is: on the day the contract changed, `chg` is that contract's own move (Brent, Tue 1 Dec: +4.81)
+   and `chg_quoted` the front-month figure (−0.91); `v` is always the front month's close as quoted, so a level from the day
+   before a change belongs to the earlier contract. The currency rows carry each day's own close (fixed 9 Dec 2026), and
    USD/MYR is Bank Negara's 5pm rate: Bernama's 6pm close in its daily ringgit report should be within about 0.1% of it.
 3. **Two reports from different publishers, or one from the first-source list** (`tools/brief/publishers.json`: wire
    services, national newspapers of record, exchanges, central banks, statistics offices, rating agencies). A wire story

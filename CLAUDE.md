@@ -2,13 +2,14 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; Steps 0 to 4
-built on 9 Dec, Step 5 (notes and the final review) to come, see its "As built"**): the two
-data faults found in the review of the first Weekly brief. (A) Commodity rows follow Yahoo's front-month symbols, which jump on the
-day the contract changes (Brent −5.46% on 1 Dec and again on 9 Dec, natural gas +11.90% on 27 Nov): the pipeline is to follow the
-dated contract, record every change, and work out changes of up to three months on one contract, with a "roll" tag. (B) Since about
-2010 Yahoo's currency value for a date is the price at the start of that day: each value is to be put on its own day, and USD/MYR
-taken from Bank Negara's 5pm rate. Six decisions with defaults; Steps 0 to 5 for Opus.
+**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, approved with the defaults and built the same day by
+Opus, Steps 0 to 5, each reviewed by Fable before its push): the two data faults found in the review of the first Weekly brief.
+(A) Commodity rows followed Yahoo's front-month symbols across each change of contract: the pipeline now follows the dated
+contract, records every change, and the page works out changes of up to three months on one contract, with a "roll" tag. (B)
+Yahoo's currency value for a date was the price at the start of that day: each value is now on its own day, and USD/MYR is Bank
+Negara's 5pm rate. Its rules are in "Commodity futures" and "Currencies" in the list below. **Still to do, by Fable**: check the
+briefs of 12 and 19 Dec 2026 against Bank Negara's rates and the dated contracts, and on the first weekend that Friday's
+currency closes are on the site on Saturday.
 
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
@@ -149,39 +150,47 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `brief-check.js` warns on an `explain` row with neither a line nor a place under `none`, and warns when a line names a row whose
   like-for-like and quoted weeks point opposite ways. `WRITER.md` says: stories first, rows second; a flat week is not a quiet week;
   when reports agree with each other and not with `days`, question the dashboard's figure; every clause must be something a cited
-  report says. **Two data defects found by the review, not yet fixed (they need a plan)**: (1) the dashboard's weekly change for
-  front-month futures (Yahoo `BZ=F`, `GC=F`, `HG=F` …) spanned the contract roll everywhere it was shown. **Fixed by Design plan 13,
-  Steps 3 and 4** (9 Dec 2026). `pipeline/futures.py` (registry `FUT`: BRENT, WTI, GOLD, SILVER, COPPER, NATGAS; iron ore has no dated
-  contracts on Yahoo and stays as quoted): on **completed days only** the front is the dated contract (`BZG27.NYM` …) whose close
-  equals the continuous symbol's to 0.03%; the row keeps its completed values exactly as quoted, and its live point is the front
-  contract's own quote (Yahoo's symbol flips between contracts during a day); every change of contract is appended once to
-  `archive/futures_rolls.csv` and carried on the row as `rolls`; the front's own closes are a companion series (`BRENT_C` …, `aux`)
-  and are kept for good in `archive/futures_closes.csv` (earlier fronts of the last 120 days ride on the row as `fronts`), because
-  Yahoo removes an expired contract within days. On the page (`futWin`, `futTag`, `futNote` in app.js): a change over three months
-  or less is worked out on the contract that was the front at the window's end, so **a past week's figure never changes when the
-  contract changes later**; a "roll" tag (`.wb2-day.roll`) sits beside the name wherever the figure differs from the quoted one by
-  more than 0.1 point, with both figures on hover; longer windows (YTD, 1Y) and every chart stay front month as quoted; windows
-  ending before a row's first recorded change (23 Nov to 1 Dec 2026) stay quoted for good. Used by the brief's rows (`wkChange`
-  returns `w` shown and `wq` quoted), Markets → Performance, the Commodities scorecard, "Where we are", "What moved" and `moveZ`
-  (weeks holding a recorded change are left out of its history). `oilcurve.py` takes its front from the same finder. Data health:
-  `ID_FRONT` (no contract matched for three completed days) and `ID_CLOSES` (closes not archived). **Run `python3
-  tools/roll-check.py` after any change to how futures are read** (each row's contract by day, each change recorded; 6 clean); the
-  design check fails on a missing or extra roll tag. Signals read the quoted series and did not move. (2) Yahoo's currency pairs (`MYR=X`, `EURUSD=X` …) were dated about a day late (USD/MYR "Friday 4 Dec" 4.1672 was
-  Thursday's close). **Fixed by Design plan 13, Step 1** (9 Dec 2026): `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from
-  each pair's break (`FX_BREAKS` in `config.py`: early August 2010 for most, 14 May 2018 for the ringgit; found against the ECB's
-  reference rates by `tools/fx-breaks.py`, never recomputed on a run) a completed bar is dated the weekday before; the live bar's
-  close is today's, provisional; a close read at or after 22:00 UTC is kept for good in `archive/fx_close.csv`, so Friday's close is
-  on the site on Saturday. **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the
-  reference rate of the same day, the day before and the day after; 16 pass). **USD/MYR is Bank Negara's 5pm interbank middle rate**
-  (Design plan 13, Step 2; `pipeline/bnm_fx.py`): the history from 3 Jan 2005 is `archive/usdmyr_bnm.csv` (read once; each run reads
-  the previous and current month and appends new dates), the Kuala Lumpur close the local press reports, and the one ringgit rate
-  for every conversion and cross on the page. Yahoo's quote is kept as `USDMYR_YH` (marked `aux`: never listed as a market,
-  `mktListed` and `allIdsSorted` in app.js) for two uses only: the weekdays Bank Negara has not published yet (`fx_yahoo_from` on
-  `USDMYR`, never between two of its dates, so a Malaysian holiday has no value) and the Data health line `USDMYR_CHECK` (the two
-  differing by more than 0.6% on their latest common close). A new market from a publisher other than Yahoo is listed by adding its
-  id to `MKT_OTHER`.
+  report says. The review also found two data faults (a commodity's week spanning a change of contract; currencies dated a day
+  late): both fixed by Design plan 13, see the next two points.
   **The brief's page**: "Data out this week" shows a release dated only by its usual window as the window ("1–8 Dec"), never the
   window's first day, and the week ahead leaves out a windowed release whose figure is already out (Australia's GDP, 9 Dec 2026).
+- **Commodity futures: one contract at a time** (Design plan 13, Steps 3 and 4, 9 Dec 2026). Yahoo's front-month symbols (`BZ=F`,
+  `GC=F`, `HG=F` …) jump on the day Yahoo moves to the next contract (Brent −5.46% on 1 Dec 2026, natural gas +11.90% on 27 Nov) and
+  flip between contracts during a day. `pipeline/futures.py` (registry `FUT`: BRENT, WTI, GOLD, SILVER, COPPER, NATGAS; iron ore
+  has no dated contracts on Yahoo and stays as quoted): on **completed days only** the front is the dated contract (`BZG27.NYM` …)
+  whose close equals the continuous symbol's to 0.03%; the row keeps its completed values exactly as quoted, and its live point
+  is the front contract's own quote; every change of contract is appended once to `archive/futures_rolls.csv` and carried on the
+  row as `rolls`; the front's own closes are a companion series (`BRENT_C` …, `aux`) and are kept for good in
+  `archive/futures_closes.csv` (earlier fronts of the last 120 days ride on the row as `fronts`), because Yahoo removes an expired
+  contract within days. On the page (`futWin`, `futTag`, `futNote` in app.js): a change over three months or less is worked out
+  on the contract that was the front at the window's end, so **a past week's figure never changes when the contract changes
+  later**; a "roll" tag (`.wb2-day.roll`) sits beside the name wherever the figure differs from the quoted one by more than 0.1
+  point, with both figures on hover; longer windows (YTD, 1Y) and every chart stay front month as quoted; windows ending before a
+  row's first recorded change (23 Nov to 1 Dec 2026) stay quoted for good, and past changes are never rebuilt or estimated. Used
+  by the brief's rows (`wkChange` returns `w` shown and `wq` quoted), Markets → Performance, the Commodities scorecard, "Where
+  we are", "What moved" and `moveZ` (weeks holding a recorded change are left out of its history). A new place that shows a
+  change of one of these rows over three months or less goes through `futWin`. `oilcurve.py` takes its front from the same
+  finder. Data health: `ID_FRONT` (no contract matched for three completed days) and `ID_CLOSES` (closes not archived). **Run
+  `python3 tools/roll-check.py` after any change to how futures are read** (each row's contract by day, each change recorded; 6
+  clean; `--file` checks a published `yahoo.json`); the design check fails on a missing or extra roll tag. Signals read the
+  quoted series and did not move.
+- **Currencies: each value on its own day** (Design plan 13, Steps 1 and 2, 9 Dec 2026). Since about 2010 Yahoo's completed daily
+  bar for a currency pair (`EURUSD=X`, `MYR=X` …) holds the price at the start of its date (USD/MYR "Friday 4 Dec" 4.1672 was
+  Thursday's close). `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from each pair's break (`FX_BREAKS` in `config.py`:
+  early August 2010 for most, 14 May 2018 for the ringgit; found against the ECB's reference rates by `tools/fx-breaks.py`, never
+  recomputed on a run) a completed bar is dated the weekday before; the live bar's close is today's, provisional; a close read at
+  or after 22:00 UTC (the 22:30 UTC full run) is kept for good in `archive/fx_close.csv`, so Friday's close is on the site on
+  Saturday. **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the reference rate
+  of the same day, the day before and the day after; 16 pass; `--file` checks a published `yahoo.json`). **USD/MYR is Bank
+  Negara's 5pm interbank middle rate** (`pipeline/bnm_fx.py`): the history from 3 Jan 2005 is `archive/usdmyr_bnm.csv` (read once;
+  each run reads the previous and current month and appends new dates), the Kuala Lumpur close the local press reports, and the
+  one ringgit rate for every conversion and cross on the page. Yahoo's quote is kept as `USDMYR_YH` (marked `aux`: never listed as
+  a market, `mktListed` and `allIdsSorted` in app.js) for two uses only: the weekdays Bank Negara has not published yet
+  (`fx_yahoo_from` on `USDMYR`, never between two of its dates, so a Malaysian holiday has no value) and the Data health line
+  `USDMYR_CHECK` (the two differing by more than 0.6% on their latest common close). A new market from a publisher other than
+  Yahoo is listed by adding its id to `MKT_OTHER`. The other pairs are not taken from central banks (the ECB's rate is set at
+  14:15 Frankfurt, before US data on a Friday). Two signals changed tier on the corrected dates and the owner approved
+  publishing them (`ecb_cuts_priced` and `us_my_gap_narrow`: Context only → Thin evidence).
 - **Say each thing once on a page**: a fact lives in one card; other places link to it (What changed leaves market moves to
   What moved; the stress composite is in the tile, the gauges in the card).
 - **No lone half-width card** (`layoutLone` widens it for that view; design check `lone`), and every sub-tab ends with a
@@ -619,7 +628,9 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   card's picker) and fails on a script error or a control that changes nothing (its
   `ALLOW` lists the deliberate ones): run it for the pages a change touches, and in full (about 35 minutes) before a plan's
   last push. Model checks run beside them when their code changes:
-  `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`.
+  `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`; and after any change to `pipeline/`:
+  `tools/yoy-check.py`, `tools/fx-check.py`, `tools/roll-check.py` (the last two read Yahoo and the reference rates: about four
+  minutes together).
 - Theme: navy + red tokens in `docs/style.css` (inspired by UOB colours; never use UOB's name or logo; the site is
   public). Chart palette was validated with the dataviz palette checker; keep series colours from the tokens.
 - Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`). The axis numbers carry each series'
