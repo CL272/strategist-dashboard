@@ -5936,10 +5936,33 @@ const WK_LAB = { CSI300: 'CSI 300', UST2Y: 'UST 2Y', UST10Y: 'UST 10Y', REAL10Y:
 const wkLab = id => WK_LAB[id] || S[id].label;
 state.weekEnd = null;
 function lastFriday(t) { const d = new Date(t).getUTCDay(); return t - ((d + 2) % 7) * DAY; }   // Friday on or before t
+// Design plan 12, Step 3: FRED posts Treasury yields a business day late, so on Saturday its latest is Thursday's. The Treasury's own
+// par curve (curves.json) has Friday's the same evening: the same figures from their publisher, a day sooner.
+const WK_TSY = { UST2Y: ['US', 2], UST10Y: ['US', 10], REAL10Y: ['US_REAL', 10] }, wkSerCache = new Map();
+function wkSer(id) {
+  const s = S[id]; if (!WK_TSY[id] || !CURVES[WK_TSY[id][0]]) return s;
+  const key = id + '|' + s.t.length; if (wkSerCache.has(key)) return wkSerCache.get(key);
+  const cv = curveSeries(...WK_TSY[id]), last = s.t[s.t.length - 1], t = [...s.t], v = [...s.v];
+  if (cv) cv.t.forEach((x, i) => { if (x > last && cv.v[i] != null) { t.push(x); v.push(cv.v[i]); } });
+  const out = t.length > s.t.length ? { ...s, t, v, source: s.source + '; latest days from the US Treasury’s par yield curve' } : s;
+  wkSerCache.set(key, out); return out;
+}
 function wkChange(id, end) {
-  const s = S[id], a = asOf(s, end); if (!a) return null;
+  const s = wkSer(id), a = asOf(s, end); if (!a) return null;
   const b = asOf(s, end - 7 * DAY), y = asOf(s, Date.UTC(new Date(end).getUTCFullYear() - 1, 11, 31));
-  return { s, a, w: b && b.t < a.t ? chg(s, b.v, a.v) : null, ytd: y ? chg(s, y.v, a.v) : null };
+  return { s, a, w: b && b.t < a.t ? chg(s, b.v, a.v) : null, ytd: y ? chg(s, y.v, a.v) : null, late: a.t < end - DAY / 2 ? a.t : null };
+}
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function wkRow(id, end) {   // one scoreboard row: the figures from data; a faint tint on a 2σ week; the day of the figure when it is not the Friday's
+  const r = wkChange(id, end); if (!r) return null;
+  const z = moveZ(id, 1), big = z && Math.abs(z.z) >= 2, cls = v => v == null ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  const last = r.s.kind === 'yield' ? fmtNum(r.a.v, 2) + '%' : fmtVal(r.s, r.a.v);
+  const name = el('td', { text: wkLab(id) });
+  if (r.late) name.append(' ', el('span', { class: 'wb2-day', text: WD[new Date(r.late).getUTCDay()], title: `Latest figure: ${nice(r.late)} (the Friday's is not published yet)` }));
+  const tr = el('tr', { class: 'row', title: `${r.s.label}${z ? ` · 1W move ${zf(z.z)}σ vs its 5-year history` : ''}` }, name, el('td', { text: last }),
+    el('td', { class: `${cls(r.w)}${big ? ' big' : ''}`, text: r.w == null ? '–' : fmtChg(r.s, r.w) }), el('td', { class: cls(r.ytd), text: r.ytd == null ? '–' : fmtChg(r.s, r.ytd) }),
+    el('td', {}, sparkSVG(r.s, addMonths(end, -3), end) || ''));
+  return { tr, r, last, z };
 }
 function wkTakeaways(end) {   // Design plan 2: three short takeaways, each a label and at most two sentences
   const out = [], pct = r => r && r.w != null ? fmtChg(r.s, r.w) : '–', W = id => has(id) ? wkChange(id, end) : null;
@@ -5991,24 +6014,134 @@ function buildWeekly() {
   const panel = $('#tab-weekly');
   const sel = el('select', { 'aria-label': 'Week ending', id: 'wkSel' });
   sel.addEventListener('change', () => { state.weekEnd = +sel.value; renderWeekly(); });
-  const copy = el('button', { class: 'ghost', type: 'button', text: 'Copy as text', title: 'Plain text for an email or chat' });
-  copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(state.weekText || ''); copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy as text', 1500); } catch (e) { alert(state.weekText); } });
+  const copy = el('button', { class: 'ghost', type: 'button', text: 'Copy as text', title: 'Plain text of the page that is open, for an email or chat' });
+  const wkText = () => (state.sub.weekly || 0) === 0 ? state.whyText : state.weekText;
+  copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(wkText() || ''); copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy as text', 1500); } catch (e) { alert(wkText()); } });
+  const both = el('button', { class: 'ghost', type: 'button', text: 'Print both', title: 'Both pages, one A4 sheet each',
+    onclick: () => { panel.classList.add('print-both'); window.print(); setTimeout(() => panel.classList.remove('print-both'), 500); } });
   panel.append(el('div', { class: 'controls wk-controls' },
     el('label', {}, 'Week ending ', sel),
-    el('button', { type: 'button', text: '⎙ Print / save as PDF', title: 'Prints this page only, on one A4 sheet', onclick: () => window.print() }), copy,
-    el('span', { class: 'muted small', text: 'One A4 page. Built from this dashboard’s data: facts only.' })),
-    el('article', { class: 'wb', id: 'wkPage' }));
+    el('button', { type: 'button', text: '⎙ Print / save as PDF', title: 'Prints the page that is open, on one A4 sheet', onclick: () => window.print() }), both, copy,
+    el('span', { class: 'muted small', text: 'One A4 page each. Figures from this dashboard’s data; “why” lines from the reports they link.' })),
+    el('article', { class: 'wb wb2', id: 'wkWhy' }), el('article', { class: 'wb', id: 'wkPage' }));
+}
+// Design plan 12, Step 3: "What moved and why". The figures are the dashboard's own; the summary and the "what drove it" lines come
+// from the week's file, docs/brief/YYYY-MM-DD.json (the Friday), written by a scheduled Claude task each Saturday from dated public
+// reports, each line with its sources (tools/brief/WRITER.md). A file is shown only for its own week. Text is always set as text.
+const WK_BLOCKS = [['Equities', 'equities', 'SPX'], ['Rates & credit', 'rates', 'UST10Y'], ['FX', 'fx', 'DXY'], ['Commodities & vol', 'commodities', 'BRENT']];
+const BRIEF = { index: undefined, weeks: {}, busy: false };
+function briefLoad(week) {
+  if (BRIEF.busy) return; BRIEF.busy = true;
+  const done = () => { BRIEF.busy = false; if (state.tab === 'weekly') renderWeekly(); };
+  if (BRIEF.index === undefined) { fetch('brief/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { weeks: [] }).then(j => { BRIEF.index = Array.isArray(j.weeks) ? j.weeks : []; }).catch(() => { BRIEF.index = []; }).finally(done); return; }
+  fetch(`brief/${week}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { BRIEF.weeks[week] = j && j.week_end === week ? j : null; }).catch(() => { BRIEF.weeks[week] = null; }).finally(done);
+}
+function briefFor(end) {   // {st: 'loading' | 'ok' | 'pending' | 'none', b}
+  const week = iso(end);
+  if (BRIEF.index === undefined) { briefLoad(week); return { st: 'loading' }; }
+  if (BRIEF.index.includes(week)) {
+    if (!(week in BRIEF.weeks)) { briefLoad(week); return { st: 'loading' }; }
+    if (BRIEF.weeks[week]) return { st: 'ok', b: BRIEF.weeks[week] };
+  }
+  return { st: end >= lastFriday(state.latest) ? 'pending' : 'none' };
+}
+const wkSrcDate = d => { const t = Date.parse(d); return isNaN(t) ? String(d || '') : dShort(t); };
+function wkDrivers(B, key, ids, txt, g) {   // one group's lines in the "What drove it" column (null when it has none)
+  const ul = el('ul');
+  if (B.st !== 'ok') return null;
+  const D = (B.b.blocks || {})[key] || [];
+  for (const d of D.slice(0, 3)) {
+    const li = el('li', {}, el('b', { text: String(d.about || '') + ' ' }), String(d.text || '') + ' ');
+    if (d.flag) li.append(el('span', { class: 'wb2-flag', text: String(d.flag) }), ' ');
+    (d.sources || []).slice(0, 3).forEach((s, i, all) => { const ok = /^https:\/\//.test(String(s.u || ''));
+      li.append(el('span', { class: 'wb2-src' }, ok ? el('a', { href: s.u, target: '_blank', rel: 'noopener noreferrer', text: String(s.p || '') }) : String(s.p || ''), ` · ${wkSrcDate(s.d)}${i < all.length - 1 ? ';' : ''}`), ' '); });
+    ul.append(li);
+    txt.push(`  ${d.about} ${d.text}${d.flag ? ` [${d.flag}]` : ''} (${(d.sources || []).map(s => `${s.p}, ${wkSrcDate(s.d)}: ${s.u}`).join('; ')})`);
+  }
+  for (const id of (B.b.none || []).filter(id => ids.includes(id))) { const t = `${has(id) ? wkLab(id) : id}: no driver found in the reports searched.`; ul.append(el('li', { class: 'none', text: t })); txt.push('  ' + t); }
+  return ul.children.length ? el('div', { class: 'wb2-grp' }, el('div', { class: 'wb2-gh', text: g }), ul) : null;
+}
+function wkPick(ids, anchor) {   // the group's main market plus the four largest moves against their own five-year history, in scoreboard order
+  const ok = ids.filter(id => has(id)), z = id => { const m = moveZ(id, 1); return m ? Math.abs(m.z) : 0; };
+  const an = ok.includes(anchor) ? anchor : null, rest = ok.filter(id => id !== an).sort((a, b) => z(b) - z(a)).slice(0, an ? 4 : 5);
+  const keep = new Set([an, ...rest]); return ok.filter(id => keep.has(id));
+}
+function renderWhy(end) {
+  const page = $('#wkWhy'); if (!page) return; page.replaceChildren();
+  const yr = new Date(end).getUTCFullYear(), txt = [], B = briefFor(end), latest = lastFriday(state.latest);
+  page.append(el('header', { class: 'wb-head' },
+    el('div', {}, el('h2', { text: 'Weekly brief: what moved and why' }), el('div', { class: 'muted', text: `Week to Friday ${dShort(end)} ${yr}` })),
+    el('div', { class: 'muted small', text: `Data as of ${nice(Math.min(end, state.latest))}` })));
+  txt.push(`WEEKLY BRIEF: WHAT MOVED AND WHY, week to Fri ${dShort(end)} ${yr}`, '');
+  const w = weekLine(end);
+  if (w) { page.append(lineEl('p', w, { class: 'wb-lead' })); txt.push(w.text, ''); }
+  if (B.st === 'ok') {
+    page.append(el('p', { class: 'wb2-sum', text: String(B.b.summary || '') }));
+    const wr = Date.parse(B.b.written), by = `Summary and “why” lines drafted by Claude${isNaN(wr) ? '' : ` on ${WD[new Date(wr).getUTCDay()]} ${dShort(wr)}`} from the reports linked; figures are the dashboard’s own data. Attribution, not advice.`;
+    page.append(el('p', { class: 'wb2-by', text: by }));
+    for (const n of (B.b.notes || []).slice(0, 2)) page.append(el('p', { class: 'wb2-by', text: 'Note: ' + String(n) }));
+    txt.push(String(B.b.summary || ''), by, ...(B.b.notes || []).map(n => 'Note: ' + n), '');
+  } else page.append(el('p', { class: 'wb2-by', text: B.st === 'loading' ? 'Loading the week’s drivers…' : B.st === 'pending' ? 'The summary and the “what drove it” lines for this week are written on Saturday morning, Malaysia time, from dated public reports; the figures below are already final.' : 'No summary or drivers were written for this week (the brief’s “why” lines start with the week to 4 December 2026); the figures below are the dashboard’s own.' }));
+  // two columns: the tables down the left, the drivers down the right under their group's name (the page is as tall as the longer)
+  const left = el('div', { class: 'wb2-tables' }), right = el('div', { class: 'wb2-why' }, el('div', { class: 'wb2-whyh', text: 'What drove it' }));
+  page.append(el('div', { class: 'wb2-cols' }, left, right));
+  const keep = state.to; state.to = end;
+  for (const [g, key, anchor] of WK_BLOCKS) {
+    const ids = (WK_ROWS.find(x => x[0] === g) || [])[1] || [], pick = wkPick(ids, anchor); if (!pick.length) continue;
+    const tb = el('tbody'); txt.push(g.toUpperCase());
+    for (const id of pick) { const x = wkRow(id, end); if (!x) continue; tb.append(x.tr); txt.push(`  ${wkLab(id)}: ${x.last}, ${x.r.w == null ? '–' : fmtChg(x.r.s, x.r.w)} on the week`); }
+    const tbl = el('table', { class: 'perf' }, el('thead', {}, el('tr', {}, ...[g, 'Last', '1W', 'YTD', '3M'].map(h => el('th', { text: h })))), tb);
+    left.append(tbl); const d = wkDrivers(B, key, ids, txt, g); if (d) right.append(d); txt.push('');
+  }
+  state.to = keep;
+  const asia = wkAsia(end);
+  if (asia.length) {
+    const cls = v => v == null ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '';
+    const at = el('table', { class: 'perf' }, el('thead', {}, el('tr', {}, ...['Asia focus', 'Rate', 'CPI', 'FX, 1W', 'Equities, 1W'].map(h => el('th', { text: h })))),
+      el('tbody', {}, ...asia.map(r => el('tr', { class: 'row' }, el('td', { text: r.m }),
+        el('td', { text: r.rate ? r.rate.txt : '–', title: r.rate ? `${r.rate.s.label} · ${nice(r.rate.t)}` : '' }), el('td', { text: r.cpi ? r.cpi.txt : '–', title: r.cpi ? `${r.cpi.s.label} · ${monthLab(r.cpi.t)}` : '' }),
+        el('td', { text: r.fx ? r.fx.txt : '–' }), el('td', { class: r.eq ? cls(r.eq.v) : '', text: r.eq ? r.eq.txt : '–' })))));
+    txt.push('ASIA FOCUS', ...asia.map(r => `  ${r.m}: ${r.fx ? r.fx.txt : '–'}, ${r.eq ? r.eq.txt : '–'}`));
+    left.append(at); const d = wkDrivers(B, 'asia', ['KLCI', 'STI', 'CSI300', 'NKY', 'AS51', 'USDMYR', 'USDSGD', 'USDCNY', 'USDJPY', 'AUDUSD'], txt, 'Asia'); if (d) right.append(d); txt.push('');
+  }
+  if (B.st !== 'ok') right.append(el('p', { class: 'wb2-wait', text: B.st === 'loading' ? 'Loading…' : B.st === 'pending' ? 'Drivers for this week are written on Saturday morning, Malaysia time, from dated public reports.' : 'No drivers were written for this week.' }));
+  else if (right.children.length === 1) right.append(el('p', { class: 'wb2-wait', text: 'No move this week needed explaining.' }));
+  page.append(el('p', { class: 'muted small wb-note', text: 'Each table: the main market and the week’s four largest moves against their own five-year history (all 25 on the Scoreboard). Yields and spreads in bp; 1W = Fri to Fri; tint = 2σ; a day tag = that day’s figure.' }));
+  // data out this week (from the calendar: high-importance releases with their actual figure), beside the week ahead
+  const out = !CAL || !CAL.events ? [] : CAL.events.filter(e => e.hi && e.actual != null && e.actual !== '').map(e => ({ e, t: Date.parse(e.d + 'T00:00:00Z') }))
+    .filter(x => x.t > end - 7 * DAY && x.t <= end).sort((p, q) => q.t - p.t).slice(0, 7);
+  const rel = el('ul', { class: 'rows cal rel' }, ...out.map(({ e, t }) => el('li', {}, el('span', { class: 'm', text: `${WD[new Date(t).getUTCDay()]} ${dShort(t)}` }),
+    el('span', { class: 't', title: `${e.region}: ${e.name}` }, el('span', { class: 'm', text: e.region + ' · ' }), e.name + (e.period ? ` (${e.period})` : '')),
+    el('span', { class: 'm' }, el('b', { class: 'act', text: String(e.actual) }), e.prev ? `  prev ${e.prev}` : ''))));
+  if (out.length) txt.push('DATA OUT THIS WEEK', ...out.map(({ e, t }) => `  ${dShort(t)} ${e.region}: ${e.name}${e.period ? ` (${e.period})` : ''} ${e.actual}${e.prev ? ` (prev ${e.prev})` : ''}`), '');
+  const ah = wkAhead(end), cal = el('ul', { class: 'rows cal' }); let day = null, nRows = 0, shown = 0;
+  for (const { e, day: d } of ah) {
+    if (nRows + (d !== day ? 2 : 1) > 6) break;
+    if (d !== day) { day = d; cal.append(el('li', { class: 'day', text: dLong(d) })); nRows++; }
+    nRows++; shown++;
+    cal.append(el('li', {}, el('span', { class: 'm', text: (e.sgt || '').replace(' (+1 day)', '⁺¹') || '–' }), el('span', { class: 't', title: `${e.region}: ${e.name}` }, el('span', { class: 'm', text: e.region + ' · ' }), e.name),
+      el('span', { class: 'm', text: e.prev ? `prev ${e.prev}` : '' })));
+  }
+  if (ah.length) txt.push('WEEK AHEAD (SGT)', ...ah.map(({ e, day: d }) => `  ${dLong(d)} ${e.sgt || ''} ${e.region}: ${e.name}${e.prev ? ` (prev ${e.prev})` : ''}`), '');
+  const more = ah.length > shown ? el('p', { class: 'muted small wb-note' }, `+${ah.length - shown} more: `, el('a', { href: '#', text: 'the full week on the Scoreboard', onclick: ev => { ev.preventDefault(); setSub('weekly', 1); } })) : '';
+  page.append(el('div', { class: 'wb2-bot' },
+    el('div', {}, el('h3', { text: 'Data out this week' }), out.length ? rel : el('p', { class: 'muted small', text: 'No high-importance release with a figure this week.' })),
+    el('div', {}, el('h3', { text: 'Week ahead (SGT)' }), ah.length ? cal : el('p', { class: 'muted small', text: 'No calendar loaded.' }), more)));
+  page.append(el('footer', { class: 'wb-foot', text: 'Figures: Yahoo Finance, FRED, the US Treasury, Bank Negara Malaysia, SingStat, DOSM, the RBA, the Bank of Japan, the OECD, the dashboard’s calendar. “What drove it”: drafted each Saturday by Claude from the dated public reports linked (two reports, or one first-hand source, that agree with these figures). Facts and attributed reports, not investment advice.' }));
+  txt.push('Figures from the Strategist Dashboard’s data; “why” lines drafted by Claude from the reports linked. Facts and attributed reports, not investment advice.');
+  state.whyText = txt.join('\n');
 }
 const WK_CAL_ROWS = 11;   // the Weekly brief's week-ahead list: event rows plus day headings
 function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-brief.html)
   const sel = $('#wkSel'), latest = lastFriday(state.latest);
   if (!sel.options.length) for (let k = 0; k < 12; k++) { const t = latest - k * 7 * DAY; sel.append(el('option', { value: t, text: `Fri ${dShort(t)} ${new Date(t).getUTCFullYear()}` + (k === 0 ? ' (latest)' : '') })); }
   const end = state.weekEnd || latest; sel.value = end;
+  try { renderWhy(end); } catch (e) { console.error('weekly why', e); }
   const page = $('#wkPage'); page.replaceChildren();
   const yr = new Date(end).getUTCFullYear(), txt = [];
   // masthead
   page.append(el('header', { class: 'wb-head' },
-    el('div', {}, el('h2', { text: 'Weekly strategist brief' }), el('div', { class: 'muted', text: `Week to Friday ${dShort(end)} ${yr}` })),
+    el('div', {}, el('h2', { text: 'Weekly brief: scoreboard' }), el('div', { class: 'muted', text: `Week to Friday ${dShort(end)} ${yr}` })),
     el('div', { class: 'muted small', text: `Data as of ${nice(Math.min(end, state.latest))}` })));
   txt.push(`WEEKLY STRATEGIST BRIEF: week to Fri ${dShort(end)} ${yr}`, '');
   // the week in one sentence (the same rules as the Strategist View's lead)
@@ -6035,13 +6168,9 @@ function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-b
     const ok = ids.filter(id => has(id)); if (!ok.length) continue;
     tb.append(el('tr', { class: 'grp' }, el('td', { colspan: 5, text: g })));
     for (const id of ok) {
-      const r = wkChange(id, end); if (!r) continue;
-      const z = moveZ(id, 1), big = z && Math.abs(z.z) >= 2;
-      const last = r.s.kind === 'yield' ? fmtNum(r.a.v, 2) + '%' : fmtVal(r.s, r.a.v);
-      tb.append(el('tr', { class: 'row', title: `${r.s.label}${z ? ` · 1W move ${zf(z.z)}σ vs its 5-year history` : ''}` }, el('td', { text: wkLab(id) }), el('td', { text: last }),
-        el('td', { class: `${cls(r.w)}${big ? ' big' : ''}`, text: r.w == null ? '–' : fmtChg(r.s, r.w) }), el('td', { class: cls(r.ytd), text: r.ytd == null ? '–' : fmtChg(r.s, r.ytd) }),
-        el('td', {}, sparkSVG(r.s, addMonths(end, -3), end) || '')));
-      txt.push(`  ${wkLab(id)}: ${last}, ${r.w == null ? '–' : fmtChg(r.s, r.w)}, ${r.ytd == null ? '–' : fmtChg(r.s, r.ytd)} YTD`);
+      const x = wkRow(id, end); if (!x) continue;
+      tb.append(x.tr);
+      txt.push(`  ${wkLab(id)}: ${x.last}, ${x.r.w == null ? '–' : fmtChg(x.r.s, x.r.w)}, ${x.r.ytd == null ? '–' : fmtChg(x.r.s, x.r.ytd)} YTD`);
     }
   }
   tbl.append(tb);
@@ -6762,6 +6891,7 @@ const SUBTABS = {
   stress: [['Stress composite', ['st_hist', 'st_heat', 'st_ofr']], ['Where everything stands', ['st_table']], ['Peak signposts', ['sg_grid', 'sg_share', 'sg_rules']], ['Uncertainty', ['unc_us', 'unc_global', 'unc_gpr']]],
   signals: [['Ideas to investigate', ['sig_ideas', 'sig_exits', 'sig_divtop', 'sig_context']], ['All signals', ['sig_table', 'sig_detail']], ['Divergences', ['sig_div', 'sig_divchart']], ['Track record & method', ['sig_log', 'sig_how']]],
   correlation: [['Matrix & shifts', ['matrix', 'shifts', 'pair']], ['Lead-lag', ['ll_chart', 'll_bars', 'll_table']], ['Sensitivities', ['sens_table']]],
+  weekly: [['What moved and why', ['#wkWhy']], ['Scoreboard', ['#wkPage']]],   // Design plan 12, Step 3
 };
 state.sub = {};
 function subActive(node) {
@@ -7862,7 +7992,7 @@ function renderTab() {
   alignTables($('#tab-' + state.tab));
   for (const c of Object.values(cards)) if (c.root.offsetParent) fitSource(c);   // widths settle after layoutLone
 }
-const TAB_TITLES = { scorecard: 'Country scorecard', signals: 'Signals: ideas to investigate', overview: 'Strategist View', news: 'News', calendar: 'Economic calendar', alloc: 'Allocation', weekly: 'Weekly one-page brief', cbwatch: 'Central banks', regime: 'Regime & Leading Indicators', liquidity: 'Liquidity', asia: 'Asia ex-Japan', my: 'Malaysia', sg: 'Singapore', cn: 'China', kr: 'Korea', tw: 'Taiwan', in: 'India', de: 'Germany', fr: 'France', it: 'Italy', es: 'Spain', uk: 'United Kingdom', us: 'United States', europe: 'Europe', japan: 'Japan', australia: 'Australia',
+const TAB_TITLES = { scorecard: 'Country scorecard', signals: 'Signals: ideas to investigate', overview: 'Strategist View', news: 'News', calendar: 'Economic calendar', alloc: 'Allocation', weekly: 'Weekly brief', cbwatch: 'Central banks', regime: 'Regime & Leading Indicators', liquidity: 'Liquidity', asia: 'Asia ex-Japan', my: 'Malaysia', sg: 'Singapore', cn: 'China', kr: 'Korea', tw: 'Taiwan', in: 'India', de: 'Germany', fr: 'France', it: 'Italy', es: 'Spain', uk: 'United Kingdom', us: 'United States', europe: 'Europe', japan: 'Japan', australia: 'Australia',
   markets: 'Markets', fixed: 'Fixed Income', correlation: 'Correlation', ai: 'AI: adoption, prices & capex', valuation: 'Valuation', health: 'Data health', posvol: 'Positioning & Volatility', stress: 'Stress & Peak Signposts' };
 function setTab(t) {
   state.tab = t;
@@ -8028,9 +8158,10 @@ async function init() {
   const nSub = t => (SUBTABS[t] || (t === 'calendar' ? CAL_VIEWS : [])).length;
   if (h.get('tab') && +h.get('sub') > 0 && +h.get('sub') < nSub(h.get('tab'))) state.sub[h.get('tab')] = +h.get('sub');
   buildRegions(); buildEuroCountries(); buildGapCards(); buildSP(); buildMore(); if (typeof buildProfits === 'function') buildProfits(); if (typeof buildPubFin === 'function') buildPubFin(); if (typeof buildMyFlows === 'function') buildMyFlows(); if (typeof buildCnProp === 'function') buildCnProp(); if (typeof buildLeads === 'function') buildLeads(); if (typeof buildSavings === 'function') buildSavings(); if (typeof buildVixEvents === 'function') buildVixEvents(); if (typeof buildPmi === 'function') buildPmi(); if (typeof buildAu === 'function') buildAu(); if (typeof buildShell === 'function') buildShell(); if (typeof buildVault === 'function') buildVault(); buildWatch(); buildAlloc(); moveRegionCards(); buildSeeAlso(); mergeSeeAlso(); labelAssetCards();
+  buildWeekly();   // before the sub-tabs: its two pages are sub-tabs (Design plan 12, Step 3)
   buildSubtabs();
   buildSearch();
-  buildCalendar(); buildWeekly();
+  buildCalendar();
   setTimeout(loadTickers, 50);
   setTimeout(() => loadSP().then(() => { spStripLines(); addEarningsToCal(); if (['sp', 'calendar', 'weekly'].includes(state.tab)) renderTab(); }), 400);   // structured products data (WP37)   // ~2 MB of ticker history: loaded after the first page is drawn
   setTab(['overview', 'signals', 'scorecard', 'news', 'calendar', 'weekly', 'alloc', 'cbwatch', 'liquidity', 'regime', 'fixed', 'asia', 'my', 'sg', 'cn', 'kr', 'tw', 'in', 'de', 'fr', 'it', 'es', 'uk', 'us', 'europe', 'japan', 'australia', 'markets', 'correlation', 'ai', 'valuation', 'health', 'posvol', 'sp', 'stress'].includes(h.get('tab')) ? h.get('tab') : 'overview');

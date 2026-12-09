@@ -90,10 +90,19 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Strategist View → Today** (Design plan 2, 25 Nov 2026): the week in one sentence (`weekLine`, shared with the brief)
   above the five tiles; then two rows of three equal cards (What moved · What changed · Signals; Stress gauges · Week ahead ·
   Headlines) written as quiet lists (`.rows`); Talking points fold into a bar at the foot. At most 1,350px at 1440 and 1280.
-- **Weekly brief** (Design plan 2): masthead, the same `weekLine`, three takeaways, five tiles, a 25-row scoreboard (`WK_ROWS`,
-  numbers in colour, a faint tint only on a 2σ week) beside Asia focus, unusual moves, signals and the week ahead. At most
-  1,500px on screen and exactly one A4 page in print (the design check prints it). The week ahead shows at most eight events
-  and at most `WK_CAL_ROWS` (11) list rows counting the day headings, so a week whose events fall on many days stays inside the cap.
+- **Weekly brief** (Design plan 12, Step 3; mock-up `design/brief2.html`): two sub-tabs. **What moved and why** (default, `#wkWhy`,
+  `renderWhy`): masthead, `weekLine`, the week's summary and a "drafted by Claude" line, then two columns: down the left one table per
+  group (`WK_BLOCKS`: the group's main market plus the four largest moves of the week against their own five-year history, `wkPick`;
+  then Asia focus), down the right "What drove it", each group's lines under its name with their sources (`wkDrivers`; "no driver
+  found" lines in grey); then "Data out this week" (the calendar's high-importance releases with an actual) beside the week ahead
+  (six rows). The summary and the lines come from `docs/brief/YYYY-MM-DD.json` (the Friday; `docs/brief/index.json` lists the weeks),
+  shown only for its own week, always set as text, links `https` only; without a file the page says when it will be written
+  (the latest week) or that none was. **Scoreboard** (`#wkPage`): the Design plan 2 brief (three takeaways, five tiles, the 25-row
+  `WK_ROWS` scoreboard, Asia focus, unusual moves, signals, the week ahead, `WK_CAL_ROWS` 11). Both pages share `wkRow` (a day tag
+  when a figure is not the Friday's) and `wkSer` (Friday's US yields from the Treasury's par curve when FRED has not posted them).
+  Print prints the open page; "Print both" two sheets; Copy as text copies the open page with the drivers and their links. The
+  design check measures the pages themselves: What moved and why at most 1,600px (also with `tools/brief/fixture.json`, every limit
+  `brief-check.js` allows), the Scoreboard at most 1,304px (its old 1,500px with the old frame), at 1440 and 1280, each on one A4 sheet.
 - **Say each thing once on a page**: a fact lives in one card; other places link to it (What changed leaves market moves to
   What moved; the stress composite is in the tile, the gauges in the card).
 - **No lone half-width card** (`layoutLone` widens it for that view; design check `lone`), and every sub-tab ends with a

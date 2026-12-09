@@ -1,0 +1,253 @@
+{
+ "v": 1,
+ "week_end": "FIXTURE",
+ "written": "2026-12-05T01:07:00Z",
+ "writer": "fixture for tools/design-check.js (not real)",
+ "summary": "Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture summary at the 400-character limit. Fixture",
+ "blocks": {
+  "equities": [
+   {
+    "about": "Equities, a long label",
+    "rows": [
+     "SPX"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "reports differ on what it means for the policy outlook",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   },
+   {
+    "about": "Korean and Taiwan shares",
+    "rows": [
+     "KOSPI"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   },
+   {
+    "about": "Hong Kong and China",
+    "rows": [
+     "HSI"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   }
+  ],
+  "rates": [
+   {
+    "about": "Treasury yields and Fed",
+    "rows": [
+     "UST10Y"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "reports differ on what it means for the policy outlook",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   },
+   {
+    "about": "Malaysian bonds (MGS)",
+    "rows": [
+     "MY_MGS_10Y"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   },
+   {
+    "about": "High-yield credit spread",
+    "rows": [
+     "HY_OAS"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   }
+  ],
+  "fx": [],
+  "commodities": [
+   {
+    "about": "Bitcoin and crypto",
+    "rows": [
+     "BTC"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   },
+   {
+    "about": "Brent crude oil",
+    "rows": [
+     "BRENT"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "reports differ on what it means for the policy outlook",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   }
+  ],
+  "asia": [
+   {
+    "about": "Malaysia: KLCI and ringg",
+    "rows": [
+     "KLCI",
+     "USDMYR"
+    ],
+    "text": "This is fixture text written to the maximum length the checker allows, so the design check can measure the page with every block full. It is not a real driver and never appears on the site: the check serves it in place of the week's file. L",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://www.reuters.com/markets/"
+     },
+     {
+      "p": "Financial Times",
+      "d": "2026-12-03",
+      "u": "https://www.ft.com/markets"
+     },
+     {
+      "p": "The Business Times",
+      "d": "2026-12-02",
+      "u": "https://www.businesstimes.com.sg/"
+     }
+    ]
+   }
+  ]
+ },
+ "none": [
+  "EURUSD",
+  "USDSGD",
+  "COPPER",
+  "VIX"
+ ],
+ "notes": [
+  "Fixture note at its limit: a data caveat such as a contract roll or a holiday-shortened week. Fixture note at its limit: a data caveat such as a contract roll or a holiday-shortened week. Fixture note"
+ ]
+}

@@ -378,3 +378,15 @@ run before and after on copies of the data: 7 of 126 rules differ, **none change
 event; `rnm_dn` best horizon 6 to 12 months, `us_lei_pos` 6 to 3; `regime_3` switched off a month earlier (Feb 2026); `regime_4` and
 `us_lei_neg` medians move a little. `tools/yoy-check.py` passes (8 derived changes). Design check, search check (101 of 101) and
 click check (Regime & Leading) passed.
+
+**Step 3 (9 Dec 2026).** Built as Part C describes, with three changes found by measuring. (1) **Layout**: the mock-up's aligned
+blocks (each group's table beside its own drivers) made every block as tall as its longer side; with the drivers at their limits the
+page was 2,210px. The page now has two continuous columns, the tables down the left and the drivers down the right under each
+group's name, so it is as tall as the longer column. (2) **Limits**: the plan's twelve drivers of 320 characters cannot fit one page
+in any layout; the checker's limits are at most three a block and **nine** in all, `text` **240** characters, the summary **360**,
+**one** note of 200. (3) **What is measured**: the caps apply to the page itself (the article), not the browser window's height: What
+moved and why at most 1,600px (1,328px with this week's data and no drivers; 1,564px at 1440 and 1,580px at 1280 with the fixture at
+every limit), the Scoreboard at most 1,304px (1,286px), the old 1,500px cap less the frame it used to count. Print: one A4 sheet each
+(the fixture prints at 938 of about 1,054px), two for "Print both". Also: the brief is built before the sub-tabs (its two pages are
+sub-tabs), the page title is "Weekly brief", `docs/brief/index.json` starts empty, and the click check's allowance for the copy button
+follows its new title. Design check, search check (101 of 101) and click check (Weekly brief) passed.

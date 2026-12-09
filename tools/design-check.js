@@ -7,7 +7,11 @@ const fs = require('fs'), path = require('path');
 const URL = process.argv[2] || 'http://localhost:8765/';
 const LIMITS = { height: 2300, tiles: 5, rows: 16, titleLines: 2, controls: 4, subtabBar: 48, firstCard: 260, phoneFirstCard: 380 };
 // Design plan 2: the two pages read every day stay short (checked at 1440x900 and again at 1280x720)
-const PAGE_CAPS = { 'overview|Today': 1350, 'weekly|weekly': 1500 };
+const PAGE_CAPS = { 'overview|Today': 1350 };
+// Design plan 12, Step 3: the Weekly brief's two pages, measured as the page itself (the article), at 1440 and 1280: "What moved and
+// why" with today's file and with tools/brief/fixture.json (every limit tools/brief-check.js allows) served as the latest week's file;
+// the Scoreboard keeps its Design plan 2 size (1,500px with the old frame). Each prints on exactly one A4 sheet, both on two.
+const BRIEF_CAPS = { wkWhy: 1600, wkPage: 1304 };
 // deliberate exceptions: [page, sub-tab label, rule]
 const ALLOW = [
   ['overview', 'Where we are', 'rows'],          // the one-screen cross-asset snapshot is meant to show every asset class at once
@@ -163,11 +167,33 @@ function dupFunctions() {
       if (!allowed(t, sub, 'cut')) for (const x of await lap.evaluate(CUT_JS, t)) problems.push(`${t} › ${sub} (1280x720): cut: ${x} ends in “…”`);
     }
   }
-  await lap.evaluate(() => setTab('weekly')); await lap.waitForTimeout(1500);
-  const pdf = await lap.pdf({ format: 'A4', printBackground: true });
-  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
-  if (pages !== 1) problems.push(`weekly: the printed brief runs to ${pages} A4 pages (it must fit on one)`);
   await lap.close();
+  const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'brief', 'fixture.json'), 'utf8'));
+  const pdfPages = async pg => { const pdf = await pg.pdf({ format: 'A4', printBackground: true }); return (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; };
+  for (const [W, H] of [[1440, 900], [1280, 720]]) for (const fx of [false, true]) {
+    const pg = await browser.newPage({ viewport: { width: W, height: H } }); pg.on('pageerror', e => errors.push(e.message));
+    let week = null;
+    if (fx) {
+      await pg.route('**/brief/index.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ weeks: week ? [week] : [] }) }));
+      await pg.route(/\/brief\/\d{4}-\d{2}-\d{2}\.json/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...fixture, week_end: week }) }));
+    }
+    await pg.goto(URL + '#tab=overview'); await pg.waitForTimeout(4000);
+    week = await pg.evaluate(() => iso(lastFriday(state.latest)));
+    await pg.evaluate(() => setTab('weekly')); await pg.waitForTimeout(2500);
+    for (const [i, id, name] of [[0, 'wkWhy', 'What moved and why'], [1, 'wkPage', 'Scoreboard']]) {
+      if (fx && i) continue;
+      await pg.evaluate(i => setSub('weekly', i), i); await pg.waitForTimeout(800);
+      const h = await pg.evaluate(id => Math.round(document.getElementById(id).getBoundingClientRect().height), id);
+      const where = `weekly › ${name}${fx ? ' (drivers at their limits)' : ''} (${W}px)`;
+      if (h > BRIEF_CAPS[id]) problems.push(`${where}: the page is ${h}px (cap ${BRIEF_CAPS[id]})`);
+      if (W === 1280) { const n = await pdfPages(pg); if (n !== 1) problems.push(`${where}: prints on ${n} A4 sheets (it must fit on one)`); }
+    }
+    if (fx && W === 1280) {
+      await pg.evaluate(() => document.getElementById('tab-weekly').classList.add('print-both'));
+      const n = await pdfPages(pg); if (n !== 2) problems.push(`weekly › Print both: ${n} A4 sheets (it must be two)`);
+    }
+    await pg.close();
+  }
   // phone width (390px): sub-tab bars on one line, first card within reach, nothing scrolls the page sideways
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
   phone.on('pageerror', e => errors.push(e.message));

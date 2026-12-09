@@ -11,7 +11,7 @@ const URL = process.argv[3] || 'http://localhost:8765/';
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 // [card key or '*', label] of controls that may change nothing visible here, and why
 const ALLOW = [
-  ['*', /^Copy as text$|^Plain text for an email or chat$/, 'copies to the clipboard, which a test browser refuses (the page then shows the text)'],
+  ['*', /^Copy as text$|^Plain text (of the page that is open, )?for an email or chat$/, 'copies to the clipboard, which a test browser refuses (the page then shows the text)'],
   ['*', /^Delete this portfolio$/, 'asks to confirm first, and the check declines (with one portfolio saved it says why it cannot delete)'],
   ['idea_model', /^Search every building block/, '"＋ Add a holding" when the Add tab is already open only moves the cursor'],
   ['zin', /^Inflation$/, 'a toggle linked to the card beside it: it redraws that card'],
