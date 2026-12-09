@@ -361,3 +361,20 @@ no row in 2005"). Look-alikes' "Also show" reads "to Aug 1987 (S&P 500 high)" in
 **Step 1 (9 Dec 2026).** `my_klibor` built as Part B describes, wide, after "MGS yields"; Malaysia → Rates & bonds 2,060px. On 8 Dec
 2026 the fixing was 3.75% (3.26% a year earlier), 100bp over the OPR. The search pairs 'KLIBOR' and '3m klibor' land on it. Design
 check, search check (101 of 101) and click check (Malaysia) passed.
+
+**Step 2 (9 Dec 2026).** `month_grid`, `quarter_grid` and `avg3` in `fetch.py`; converted: the regime momentum and sign vote, `M2_YOY`,
+the DIY leading index (`build_lei`), `leads._month` and every leads.py calculation on it (cycle baskets, Asian pulse, money, excess
+liquidity, the global cycle's capacity and unemployment parts, the China credit impulse on a quarter grid), `asia.py`'s year-on-year
+and 3-month sums, `cnjp.py`'s e-Stat changes. One deviation from the plan: `avg3` keeps a series' first average at its third month,
+because admitting the second month (two of three) shifted every expanding z-score after it by a little across whole histories.
+Before and after, offline on the published data (95 derived series): 32 change. In 26 of them only Nov 2025 to Nov 2026 moves (the
+year after the missing October): the cycle baskets by at most 0.16, excess liquidity and global real money by at most 0.44 points,
+`REG_QUAD` in two months (Jan 2026 from 3 to 4; Apr 2026 now has no reading; the latest, Oct 2026, stays 2, "Overheat"). Three are
+corrections across their history: the DIY leading index (UMCSENT was published every few months before 1978 and its multi-month
+jumps had been counted as one month; the index moves by up to 0.6), the global cycle composite (its G7 unemployment part, up to
+0.02 on the composite) and the sign vote (`REG_Q_D`: nine early months that had counted a missing value as a 0 vote now have no
+reading). The Asian pulse moves in 2024–25 by up to 0.2 (China's January export figures are never published alone). Signals,
+run before and after on copies of the data: 7 of 126 rules differ, **none changes tier**: `cycle_ok` and `rnm_up` gain or lose one
+event; `rnm_dn` best horizon 6 to 12 months, `us_lei_pos` 6 to 3; `regime_3` switched off a month earlier (Feb 2026); `regime_4` and
+`us_lei_neg` medians move a little. `tools/yoy-check.py` passes (8 derived changes). Design check, search check (101 of 101) and
+click check (Regime & Leading) passed.

@@ -16,7 +16,7 @@ import re
 
 import pandas as pd
 
-from fetch import DIAG, get, get_secret
+from fetch import DIAG, get, get_secret, month_grid
 
 OECD = "https://sdmx.oecd.org/public/rest/data/{flow}/{key}"
 BOJ = "https://www.stat-search.boj.or.jp/api/v1/getDataCode"
@@ -308,7 +308,8 @@ def estat_cpi(app_id: str, notes: list) -> dict[str, pd.Series]:
                     continue
             s = pd.Series(pts).sort_index()
             if len(s) > 12:
-                found[k].append(s if yoy else (s / s.shift(12) - 1) * 100)
+                g = month_grid(s)   # Design plan 12: by date
+                found[k].append(s if yoy else ((g / g.shift(12) - 1) * 100).dropna())
     out = {}
     for k, parts in found.items():
         if parts:   # newest base first; the older base fills earlier history

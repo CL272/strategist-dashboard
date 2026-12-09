@@ -322,8 +322,15 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   followed; never a call on what comes next.
 - **Year-on-year changes match by date** (fix of 8 Dec 2026, Design plan 11, Step C): `yoyOf` compares a monthly (k = 12) or quarterly
   (k = 4) series with the same month a year before by date, so a month never published (US CPI, October 2025, the shutdown) leaves
-  a gap instead of a 13-month change; weekly series (CARTS 48 rows, BANK_CREDIT 52) stay by rows. The pipeline's own
-  `shift(12)` calculations still count rows (a separate task).
+  a gap instead of a 13-month change; weekly series (CARTS 48 rows, BANK_CREDIT 52) stay by rows. **The pipeline does the same**
+  (Design plan 12, Step 2): `month_grid` / `quarter_grid` in `fetch.py` put a series on a complete grid (a month never published stays
+  empty), every shift and window runs on the grid, and `dropna()` comes last; `leads._month` is `month_grid`. A 3-month average is
+  `avg3`: the months published among the three, at least two (the owner's decision 1), only at a month with its own reading, and a
+  series' first average is still at its third month. Sums over 3, 6 or 12 months need every month. A sign vote never counts a missing
+  month as 0. `signals.py` was already by date (its month-end grid) and is unchanged. **Run `python3 tools/yoy-check.py` after any
+  change to `pipeline/`**: it recomputes the derived changes in its `CHECKS` table by date from their published inputs and fails on a
+  difference or on a value whose comparison month is missing, and lists every monthly series with a hole. The regime history card
+  names the months with no reading (Oct 2025 and Apr 2026 on 9 Dec 2026).
 - **Central banks cutting vs ISM** (Design plan 11, chart 3; `cb_breadth`, Central banks → Policy monitor, wide): `cb_breadth` in
   `pipeline/cbwatch.py` reads BIS policy rates for every central bank (`stats.bis.org/api/v1/data/WS_CBPOL/M../all`, monthly, end
   of period; 49 banks, euro members one by one until 1998 and the euro area from 1999) into `CB_CUT_SHARE` (% of the banks that

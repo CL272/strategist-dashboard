@@ -12,7 +12,7 @@ from datetime import date
 
 import pandas as pd
 
-from fetch import get, load_existing, pack, unpack, write
+from fetch import avg3, get, load_existing, month_grid, pack, quarter_grid, unpack, write
 
 SINGSTAT = "https://tablebuilder.singstat.gov.sg/api/table/tabledata/{table}"
 OPENDOSM = "https://api.data.gov.my/data-catalogue/"
@@ -193,8 +193,11 @@ def build_asia(status: dict) -> dict[str, pd.Series]:
         keep(sid, None if s is None else s.dropna(), meta)
 
     # derived: growth rates and inflation
-    def yoy(s, k=12):
-        return (s / s.shift(k) - 1) * 100
+    def yoy(s, k=12, sum3=False):   # Design plan 12: by date on a month (or quarter) grid; a 3-month sum needs all three months
+        g = quarter_grid(s) if k == 4 else month_grid(s)
+        if sum3:
+            g = g.rolling(3).sum()
+        return (g / g.shift(k) - 1) * 100
 
     der = {}
     if "SG_CPI" in series:
@@ -203,17 +206,17 @@ def build_asia(status: dict) -> dict[str, pd.Series]:
         der["SG_GDP_YOY"] = (yoy(series["SG_GDP"], 4), "Singapore real GDP YoY", "SingStat (M015662), YoY calculated")
     for k, lab in (("SG_NODX", "NODX total"), ("SG_NODX_CN", "NODX to China"), ("SG_NODX_US", "NODX to US")):
         if k in series:
-            der[k + "_YOY"] = (yoy(series[k].rolling(3).sum()), f"{lab}, YoY (3-month sum)",
+            der[k + "_YOY"] = (yoy(series[k], sum3=True), f"{lab}, YoY (3-month sum)",
                                "Enterprise Singapore via SingStat (M451301), YoY calculated")
     if "MY_CPI" in series:
         der["MY_CPI_YOY"] = (yoy(series["MY_CPI"]), "Malaysia headline CPI YoY", "DOSM via OpenDOSM (cpi_headline), YoY calculated")
     if "MY_CORE_CPI" in series:
         der["MY_CORE_YOY"] = (yoy(series["MY_CORE_CPI"]), "Malaysia core CPI YoY", "DOSM via OpenDOSM (cpi_core), YoY calculated")
     if "MY_EXPORTS" in series:
-        der["MY_EXPORTS_YOY"] = (yoy(series["MY_EXPORTS"].rolling(3).sum()), "Malaysia exports, YoY (3-month sum)",
+        der["MY_EXPORTS_YOY"] = (yoy(series["MY_EXPORTS"], sum3=True), "Malaysia exports, YoY (3-month sum)",
                                  "DOSM via OpenDOSM (trade_sitc_1d), YoY calculated")
     if "MY_IMPORTS" in series:
-        der["MY_IMPORTS_YOY"] = (yoy(series["MY_IMPORTS"].rolling(3).sum()), "Malaysia imports, YoY (3-month sum)",
+        der["MY_IMPORTS_YOY"] = (yoy(series["MY_IMPORTS"], sum3=True), "Malaysia imports, YoY (3-month sum)",
                                  "DOSM via OpenDOSM (trade_headline), YoY calculated")
     for k, lab in (("MY_M2", "Malaysia M2 growth YoY"), ("MY_M3", "Malaysia M3 growth YoY")):
         if k in series:
@@ -228,6 +231,6 @@ def build_asia(status: dict) -> dict[str, pd.Series]:
         out["MY_TRADE_BAL"] = {**out["MY_TRADE_BAL"], "unit": "RM bn", **pack(b)}
         out["MY_TRADE_BAL_3M"] = dict(label="Malaysia trade balance (3-month avg)", group="Macro · Malaysia", kind="level",
                                       unit="RM bn", source="DOSM via OpenDOSM (trade_headline), 3-month average",
-                                      **pack(b.rolling(3).mean().dropna()))
+                                      **pack(avg3(month_grid(b)).dropna()))
     write("asia.json", out)
     return series

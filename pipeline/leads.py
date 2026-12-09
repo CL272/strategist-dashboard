@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from fetch import ARCHIVE_DIR, load_existing, pack, unpack, write
+from fetch import ARCHIVE_DIR, avg3, load_existing, month_grid, pack, quarter_grid, unpack, write
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dashboard data refresh)"}
 GSCPI_URL = "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
@@ -68,9 +68,9 @@ def _ser(s: pd.Series, label, unit, source, **kw) -> dict:
 
 
 def _month(s: pd.Series) -> pd.Series:
-    """Month-start index, last value in the month."""
-    s = s.dropna().sort_index()
-    return s.groupby(s.index.to_period("M")).last().pipe(lambda x: x.set_axis(x.index.to_timestamp()))
+    """Month-start index, last value in the month, every month from the first to the last (Design plan 12: a month never published
+    stays empty, so shifts and windows on the result run by date)."""
+    return month_grid(s)
 
 
 # ------------------------------------------------------------------ household saving rates (added 20 Nov 2026)
@@ -397,7 +397,7 @@ def money(fred: dict, asia: dict) -> dict:
     for a in areas:   # CPI inflation, year on year: OECD where current, else FRED (euro area) or the Japan series already loaded
         g = p[p["REF_AREA"] == a]
         s = pd.Series(g["OBS_VALUE"].astype(float).values, index=g["t"]).sort_index()
-        s = s[~s.index.duplicated(keep="last")]
+        s = month_grid(s[~s.index.duplicated(keep="last")])
         y = (s / s.shift(12) - 1) * 100
         if a == "EA20" and "EA_HICP" in fred:   # OECD's euro-area CPI stopped in Dec 2025
             h = _month(unpack(fred["EA_HICP"]))
@@ -413,7 +413,7 @@ def money(fred: dict, asia: dict) -> dict:
             if g.empty or a not in infl:
                 continue
             s = pd.Series(g["OBS_VALUE"].astype(float).values, index=g["t"]).sort_index()
-            s = s[~s.index.duplicated(keep="last")]
+            s = month_grid(s[~s.index.duplicated(keep="last")])
             if s.index[-1] < pd.Timestamp.today() - pd.DateOffset(months=9):   # stopped reporting (Brazil and India broad money end in 2018)
                 continue
             # definition breaks: a one-month jump of more than 40% (US M1 in May 2020, when the Fed moved savings deposits
@@ -454,7 +454,7 @@ def excess_liquidity(fred: dict, yahoo: dict) -> dict:
         for k, v in kw.items():
             g = g[g[k] == v]
         s = pd.Series(g["OBS_VALUE"].astype(float).values, index=g["t"]).sort_index()
-        return s[~s.index.duplicated(keep="last")]
+        return month_grid(s[~s.index.duplicated(keep="last")])
 
     if "CPI" not in fred:
         raise RuntimeError("US CPI not loaded")
@@ -476,7 +476,7 @@ def excess_liquidity(fred: dict, yahoo: dict) -> dict:
         if a != "USA":
             if a not in usd_per:
                 continue
-            m = (m * usd_per[a].reindex(m.index)).dropna()
+            m = m * usd_per[a].reindex(m.index)   # Design plan 12: no dropna before the 12-month change
         g = (m / m.shift(12) - 1) * 100
         rm[a] = (g - us_infl.reindex(g.index)).dropna()
         p = ser(a, "PRVM", ACTIVITY="BTE", ADJUSTMENT="Y")
@@ -568,9 +568,9 @@ def global_cycle(fred: dict, asia: dict) -> dict:
             raise RuntimeError(f"{need} not loaded")
     if "JP_PPI_YOY" not in asia:
         raise RuntimeError("JP_PPI_YOY not loaded")
-    cu_us = pick(bts, REF_AREA="USA", FREQ="M")
+    cu_us = month_grid(pick(bts, REF_AREA="USA", FREQ="M"))   # Design plan 12: changes by date
     cu_ea = pick(bts, REF_AREA="EA20", FREQ="Q").resample("MS").ffill(limit=2)   # a quarter's survey, stamped at its first month
-    un = pick(une, REF_AREA="G7")
+    un = month_grid(pick(une, REF_AREA="G7"))
     us_ppi = _month(unpack(fred["PPI_ALL"]))
     raw = {"IND": pick(conf, MEASURE="BCICP"), "CON": pick(conf, MEASURE="CCICP"),
            "CAP": wavg({"USA": cu_us - cu_us.shift(12), "EA": cu_ea - cu_ea.shift(12)}, {"USA": 0.6, "EA": 0.4}),
@@ -653,7 +653,7 @@ def _get(files: list[dict], sid: str) -> pd.Series | None:
 
 
 def _transform(s: pd.Series, how: str) -> pd.Series:
-    x = _month(s).rolling(3, min_periods=3).mean()
+    x = avg3(_month(s))   # Design plan 12: at least two of the three months
     if how == "g6":
         return ((x / x.shift(6)) ** 2 - 1) * 100
     if how == "d6":
@@ -708,7 +708,7 @@ def derived(files: list[dict], have: dict) -> dict:
             continue
         m = _month(s)
         y = (m / m.shift(12) - 1) * 100 if level else m
-        y = y.rolling(3, min_periods=3).mean().dropna()
+        y = avg3(y).dropna()
         y = y[y.index >= "2000-01-01"]
         zs.append(((y - y.expanding(60).mean()) / y.expanding(60).std()).dropna())
     if len(zs) >= 4:
@@ -719,7 +719,7 @@ def derived(files: list[dict], have: dict) -> dict:
     # China credit impulse (BIS, quarterly): change in the 4-quarter flow of new credit, % of GDP
     cr, pct = g("CN_CREDIT"), g("CN_CREDIT_GDP")
     if cr is not None and pct is not None:
-        df = pd.concat([cr, pct], axis=1, keys=["c", "p"]).dropna()
+        df = pd.concat([quarter_grid(cr), quarter_grid(pct)], axis=1, keys=["c", "p"])   # Design plan 12: quarters by date
         gdp = df["c"] / (df["p"] / 100)
         flow = df["c"] - df["c"].shift(4)
         out["LD_CN_FLOW"] = _ser((flow / gdp * 100).dropna(), "China new credit over 4 quarters, % of GDP (BIS)", "% of GDP",

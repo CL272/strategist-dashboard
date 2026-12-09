@@ -220,7 +220,8 @@ def build_derived(f: dict[str, pd.Series]) -> dict[str, tuple[pd.Series, dict]]:
         out["EFFR_IORB"] = ((f["EFFR"].reindex(idx) - asof(f["IORB"], idx)) * 100,
                             dict(label="EFFR − IORB", unit="bp", kind="level"))
     if need("M2"):
-        out["M2_YOY"] = (f["M2"].pct_change(12) * 100, dict(label="US M2 YoY", unit="%", kind="level"))
+        m2 = month_grid(f["M2"])   # Design plan 12: by date
+        out["M2_YOY"] = (((m2 / m2.shift(12) - 1) * 100).dropna(), dict(label="US M2 YoY", unit="%", kind="level"))
     for k, lab in (("HY_OAS", "US HY spread"), ("IG_OAS", "US IG spread"), ("EUR_HY_OAS", "Euro HY spread"),
                    ("ASIA_CORP_OAS", "Asia EM corporate spread"), ("BAA_10Y", "Moody's Baa − 10Y")):
         if need(k):
@@ -235,6 +236,40 @@ REGIMES = {1: "Goldilocks", 2: "Overheat", 3: "Stagflation", 4: "Slowdown"}
 
 def _monthly(s: pd.Series) -> pd.Series:
     return s.resample("MS").mean()
+
+
+# ---- Design plan 12, Step 2: periods by date. A change over k months compares a month with the month k months earlier, never with
+# the row k places back: when a month was never published (the US shutdown left October 2025 out of CPI, unemployment and ten other
+# series), a row count turns the next year's figures into 13-month changes. So every monthly series is put on a complete month grid
+# first (a month never published stays empty), shifts and windows run on the grid, and dropna() comes last.
+def month_grid(s: pd.Series, how: str = "last") -> pd.Series:
+    """Every month from the first reading to the last, month-start index (the month's last value, or its mean); a month never
+    published is empty."""
+    s = s.dropna().sort_index()
+    if not len(s):
+        return s.astype("float64")
+    g = s.groupby(s.index.to_period("M"))
+    m = g.last() if how == "last" else g.mean()
+    m.index = m.index.to_timestamp()
+    return m.reindex(pd.date_range(m.index[0], m.index[-1], freq="MS"))
+
+
+def quarter_grid(s: pd.Series) -> pd.Series:
+    """Every quarter from the first reading to the last, quarter-start index; a quarter never published is empty."""
+    s = s.dropna().sort_index()
+    if not len(s):
+        return s.astype("float64")
+    q = s.groupby(s.index.to_period("Q")).last()
+    q.index = q.index.to_timestamp()
+    return q.reindex(pd.date_range(q.index[0], q.index[-1], freq="QS"))
+
+
+def avg3(s: pd.Series) -> pd.Series:
+    """3-month average on a month grid: the months published among the month and the two before, at least two of them, and only
+    at a month that has its own reading (the owner's decision 1, Design plan 12)."""
+    r = s.rolling(3, min_periods=2).mean().where(s.notna())
+    r.iloc[:2] = float("nan")   # a series' first average is still at its third month: the rule is for months missing inside it
+    return r
 
 
 def _z(x: pd.Series, window: int = 120, min_periods: int = 60) -> pd.Series:
@@ -310,8 +345,8 @@ def build_regime(f: dict[str, pd.Series]) -> dict[str, tuple[pd.Series, dict]]:
         need = max(2, len(inputs) - 2)
         return df.mean(axis=1, skipna=True).where(df.notna().sum(axis=1) >= need).dropna()
 
-    def mom(c, k):
-        s = c.rolling(3).mean()
+    def mom(c, k):   # Design plan 12: the change over k months of the 3-month average, on the month grid
+        s = avg3(month_grid(c))
         return (s - s.shift(k)).dropna()
 
     def quad(gm, im):
@@ -324,7 +359,7 @@ def build_regime(f: dict[str, pd.Series]) -> dict[str, tuple[pd.Series, dict]]:
         return q
 
     def sign_vote(inputs, k):
-        df = pd.DataFrame({key: (lambda s: (s - s.shift(k)))(x.dropna().rolling(3).mean()).apply(lambda v: 1 if v > 0 else (-1 if v < 0 else 0))
+        df = pd.DataFrame({key: (lambda s: (s - s.shift(k)))(avg3(month_grid(x))).apply(lambda v: v if pd.isna(v) else (1 if v > 0 else (-1 if v < 0 else 0)))
                            for key, (_, x) in inputs.items()})
         need = max(2, len(inputs) - 2)
         return df.mean(axis=1).where(df.notna().sum(axis=1) >= need).dropna()
@@ -405,8 +440,8 @@ def build_lei(f: dict[str, pd.Series]) -> dict[str, tuple[pd.Series, dict]]:
     for key, label, tr, sgn in LEI_PARTS:
         if key not in f or f[key] is None or len(f[key]) < 60:
             continue
-        m = _monthly(f[key]).dropna()
-        x = (m.pct_change() * 100) if tr == "pct" else m.diff()
+        m = _monthly(f[key])   # Design plan 12: the month grid, so a change never spans a missing month
+        x = (m / m.shift(1) - 1) * 100 if tr == "pct" else m - m.shift(1)
         ch[key] = sgn * x.replace([float("inf"), float("-inf")], float("nan"))
     if len(ch) < 6:
         return {}

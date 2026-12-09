@@ -1508,7 +1508,9 @@ function renderRegimeHistory(c) {
   const runs = regimeRuns(state.from, state.to);
   c.titleEl.textContent = `Regime history: ${s.label}`;
   setSource(c, `Regimes: dashboard calculation from FRED; ${s.source}`);
-  c.subEl.textContent = 'Background = regime for each data month. Regimes are only known 1–2 months later, when the data is published.';
+  const qs = S.REG_QUAD, holes = []; for (let i = 1; i < qs.t.length; i++) for (let t = addMonths(qs.t[i - 1], 1); t < qs.t[i]; t = addMonths(t, 1)) if (t >= state.from && t <= state.to) holes.push(t);
+  c.subEl.textContent = 'Background = regime for each data month. Regimes are only known 1–2 months later, when the data is published.'
+    + (holes.length ? ` No reading for ${holes.map(monthLab).join(' and ')}: the US never published its October 2025 figures (the government shutdown), so that month and any month whose comparison reaches it are left empty; nothing is filled in.` : '');   // Design plan 12, Step 2
   const series = [line(s.label, data, tok('--ink-2'))];
   series[0].markArea = { silent: true, data: runs.map(([a, b, q]) => [{ xAxis: a, itemStyle: { color: hexA(qColor(q), 0.28) } }, { xAxis: b }]) };
   for (const n of [1, 2, 3, 4]) series.push({ name: QUADS[n].name, type: 'line', data: [], itemStyle: { color: qColor(n) }, lineStyle: { color: qColor(n) } });
