@@ -151,6 +151,56 @@ def bnm_interbank(old: dict) -> tuple[dict[str, pd.Series], str | None]:
     return out, ib_from
 
 
+# Owner's request, 9 Dec 2026: foreign money in ringgit bonds, monthly and daily. Bank Negara's open data portal publishes non-resident
+# holdings of ringgit debt securities from its RENTAS records: daily from 1 Jan 2016 by issuer (government, corporate, BNM) with the
+# net flows into government and corporate paper (a day's flow is exactly the day's change in holdings: they are at nominal value, so
+# there is no price effect), about a week late; and monthly from Jan 2011 by type of security (the month-end of the daily figure).
+# The whole of both files each run (about 0.5 MB). Values are RM; stored in RM billion.
+BNM_FH_DAILY = "https://data.bnm.gov.my/dataset/foreign_holdings_debt_daily.csv"
+BNM_FH_MONTHLY = "https://data.bnm.gov.my/dataset/foreign_holdings_debt_monthly.csv"
+FH_TYPES = {   # monthly id: (label, parts of the monthly table)
+    "MY_FHM_RINGGIT": ("Non-resident holdings of ringgit debt securities, month-end", ["ringgit"]),
+    "MY_FHM_MGS": ("Non-resident holdings: Malaysian Government Securities (MGS)", ["ringgit_mgs"]),
+    "MY_FHM_GII": ("Non-resident holdings: Government Investment Issues (GII)", ["ringgit_gii", "ringgit_government_housing_sukuk"]),
+    "MY_FHM_BILLS": ("Non-resident holdings: Treasury and Bank Negara bills", ["ringgit_treasury_bills", "ringgit_islamic_treasury_bills", "ringgit_bank_negara_bills",
+                                                                              "ringgit_bank_negara_negotiable_notes", "ringgit_bnm_sukuk_ijarah"]),
+    "MY_FHM_PRIVATE": ("Non-resident holdings: corporate bonds and sukuk", ["ringgit_private_conventional", "ringgit_private_sukuk"]),
+}
+
+
+def bnm_foreign_debt() -> dict[str, pd.Series]:
+    out = {}
+    r = get(BNM_FH_MONTHLY, tries=2)
+    if r is not None:
+        m = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")))
+        if {"date", "security", "value"} <= set(m.columns):
+            M = m.pivot_table(index=pd.to_datetime(m["date"], errors="coerce"), columns="security", values="value", aggfunc="last").sort_index() / 1e9
+            for sid, (_, parts) in FH_TYPES.items():
+                have = [p for p in parts if p in M.columns]
+                if have:
+                    s = M[have].sum(axis=1, min_count=1).dropna()
+                    if len(s) > 60:
+                        out[sid] = s
+    r = get(BNM_FH_DAILY, tries=2)
+    if r is not None:
+        d = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")))
+        if {"date", "issuer", "holdings", "flows"} <= set(d.columns):
+            d["date"] = pd.to_datetime(d["date"], errors="coerce")
+            H = d.pivot_table(index="date", columns="issuer", values="holdings", aggfunc="last").sort_index() / 1e9
+            F = d.pivot_table(index="date", columns="issuer", values="flows", aggfunc="last").sort_index() / 1e9
+            for sid, frame, col in (("MY_FH_TOTAL", H, "total"), ("MY_FH_GOV", H, "government"), ("MY_FH_CORP", H, "corporate"),
+                                    ("MY_FH_FLOW_GOV", F, "government"), ("MY_FH_FLOW_CORP", F, "corporate")):
+                if col in frame.columns:
+                    s = frame[col].dropna()
+                    if len(s) > 500:
+                        out[sid] = s
+    if out:
+        t = out.get("MY_FH_TOTAL")
+        print(f"  Foreign holdings of ringgit debt: {len(out)} series" + (f", daily to {t.index[-1]:%d %b %Y}" if t is not None else "")
+              + (f", monthly to {out['MY_FHM_RINGGIT'].index[-1]:%b %Y}" if "MY_FHM_RINGGIT" in out else ""))
+    return out
+
+
 def bnm_klibor() -> dict[str, pd.Series]:
     """The KLIBOR fixing by tenure, every business day from 3 January 2005; the whole file (about 0.6 MB) each run."""
     r = get(BNM_KLIBOR, tries=2)
@@ -469,6 +519,19 @@ def build(status: dict) -> None:
     for ten, code, name in KLIBOR_TENORS:
         keep(f"MY_KLIBOR_{code}", kl.get(f"MY_KLIBOR_{code}"), dict(label=f"Malaysia {name} KLIBOR", group="Rates · Malaysia", kind="yield", unit="%",
                                                                        source="Bank Negara Malaysia open data (data.bnm.gov.my, klibor_daily)"))
+    try:   # owner's request, 9 Dec 2026: foreign money in ringgit bonds, monthly and daily
+        fh = bnm_foreign_debt()
+    except Exception as e:
+        print(f"  Foreign holdings of ringgit debt failed ({type(e).__name__}); kept previous")
+        fh = {}
+    for sid, (lab, _) in FH_TYPES.items():
+        keep(sid, fh.get(sid), dict(label=lab, group="Flows · Malaysia", kind="level", unit="RM bn",
+                                    source="Bank Negara Malaysia open data (data.bnm.gov.my, foreign_holdings_debt_monthly)"))
+    for sid, lab in (("MY_FH_TOTAL", "Non-resident holdings of ringgit debt securities, daily"), ("MY_FH_GOV", "Non-resident holdings of government debt securities, daily"),
+                     ("MY_FH_CORP", "Non-resident holdings of corporate debt securities, daily"),
+                     ("MY_FH_FLOW_GOV", "Non-resident net flows into government debt securities, daily"), ("MY_FH_FLOW_CORP", "Non-resident net flows into corporate debt securities, daily")):
+        keep(sid, fh.get(sid), dict(label=lab, group="Flows · Malaysia", kind="level", unit="RM bn",
+                                    source="Bank Negara Malaysia open data (data.bnm.gov.my, foreign_holdings_debt_daily)"))
     try:
         bills, no_trading, no_mgs = bnm_bills(old)
     except Exception as e:

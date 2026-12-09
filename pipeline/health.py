@@ -27,6 +27,8 @@ SLOW["EPU_GLOBAL"] = 200   # global policy uncertainty is published about four m
 # BNM bulletin (Design plan 3; limits widened in Design plan 8 after checking the API on 30 Nov 2026): the monthly tables for a
 # month appear about two months after it (October on 30 Nov), table 3.7 about five months after the quarter (Q3 on 30 Nov) and
 # table 3.1, the federal finances, about six (Q2 on 15 Oct)
+SLOW.update({"MY_FH_TOTAL": 21, "MY_FH_GOV": 21, "MY_FH_CORP": 21, "MY_FH_FLOW_GOV": 21, "MY_FH_FLOW_CORP": 21,   # published about a week late
+             "MY_FHM_RINGGIT": 50, "MY_FHM_MGS": 50, "MY_FHM_GII": 50, "MY_FHM_BILLS": 50, "MY_FHM_PRIVATE": 50})
 SLOW.update({"MY_NR_DEBT": 260, "MY_FED_BAL": 300, "MY_FED_REV": 300, "MY_RESERVES": 100, "MY_MGS_2Y_M": 100, "MY_MGS_10Y_M": 100})
 # Bank Negara lists an interbank tenor only on days it traded: the 1-month and 6-month rates can go weeks without one
 SLOW.update({"MY_IB_1M": 35, "MY_IB_6M": 120})

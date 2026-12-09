@@ -7726,6 +7726,7 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
   my: {
     'Equities': ['FBM KLCI', 'Malaysia: above 200-day', 'Best sector (3M)', 'USD/MYR', 'Malaysia OPR'],
     'Sectors': ['FBM KLCI', 'Best sector (3M)', 'Worst sector (3M)', 'Sectors beating KLCI (3M)', 'USD/MYR'],
+    'Flows & finances': ['Foreign bond flows', 'Bond flows this month', 'USD/MYR', 'Reserves (US$)', 'Malaysia OPR'],
     '*': ['Malaysia OPR', 'USD/MYR', 'FBM KLCI', 'Malaysia leading index'],
   },
   sg: { 'Equities': ['STI', 'Singapore: above 200-day', 'USD/SGD', 'SGS 10Y yield', '3M compounded SORA'], '*': ['3M compounded SORA', 'SGS 10Y yield', 'USD/SGD', 'S$NEER proxy pace', 'MAS core inflation'] },
@@ -7977,7 +7978,7 @@ async function init() {
   SUBTABS.markets.push(['Watchlist', ['idea_watch', 'idea_chart']]);   // Design plan 3, Step 2: moved from the Idea log, the last sub-tab
   if (typeof PF_SUB !== 'undefined') SUBTABS.us.push(PF_SUB);   // Design plan 3, Step 6: US → Economy → Profits, last so older links keep their place
   if (typeof PUBF_SUB !== 'undefined') { SUBTABS.us.push(PUBF_SUB); (EXTRA_HOOKS.us = EXTRA_HOOKS.us || []).push(pubfTiles); }   // Design plan 11, chart 9: US → Economy → Public finances, after Profits
-  if (typeof MYF_SUB !== 'undefined') SUBTABS.my.push(MYF_SUB);   // Design plan 3, Step 7: Malaysia → Flows & finances, last for the same reason
+  if (typeof MYF_SUB !== 'undefined') { SUBTABS.my.push(MYF_SUB); (EXTRA_HOOKS.my = EXTRA_HOOKS.my || []).push(myfTiles); }   // Design plan 3, Step 7: Malaysia → Flows & finances, last for the same reason
   if (typeof CNP_SUB !== 'undefined') { SUBTABS.cn.push(CNP_SUB); (EXTRA_HOOKS.cn = EXTRA_HOOKS.cn || []).push(cnpTiles); }   // Design plan 5, Step 2: China → Property, last
   mergeMarkets();   // Design plan 2, Step 4: the indexes below are the merged ones
   if (['ideas', 'notebook'].includes(h.get('tab'))) {   // Design plan 3, Step 2: the Idea log and the Notebook were removed

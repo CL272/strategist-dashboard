@@ -796,19 +796,77 @@ function buildPubFin() {
 // Bank Negara's Monthly Statistical Bulletin (pipeline/cbwatch.py, bnm_msb): non-resident holdings of ringgit debt securities
 // (table 3.7, quarterly), international reserves (3.8, monthly) and the federal government's finances (3.1, quarterly).
 // Values are RM billion. Bursa's foreign equity flows are not public in a form that can be read automatically.
+// Owner's request, 9 Dec 2026: the bond card leads with Bank Negara's monthly and daily non-resident holdings (open data portal,
+// RENTAS records at nominal value, so a month's change is the net amount bought or sold), by type, against the ringgit's move in the
+// month; the quarterly external-debt figure is its third view, dated at the quarter's end (it was drawn at the quarter's start).
 const MYF_SUB = ['Flows & finances', ['#sa_my_flows', 'my_nrdebt', 'my_resv', 'my_budget']];   // pushed last on Malaysia in init
 const myfQ = t => `Q${Math.floor(new Date(t).getUTCMonth() / 3) + 1} ${new Date(t).getUTCFullYear()}`;
 const rmBn = v => `${v < 0 ? '−' : ''}RM ${fmtNum(Math.abs(v), 1)}bn`;
 function myfMonthEnd(s, t) { return asOf(s, addMonths(t, 1) - DAY); }   // a monthly or quarterly stock dated the 1st, read at the period's end
+state.myfView = 'flows';
+const MYF_TYPES = [['MY_FHM_MGS', 'MGS'], ['MY_FHM_GII', 'GII'], ['MY_FHM_BILLS', 'Treasury and BNM bills'], ['MY_FHM_PRIVATE', 'Corporate bonds and sukuk']];
+const myfQEnd = s => ({ ...s, id: s.id + '_QE', t: s.t.map(t => addMonths(t, 2)), _src: s });   // a quarterly stock dated the quarter's first month, moved to its last
+function myfFlows() {   // monthly change in each type's month-end holdings = the month's net foreign buying (holdings are at nominal value)
+  if (!has('MY_FHM_RINGGIT')) return null;
+  const tot = S.MY_FHM_RINGGIT, out = { t: [], total: [], parts: MYF_TYPES.map(() => []) }, mp = MYF_TYPES.map(([id]) => has(id) ? new Map(S[id].t.map((t, i) => [t, S[id].v[i]])) : new Map());
+  for (let i = 1; i < tot.t.length; i++) { if (addMonths(tot.t[i - 1], 1) !== tot.t[i]) continue;
+    out.t.push(tot.t[i]); out.total.push(tot.v[i] - tot.v[i - 1]);
+    mp.forEach((m, k) => { const a = m.get(tot.t[i]), b = m.get(tot.t[i - 1]); out.parts[k].push(a != null && b != null ? a - b : null); }); }
+  return out;
+}
+function myfToDate() {   // this month so far from the daily flows (government + corporate), after the last month-end in the monthly table
+  if (!has('MY_FH_FLOW_GOV') || !has('MY_FHM_RINGGIT')) return null;
+  const G = S.MY_FH_FLOW_GOV, C = has('MY_FH_FLOW_CORP') ? S.MY_FH_FLOW_CORP : null, m0 = S.MY_FHM_RINGGIT.t[S.MY_FHM_RINGGIT.t.length - 1], from = addMonths(m0, 1);
+  const cm = C ? new Map(C.t.map((t, i) => [t, C.v[i]])) : new Map(); let v = 0, n = 0, last = null;
+  G.t.forEach((t, i) => { if (t >= from) { v += G.v[i] + (cm.get(t) || 0); n++; last = t; } });
+  return n ? { m: from, v, last } : null;
+}
 function renderMyNrDebt(c) {
+  const view = state.myfView, fx = has('USDMYR') ? S.USDMYR : null;
+  if (view !== 'ext') {
+    const F = myfFlows(); if (!F) return setEmpty(c, 'Bank Negara’s foreign-holdings data arrive with the next data run.');
+    const inR = i => F.t[i] >= state.from && F.t[i] <= state.to, idx = F.t.map((_, i) => i).filter(inR), md = myfToDate();
+    const ccy = i => { if (!fx) return null; const a = myfMonthEnd(fx, F.t[i]), b = myfMonthEnd(fx, addMonths(F.t[i], -1)); return a && b && a.t > b.t ? (b.v / a.v - 1) * 100 : null; };   // + = ringgit firmer
+    if (view === 'hold') {
+      const L = [['MY_FHM_RINGGIT', 'All ringgit debt securities'], ...MYF_TYPES].filter(([id]) => has(id));
+      drawLines(c, L.map(([id, n], k) => ({ name: n + ', RM bn', data: pts(S[id], state.from, state.to), color: k ? col(k - 1) : tok('--ink'), extra: k ? {} : { lineStyle: { width: 2.6 } } })),
+        { fmt: v => rmBn(v), axisFmt: v => fmtNum(v, 0), endLabels: false });
+    } else {
+      pts(S.MY_FHM_RINGGIT, state.from, state.to);   // for the card's date
+      const series = MYF_TYPES.map(([, n], k) => ({ name: n, type: 'bar', stack: 'f', barMaxWidth: 18, itemStyle: { color: col(k) }, emphasis: { disabled: true },
+        data: idx.map(i => [F.t[i], F.parts[k][i] == null ? null : +F.parts[k][i].toFixed(3)]) }));
+      if (md && md.m >= state.from) series.push({ name: `${monthLab(md.m)} so far (daily, to ${dShort(md.last)})`, type: 'bar', stack: 'f', barMaxWidth: 18,
+        itemStyle: { color: hexA(tok('--muted'), 0.55) }, emphasis: { disabled: true }, data: [[md.m, +md.v.toFixed(3)]] });
+      if (fx) series.push({ ...line('Ringgit against the US dollar, % in the month (+ = firmer)', idx.map(i => [F.t[i], ccy(i) == null ? null : +ccy(i).toFixed(3)]), tok('--ink'), { yAxisIndex: 1, z: 5, lineStyle: { width: 1.6 } }) });
+      const o = baseOpt(); o.legend.show = true; o.grid.top = 12 + 22 * legendRows(c, series.map(s => s.name)); o.xAxis = timeAxis();
+      o.yAxis = [valAxis(v => fmtNum(v, 0)), { ...valAxis(v => fmtNum(v, 1) + '%', { position: 'right', splitLine: { show: false } }) }];
+      o.yAxis[0].name = 'RM bn'; o.yAxis[0].nameTextStyle = { color: tok('--muted'), fontSize: 11, align: 'left' };
+      o.series = series; o.series[0].markLine = zeroLine();
+      o.tooltip.formatter = tipFormatter((v, n) => /^Ringgit/.test(n) ? sign(v) + fmtNum(Math.abs(v), 2) + '%' : rmBn(v));
+      inst(c).setOption(o, true);
+      c.csv = [['Month', ...MYF_TYPES.map(x => x[1] + ' (RM bn)'), 'Total (RM bn)', 'Ringgit vs USD, % in the month'], ...idx.map(i => [iso(F.t[i]), ...F.parts.map(p => p[i] == null ? '' : p[i]), F.total[i], ccy(i) == null ? '' : ccy(i)])];
+    }
+    const n = F.t.length - 1, last3 = F.total.slice(-3).reduce((a, b) => a + b, 0), y12 = F.total.slice(-12).reduce((a, b) => a + b, 0);
+    const big = MYF_TYPES.map(([, nm], k) => ({ nm, v: F.parts[k][n] })).filter(x => x.v != null && Math.abs(x.v) >= 0.05).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3);
+    const xs = [], ys = []; idx.forEach(i => { const y = ccy(i); if (y != null) { xs.push(F.total[i]); ys.push(y); } });
+    const r = xs.length >= 24 ? pearson(xs, ys) : null, H = S.MY_FHM_RINGGIT, hT = H.v[H.v.length - 1];
+    setNote(c, `Non-residents ${F.total[n] >= 0 ? 'added' : 'took out'} ${rmBn(Math.abs(F.total[n]))} of ringgit bonds and bills in ${monthLab(F.t[n])}`
+      + (big.length ? ` (${big.map(x => `${x.nm} ${sign(x.v)}${rmBn(Math.abs(x.v)).replace('RM ', 'RM ')}`).join(', ')})` : '') + `, leaving ${rmBn(hT)}; `
+      + `${sign(last3)}${rmBn(Math.abs(last3))} over three months and ${sign(y12)}${rmBn(Math.abs(y12))} over twelve.`
+      + (md ? ` So far in ${monthLab(md.m)} (daily figures to ${nice(md.last)}): ${sign(md.v)}${rmBn(Math.abs(md.v))}.` : '')
+      + (r != null ? ` Over the months shown, foreign buying and the ringgit's move in the same month had a correlation of ${fmtCorr(r)} (${xs.length} months): ${r > 0.3 ? 'months of buying were mostly months when the ringgit firmed' : r < -0.3 ? 'months of buying were more often months when the ringgit weakened' : 'the two did not reliably move together'}.` : '')
+      + ' Bank Negara’s records of ringgit bonds and bills held by non-residents (RENTAS), at nominal value, so a month’s change is the net amount bought or sold, with no price effect. Daily figures appear about a week late; the month’s total a week after it ends. '
+      + 'Bank Negara’s external-debt table (third view, quarterly) counts the same holdings on another basis and comes out lower. Foreign flows into Bursa shares are not shown: Bursa Malaysia’s data cannot be read automatically.');
+    return setSource(c, 'Bank Negara Malaysia open data (data.bnm.gov.my: foreign_holdings_debt_monthly, foreign_holdings_debt_daily); Yahoo Finance (MYR=X); flows and ringgit move calculated');
+  }
   if (!has('MY_NR_DEBT')) return setEmpty(c, 'Bank Negara’s bulletin arrives with the next data run.');
-  const s = S.MY_NR_DEBT, fx = has('USDMYR') ? S.USDMYR : null;
+  const s = myfQEnd(S.MY_NR_DEBT);
   drawPair(c, { name: 'Held by non-residents, RM bn', data: pts(s, state.from, state.to) },
     fx ? { name: 'USD/MYR', data: pts(fx, state.from, state.to) } : { name: '', data: [] },
     { fmtA: v => rmBn(v), fmtB: v => fmtNum(v, 4), axisA: v => fmtNum(v, 0), axisB: v => fmtNum(v, 2) });
   const a = asOf(s, state.latest), q1 = a && asOf(s, addMonths(a.t, -3)), y1 = a && asOf(s, addMonths(a.t, -12));
   const xs = [], ys = [];   // quarterly change in holdings against the quarter's move in USD/MYR
-  if (fx) for (let i = 1; i < s.t.length; i++) { if (s.t[i] < state.from) continue; const f1 = myfMonthEnd(fx, addMonths(s.t[i], 2)), f0 = myfMonthEnd(fx, addMonths(s.t[i - 1], 2));
+  if (fx) for (let i = 1; i < s.t.length; i++) { if (s.t[i] < state.from) continue; const f1 = myfMonthEnd(fx, s.t[i]), f0 = myfMonthEnd(fx, s.t[i - 1]);
     if (f1 && f0) { xs.push(s.v[i] - s.v[i - 1]); ys.push((f1.v / f0.v - 1) * 100); } }
   const r = xs.length > 8 ? pearson(xs, ys) : null;
   setNote(c, `Non-residents held ${rmBn(a.v)} of ringgit debt securities at the end of ${myfQ(a.t)}`
@@ -842,10 +900,24 @@ function renderMyBudget(c) {
     + ' Overall balance = revenue minus operating spending minus net development spending (Bank Negara’s bulletin, which runs about a quarter behind). The finance ministry’s annual figure, usually quoted as a share of GDP, can differ after revisions.');
   setSource(c, 'Bank Negara Malaysia API (Monthly Statistical Bulletin, table 3.1, federal government finance); balance calculated');
 }
+function myfTiles() {   // EXTRA_HOOKS.my: tiles for Flows & finances (TILE_SETS.my picks them)
+  if (((SUBTABS.my[state.sub.my || 0] || [])[0]) !== 'Flows & finances') return;
+  const box = $('#myKpis'); if (!box) return;
+  const tile = (l, v, d, f) => box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: l }), el('div', { class: 'k-value', text: v }), el('div', { class: 'k-delta', text: d }), el('div', { class: 'k-asof', text: f })));
+  const F = myfFlows(), md = myfToDate(), sg = v => `${sign(v)}${rmBn(Math.abs(v))}`;
+  if (F && F.t.length) { const n = F.t.length - 1, q = F.total.slice(-3).reduce((a, b) => a + b, 0);
+    tile('Foreign bond flows', sg(F.total[n]), `${monthLab(F.t[n])} · 3 months ${sg(q)}`, 'BNM · ' + monthLab(F.t[n])); }
+  if (md) tile('Bond flows this month', sg(md.v), `${monthLab(md.m)} to ${dShort(md.last)}`, 'BNM daily · ' + dShort(md.last));
+  if (has('MY_RESERVES', 'USDMYR')) { const a = asOf(S.MY_RESERVES, state.latest), f = myfMonthEnd(S.USDMYR, a.t);
+    if (f) tile('Reserves (US$)', 'US$' + fmtNum(a.v / f.v, 1) + 'bn', monthLab(a.t) + ' · month-end rate', 'BNM · ' + monthLab(a.t)); }
+}
 function buildMyFlows() {
   const g = $('#myGrid'); if (!g) return;
   seeAlso('sa_my_flows', g, [['Malaysia fund (EWM) flows: Country funds', 'asia', 'Across Asia'], ['Rate gap vs USD/MYR', 'my', 'Rates & bonds']]);
-  makeCard(g, { key: 'my_nrdebt', title: 'Foreign holdings of ringgit bonds', wide: true, defaultRange: '10Y', earliest: Date.UTC(2009, 0, 1), render: renderMyNrDebt });
+  makeCard(g, { key: 'my_nrdebt', title: 'Foreign money in ringgit bonds', wide: true, defaultRange: '3Y', render: renderMyNrDebt,   // owner's request, 9 Dec 2026
+    earliest: () => state.myfView === 'ext' ? Date.UTC(2009, 0, 1) : Date.UTC(2011, 1, 1),
+    seg: { key: 'myfView', options: [['flows', 'Monthly flows'], ['hold', 'Holdings'], ['ext', 'External debt (quarterly)']] },
+    kw: ['foreign bond flows', 'foreign flows', 'foreign holdings', 'non-resident holdings', 'bond flows', 'rentas', 'portfolio flows', 'ringgit flows'] });
   makeCard(g, { key: 'my_resv', title: 'International reserves', defaultRange: '10Y', earliest: Date.UTC(2000, 0, 1), render: renderMyResv });
   makeCard(g, { key: 'my_budget', title: 'Federal budget balance', defaultRange: '10Y', earliest: Date.UTC(2005, 0, 1), render: renderMyBudget });
 }

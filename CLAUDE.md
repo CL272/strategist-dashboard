@@ -451,6 +451,19 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Profits** (Design plan 3): US → Economy → Profits (`docs/more.js`, `PF_SUB`, pushed last in `init`): profits vs the
   S&P 500, profits ÷ GDP (GDP fetched from 1959), S&P 500 trailing EPS (`SH_EPS`, Shiller's E column; the page falls back to
   price ÷ P/E). Forward earnings are licensed: never shown.
+- **Foreign money in ringgit bonds** (owner's request, 9 Dec 2026; `my_nrdebt`, first card of Malaysia → Flows & finances):
+  `bnm_foreign_debt` in `pipeline/cbwatch.py` reads Bank Negara's open data portal: `foreign_holdings_debt_monthly.csv` (non-resident
+  holdings of ringgit debt securities by type from Jan 2011, month-end: `MY_FHM_RINGGIT`, `_MGS`, `_GII` (with housing sukuk),
+  `_BILLS` (Treasury and BNM bills, notes, sukuk ijarah), `_PRIVATE` (corporate bonds and sukuk)) and `foreign_holdings_debt_daily.csv`
+  (from Jan 2016 by issuer, `MY_FH_TOTAL`, `_GOV`, `_CORP`, and the daily net flows `MY_FH_FLOW_GOV`, `_CORP`), whole files each run,
+  RM bn. These are RENTAS records at nominal value, so a month's change in holdings is the month's net buying (checked: every daily
+  flow equals the day's change in holdings, and the monthly table is the daily figure at month-end). Daily figures come about a week
+  late. Views: **Monthly flows** (default, 3Y: stacked bars by type, this month so far from the daily flows as a grey bar, and the
+  ringgit's own move in the month, + = firmer; the note gives the correlation of the two over the months shown, worked out live:
+  +0.53 over 2024–26 on 9 Dec 2026) · Holdings · External debt (quarterly, table 3.7 of the bulletin, a different basis that comes out
+  lower; **dated at the quarter's last month** by `myfQEnd`: it used to be drawn at the quarter's first month and looked months stale).
+  Tiles (`myfTiles`, on `EXTRA_HOOKS.my`): Foreign bond flows · Bond flows this month · USD/MYR · Reserves (US$) · Malaysia OPR. Foreign
+  flows into Bursa shares still cannot be read automatically.
 - **Malaysia → Flows & finances** (Design plan 3, `MYF_SUB` in `docs/more.js`, last on Malaysia): Bank Negara's Monthly
   Statistical Bulletin (`bnm_msb` in `pipeline/cbwatch.py`, `/public/msb/{table}/year/{y}`, one call every 3.5 seconds, history
   once in `msb_years`, then the current year): 3.7 non-resident holdings of ringgit debt (`MY_NR_DEBT`), 3.8 reserves
