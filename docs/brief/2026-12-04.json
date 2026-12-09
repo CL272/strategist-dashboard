@@ -137,8 +137,8 @@
     "rows": [
      "BRENT"
     ],
-    "flag": "the 1W figure spans a contract roll",
-    "text": "Like for like it ended a little higher: it jumped on Tuesday after Iran said tankers had struck mines in the Strait of Hormuz, then fell on record US output on Thursday and weak US jobs data on Friday, reports said.",
+    "flag": "",
+    "text": "It ended a little higher: it jumped on Tuesday after Iran said tankers had struck mines in the Strait of Hormuz, then fell on record US output on Thursday and weak US jobs data on Friday, reports said.",
     "sources": [
      {
       "p": "The Nation (Thailand)",
@@ -228,6 +228,6 @@
  },
  "none": [],
  "notes": [
-  "Brent and gold futures rolled to their February contracts, so their 1W figures compare two contracts: like for like Brent rose slightly and gold gained less."
+  "Brent and gold changed to their February contracts in the week. Their 1W figures are on that one contract (the roll tag gives the front-month figure as quoted, which news reports often use)."
  ]
 }
