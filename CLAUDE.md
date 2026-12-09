@@ -2,7 +2,8 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **awaiting the owner's approval; nothing built**): the two
+**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; being built one
+step at a time, see its "As built"**): the two
 data faults found in the review of the first Weekly brief. (A) Commodity rows follow Yahoo's front-month symbols, which jump on the
 day the contract changes (Brent −5.46% on 1 Dec and again on 9 Dec, natural gas +11.90% on 27 Nov): the pipeline is to follow the
 dated contract, record every change, and work out changes of up to three months on one contract, with a "roll" tag. (B) Since about

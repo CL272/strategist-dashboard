@@ -1,6 +1,7 @@
 # Design plan 13: commodity futures that change contract, and currencies dated a day late
 
-**Status (9 Dec 2026): for the owner's approval. Fable wrote the plan; Opus builds one commit per step, Steps 0 to 5.**
+**Status (9 Dec 2026): approved by the owner ("Go with the defaults": all six decisions as recommended). Opus builds one
+commit per step, Steps 0 to 5, as a sub-agent of the planning session; Fable reviews each step before it is pushed.**
 `CLAUDE.md` rules still apply. No new page and no new card: two faults in the data under figures the dashboard already shows.
 
 ## What the owner asked (9 Dec 2026)
