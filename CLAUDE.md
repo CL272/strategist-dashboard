@@ -103,6 +103,19 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Print prints the open page; "Print both" two sheets; Copy as text copies the open page with the drivers and their links. The
   design check measures the pages themselves: What moved and why at most 1,600px (also with `tools/brief/fixture.json`, every limit
   `brief-check.js` allows), the Scoreboard at most 1,304px (its old 1,500px with the old frame), at 1440 and 1280, each on one A4 sheet.
+- **The brief's writer** (Design plan 12, Step 4): the procedure and its ten rules are `tools/brief/WRITER.md` (the scheduled task's
+  prompt only points to it; change the rules there, never from a writer's run). `node tools/brief-facts.js [--week YYYY-MM-DD]
+  [--url …]` opens the live site and dumps the page's own figures for the week into `tools/brief/facts.json` (git-ignored): every
+  row's last value, weekly move, σ and daily closes, the rows each block shows, unusual moves, the week's releases, the fed funds
+  line and the week's headlines; exit 2 (nothing written) while Friday's US close is not on the site. `node tools/brief-check.js`
+  checks `docs/brief/` (the index and every week; with the facts when they are for the same week) and the fixture: limits (summary
+  360, three lines a block and nine in all, `about` 24, `text` 240, `flag` 60, one to three sources, one note of 200, 12 KB), row ids
+  from `WK_ROWS` and `WK_ASIA_IDS` (read from app.js), https links, source dates from the Saturday before to the Saturday after, two
+  publishers or one first source (`tools/brief/publishers.json`, by host, or a wire by name), advice and forecast words, a figure
+  beside a licensed source, markup; the design check runs it. `pipeline/news.py` keeps eight days of headlines (merged with the last
+  file: the local copy or the live-news branch; at most 150 a feed). `.claude/settings.json` pre-approves only the procedure's
+  commands. The publish workflow's first step ("Weekly brief guard") stops the deploy and opens a `brief-guard` issue while a commit
+  titled "Weekly brief:" from the last 21 days touches anything outside `docs/brief/` and is not reverted.
 - **Say each thing once on a page**: a fact lives in one card; other places link to it (What changed leaves market moves to
   What moved; the stress composite is in the tile, the gauges in the card).
 - **No lone half-width card** (`layoutLone` widens it for that view; design check `lone`), and every sub-tab ends with a

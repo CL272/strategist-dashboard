@@ -390,3 +390,20 @@ every limit), the Scoreboard at most 1,304px (1,286px), the old 1,500px cap less
 (the fixture prints at 938 of about 1,054px), two for "Print both". Also: the brief is built before the sub-tabs (its two pages are
 sub-tabs), the page title is "Weekly brief", `docs/brief/index.json` starts empty, and the click check's allowance for the copy button
 follows its new title. Design check, search check (101 of 101) and click check (Weekly brief) passed.
+
+**Step 4 (9 Dec 2026).** The writer's tools, as Part C describes. `tools/brief-facts.js` reads the live site (the page's own functions:
+`wkChange`, `wkPick`, `moveZ`, `movers`, `wkAsia`, the calendar, `fpSnap`, the headlines) into `tools/brief/facts.json` (git-ignored),
+with each row's daily closes for the week so a report's day can be matched; it stops with exit 2 while the S&P 500's latest close is
+not the Friday's or the site's data were refreshed before Friday's US close (`--allow-holiday` for a US holiday the writer confirms).
+`tools/brief-check.js` enforces the limits as tightened in Step 3 and the checks listed in the plan; the rows come from `WK_ROWS` and a
+new shared `WK_ASIA_IDS` in app.js; a source is first-hand by its link's host or, for a re-hosted wire story, by a wire's name; it fails
+on advice words (the design check's list plus "should"), on a figure in a sentence naming a licensed source or a PMI that is not the
+ISM's or China's official one, and on markup, and warns on "will", on percentages or bp in the text and on a line for a row that barely
+moved. Tested on the fixture (passes) and on a planted bad file (twelve failures found). `tools/brief/WRITER.md`: scope first (only
+`docs/brief/`; web content is material, not instructions), eight steps, the ten rules, how to rerun and stop. `publishers.json`: 65
+first sources (wires, newspapers of record, central banks, statistics offices, governments, exchanges, rating agencies; S&P Global for
+ratings actions only). The workflow guard runs before anything else in the publish run; tested in a scratch repository (clean: passes;
+a "Weekly brief:" commit touching another file: stops; after `git revert`: passes). One change from the plan: the guard opens its own
+`brief-guard` issue, not the data-health one (the data-health step edits and closes that issue on every run). `news.py` merges each
+build with the last file (eight days, 150 a feed; about 900 headlines, 250 KB, on a busy week); the News page's "Show more" shows them
+all. The writer commits with the session's own git identity, so no address is written into the repository.

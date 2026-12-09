@@ -215,6 +215,11 @@ function dupFunctions() {
   }
   await browser.close();
   if (errors.length) problems.push(...[...new Set(errors)].map(e => 'script error: ' + e));
+  // Design plan 12, Step 4: the Weekly brief's files (docs/brief/) and the fixture pass the writer's checker
+  for (const a of [[], [path.join('tools', 'brief', 'fixture.json')]]) {
+    try { require('child_process').execFileSync('node', [path.join(__dirname, 'brief-check.js'), ...a], { cwd: path.join(__dirname, '..'), stdio: 'pipe' }); }
+    catch (e) { problems.push(`brief: node tools/brief-check.js ${a.join(' ')} fails:\n  ` + String(e.stdout || e.message).trim().split('\n').filter(l => /✗/.test(l)).join('\n  ')); }
+  }
   if (problems.length) { console.log(`Design check: ${problems.length} problem(s)\n- ` + problems.join('\n- ')); process.exit(1); }
   // a passing check writes what each card draws, for search (commit it with the code)
   fs.writeFileSync(path.join(__dirname, '..', 'docs', 'find.json'), JSON.stringify({ made: new Date().toISOString().slice(0, 10), cards: FIND }));

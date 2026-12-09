@@ -6,3 +6,5 @@
 docs/data/*.json
 __pycache__/
 *.pyc
+# the Weekly brief writer's facts (tools/brief-facts.js), read each run, never committed
+tools/brief/facts.json

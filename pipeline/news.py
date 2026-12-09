@@ -3,10 +3,16 @@ Market headlines from public RSS feeds (no logins, no paywalled content: title, 
 
 Writes docs/data/news.json:
   {"updated_utc": ..., "feeds": {name: status}, "items": [{t, title, link, source, cat}]}
+
+The feeds hold about a day each, so each build merges the new items with the last file published (the local copy, or the
+live-news branch): eight days, at most 150 a feed (Design plan 12, Step 4: the Weekly brief's writer starts from the week's
+headlines, and the News page can show a week).
 """
 from __future__ import annotations
 
 import html
+import json
+import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -14,7 +20,7 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
-from fetch import write
+from fetch import OUT, write
 
 UA = {"User-Agent": "Mozilla/5.0 (strategist-dashboard headline reader)"}
 
@@ -33,8 +39,11 @@ FEEDS = [
     ("CNA Business",        "Asia",          "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936"),
     ("Nikkei Asia",         "Asia",          "https://asia.nikkei.com/rss/feed/nar"),
 ]
-MAX_AGE = timedelta(days=7)
-PER_FEED = 40
+MAX_AGE = timedelta(days=7)    # a new item older than this is skipped
+PER_FEED = 40                  # items read from one fetch of a feed
+KEEP = timedelta(days=8)       # the merged file keeps eight days ...
+KEEP_PER_FEED = 150            # ... and at most this many items a feed
+LIVE = "https://raw.githubusercontent.com/{}/live-news/news.json"
 
 
 def _when(s: str) -> datetime | None:
@@ -72,8 +81,55 @@ def parse(raw: bytes) -> list[dict]:
     return out
 
 
+def _key(title: str) -> str:
+    return re.sub(r"\W+", "", title.lower())[:80]
+
+
+def previous() -> list[dict]:
+    """The last file's items: the local copy (a rerun in the same job, or the copy the publish run fetched), else live-news."""
+    j = None
+    p = OUT / "news.json"
+    if p.exists():
+        try:
+            j = json.loads(p.read_text())
+        except Exception:
+            j = None
+    if not j:
+        try:
+            r = requests.get(LIVE.format(os.environ.get("GITHUB_REPOSITORY", "CL272/strategist-dashboard")), headers=UA, timeout=25)
+            r.raise_for_status()
+            j = r.json()
+        except Exception as e:
+            print(f"  (no earlier headlines: {type(e).__name__})")
+            return []
+    return [x for x in j.get("items", []) if isinstance(x, dict) and x.get("title") and str(x.get("link", "")).startswith("http")]
+
+
+def merge(new: list[dict], old: list[dict], now: datetime) -> list[dict]:
+    """New items first (their titles and links win), then earlier ones not seen again; eight days, at most 150 a feed."""
+    out, seen, per = [], set(), {}
+    cut = (now - KEEP).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for i, x in enumerate(new + old):
+        k = _key(x["title"])
+        if k in seen:
+            continue
+        if i >= len(new) and (not x.get("t") or x["t"] < cut):   # an earlier item without a time, or past eight days, goes
+            continue
+        seen.add(k)
+        out.append(x)
+    out.sort(key=lambda x: x.get("t") or "", reverse=True)
+    keep = []
+    for x in out:
+        n = per.get(x.get("source"), 0)
+        if n < KEEP_PER_FEED:
+            per[x.get("source")] = n + 1
+            keep.append(x)
+    return keep
+
+
 def build_news() -> dict:
     now = datetime.now(timezone.utc)
+    old = previous()
     items, feeds, seen = [], {}, set()
     print("News:")
     for name, cat, url in FEEDS:
@@ -89,7 +145,7 @@ def build_news() -> dict:
         for x in got[:PER_FEED]:
             if x["when"] and now - x["when"] > MAX_AGE:
                 continue
-            key = re.sub(r"\W+", "", x["title"].lower())[:80]
+            key = _key(x["title"])
             if key in seen:
                 continue
             seen.add(key)
@@ -99,6 +155,10 @@ def build_news() -> dict:
         feeds[name] = f"ok ({n})"
         print(f"  {name:<22} {feeds[name]}")
     items.sort(key=lambda x: x["t"] or "", reverse=True)
+    if not items and not old:
+        print("  no headlines at all")
+    items = merge(items, old, now)
+    print(f"  {len(items)} headlines kept (eight days, at most {KEEP_PER_FEED} a feed)")
     out = {"updated_utc": now.strftime("%Y-%m-%d %H:%M UTC"), "feeds": feeds, "items": items}
     write("news.json", out)
     return out

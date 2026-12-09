@@ -3121,7 +3121,7 @@ function renderNews() {
   box.append(bar,
     el('p', { class: 'muted small', text: (state.newsMsg && Date.now() - state.newsMsg < 60000 ? (state.newsFresh ? '✓ New headlines loaded. ' : '✓ Checked just now: no newer batch yet. ') : '') +
       `Headlines collected ${newsAge()}; new batches arrive about every 10 minutes and the page checks on its own every 10 minutes. ${items.length} of ${NEWS.items.length} shown. Links open the original publisher; paywalls may apply.` }),
-    newsList(items, state.newsAll ? 400 : 40),
+    newsList(items, state.newsAll ? items.length : 40),
     items.length > 40 && !state.newsAll ? el('button', { class: 'ghost more-btn', type: 'button', text: `Show ${items.length - 40} more headlines`, onclick: () => { state.newsAll = true; renderNews(); } }) : '',
     el('p', { class: 'src', text: `Source: public RSS feeds: ${ok.join(', ')}.` + (bad.length ? ` Unavailable this run: ${bad.join(', ')}.` : '') }));
 }
@@ -5998,6 +5998,7 @@ function wkTiles(end) {   // five tiles, one row: regime, stress, recession odds
 const WK_ASIA = [['Malaysia', 'MY_OPR', 'MY_CPI_YOY', ['USDMYR', 'USD/MYR'], ['KLCI', 'KLCI']], ['Singapore', 'SORA3M', 'SG_CORE_YOY', ['USDSGD', 'USD/SGD'], ['STI', 'STI']],
   ['China', 'CN_3M', 'CN_CPI_YOY', ['USDCNY', 'USD/CNY'], ['CSI300', 'CSI 300']], ['Japan', 'JP_CALL', 'JP_CORE_YOY', ['USDJPY', 'USD/JPY'], ['NKY', 'Nikkei']],
   ['Australia', 'AU_CASH', 'AU_TRIM_YOY', ['AUDUSD', 'AUD/USD'], ['AS51', 'ASX 200']]];
+const WK_ASIA_IDS = ['KLCI', 'STI', 'CSI300', 'NKY', 'AS51', 'USDMYR', 'USDSGD', 'USDCNY', 'USDJPY', 'AUDUSD'];   // rows an Asia driver may name (also read by tools/brief-check.js)
 function wkAsia(end) {
   const lv = (id, d) => { if (!has(id)) return null; const a = asOf(S[id], end); return a ? { txt: fmtNum(a.v, d) + '%', t: a.t, s: S[id] } : null; };
   const wk = ([id, n]) => { const r = has(id) ? wkChange(id, end) : null; return r && r.w != null ? { txt: `${n} ${fmtChg(r.s, r.w)}`, v: r.w } : null; };
@@ -6081,7 +6082,7 @@ function renderWhy(end) {
     page.append(el('p', { class: 'wb2-by', text: by }));
     for (const n of (B.b.notes || []).slice(0, 2)) page.append(el('p', { class: 'wb2-by', text: 'Note: ' + String(n) }));
     txt.push(String(B.b.summary || ''), by, ...(B.b.notes || []).map(n => 'Note: ' + n), '');
-  } else page.append(el('p', { class: 'wb2-by', text: B.st === 'loading' ? 'Loading the week’s drivers…' : B.st === 'pending' ? 'The summary and the “what drove it” lines for this week are written on Saturday morning, Malaysia time, from dated public reports; the figures below are already final.' : 'No summary or drivers were written for this week (the brief’s “why” lines start with the week to 4 December 2026); the figures below are the dashboard’s own.' }));
+  } else page.append(el('p', { class: 'wb2-by', text: B.st === 'loading' ? 'Loading the week’s drivers…' : B.st === 'pending' ? 'The summary and the “what drove it” lines for this week are written on Saturday morning, Malaysia time, from dated public reports; the figures below are already final.' : 'No summary or drivers were written for this week; the figures below are the dashboard’s own.' }));
   // two columns: the tables down the left, the drivers down the right under their group's name (the page is as tall as the longer)
   const left = el('div', { class: 'wb2-tables' }), right = el('div', { class: 'wb2-why' }, el('div', { class: 'wb2-whyh', text: 'What drove it' }));
   page.append(el('div', { class: 'wb2-cols' }, left, right));
@@ -6102,7 +6103,7 @@ function renderWhy(end) {
         el('td', { text: r.rate ? r.rate.txt : '–', title: r.rate ? `${r.rate.s.label} · ${nice(r.rate.t)}` : '' }), el('td', { text: r.cpi ? r.cpi.txt : '–', title: r.cpi ? `${r.cpi.s.label} · ${monthLab(r.cpi.t)}` : '' }),
         el('td', { text: r.fx ? r.fx.txt : '–' }), el('td', { class: r.eq ? cls(r.eq.v) : '', text: r.eq ? r.eq.txt : '–' })))));
     txt.push('ASIA FOCUS', ...asia.map(r => `  ${r.m}: ${r.fx ? r.fx.txt : '–'}, ${r.eq ? r.eq.txt : '–'}`));
-    left.append(at); const d = wkDrivers(B, 'asia', ['KLCI', 'STI', 'CSI300', 'NKY', 'AS51', 'USDMYR', 'USDSGD', 'USDCNY', 'USDJPY', 'AUDUSD'], txt, 'Asia'); if (d) right.append(d); txt.push('');
+    left.append(at); const d = wkDrivers(B, 'asia', WK_ASIA_IDS, txt, 'Asia'); if (d) right.append(d); txt.push('');
   }
   if (B.st !== 'ok') right.append(el('p', { class: 'wb2-wait', text: B.st === 'loading' ? 'Loading…' : B.st === 'pending' ? 'Drivers for this week are written on Saturday morning, Malaysia time, from dated public reports.' : 'No drivers were written for this week.' }));
   else if (right.children.length === 1) right.append(el('p', { class: 'wb2-wait', text: 'No move this week needed explaining.' }));

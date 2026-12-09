@@ -27,6 +27,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Design plan 12: the Weekly brief's writer (a scheduled Claude task, tools/brief/WRITER.md) may change docs/brief/ only.
+      # A commit titled "Weekly brief:" from the last 21 days that touches anything else stops the publish (nothing deploys)
+      # and opens an issue, until that commit is reverted ("This reverts commit <sha>").
+      - name: Weekly brief guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch -q --shallow-since="21 days ago" origin "${GITHUB_REF_NAME}" 2>/dev/null || true
+          bad=""
+          for sha in $(git log --since="21 days ago" --format=%H HEAD); do
+            subj=$(git log -1 --format=%s "$sha")
+            case "$subj" in "Weekly brief:"*) ;; *) continue ;; esac
+            git log --since="21 days ago" --format=%B HEAD | grep -q "This reverts commit $sha" && continue
+            other=$(git diff-tree --no-commit-id --name-only -r "$sha" | grep -v '^docs/brief/' | tr '\n' ' ')
+            [ -n "$other" ] && bad="$bad- ${sha:0:9} \"$subj\" changed: $other"$'\n'
+          done
+          gh label create brief-guard --color B60205 --description "A Weekly brief commit changed files outside docs/brief/" --force >/dev/null 2>&1 || true
+          open=$(gh issue list --label brief-guard --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$bad" ]; then
+            printf 'The publish run stopped: a commit titled "Weekly brief:" changed files outside docs/brief/, which the brief'"'"'s writer may never do (tools/brief/WRITER.md).\n\n%s\nNothing deploys until each such commit is reverted (git revert <sha>, which writes "This reverts commit <sha>"). Then check what the writer'"'"'s run did before it runs again.\n' "$bad" > guard.md
+            if [ -n "$open" ]; then gh issue edit "$open" --body-file guard.md; else gh issue create --title "Weekly brief guard: publish stopped" --label brief-guard --body-file guard.md; fi
+            cat guard.md; exit 1
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "No Weekly brief commit outside docs/brief/ now; publishing again."
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

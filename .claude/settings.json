@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git pull --rebase origin main)",
+      "Bash(git status)",
+      "Bash(node tools/brief-facts.js)",
+      "Bash(node tools/brief-facts.js:*)",
+      "Bash(node tools/brief-check.js)",
+      "Bash(node tools/brief-check.js:*)",
+      "Bash(git add docs/brief)",
+      "Bash(git commit -m:*)",
+      "Bash(git push origin HEAD:main)",
+      "WebSearch",
+      "Edit(docs/brief/**)",
+      "Write(docs/brief/**)"
+    ]
+  }
+}
