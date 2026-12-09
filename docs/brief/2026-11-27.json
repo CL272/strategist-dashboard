@@ -1,0 +1,247 @@
+{
+ "v": 1,
+ "week_end": "2026-11-27",
+ "written": "2026-12-09T14:49:42Z",
+ "writer": "Claude (scheduled task)",
+ "summary": "US shares surged on Monday after Nvidia reinstated Jensen Huang as chief executive, reports said: chip shares rebounded from Europe to Seoul and the VIX sank. Chinese shares jumped on Friday on a State Council pledge of market support. Treasury yields rose on Friday with a December Fed rise priced; the dollar hit a 19-month high against the euro.",
+ "blocks": {
+  "equities": [
+   {
+    "about": "US and European shares",
+    "rows": [
+     "SPX",
+     "NDX",
+     "SX5E"
+    ],
+    "flag": "",
+    "text": "Monday's jump, Wall Street's best day since April 2025, followed Nvidia's board reinstating Jensen Huang as chief executive after the prior week's AI-led sell-off; European shares recovered the same day, chipmakers leading, reports said.",
+    "sources": [
+     {
+      "p": "CNBC",
+      "d": "2026-11-23",
+      "u": "https://www.cnbc.com/2026/11/22/stock-market-today-live-updates.html"
+     },
+     {
+      "p": "Yahoo Finance",
+      "d": "2026-11-23",
+      "u": "https://finance.yahoo.com/markets/live/stock-market-today-monday-november-23-dow-sp-500-nasdaq-surge-after-nvidia-reinstates-jensen-huang-182039397.html"
+     },
+     {
+      "p": "Business Recorder",
+      "d": "2026-11-23",
+      "u": "https://www.brecorder.com/news/40450344/european-stocks-recover-after-steep-technology-led-selloff"
+     }
+    ]
+   },
+   {
+    "about": "Japan and Korea",
+    "rows": [
+     "NKY",
+     "KOSPI"
+    ],
+    "flag": "",
+    "text": "Chipmakers led both up on Tuesday, Tokyo's first session after Nvidia reinstated its chief executive, and down on Wednesday as a US chip sell-off revived doubts about AI demand; Seoul reports also cited tariff worries.",
+    "sources": [
+     {
+      "p": "TradingKey",
+      "d": "2026-11-24",
+      "u": "https://www.newsbreak.com/tradingkey-331884976/5026201600897-nvidia-rally-drives-japan-and-south-korea-stock-rebound-kospi-closes-up-6-to-reclaim-5-000-nikkei-225-rises-nearly-4-kioxia-surges-nearly-10"
+     },
+     {
+      "p": "Korea JoongAng Daily",
+      "d": "2026-11-25",
+      "u": "https://www.koreajoongangdaily.com/business/kospi-plunges-back-below-5000-as-chip-selloff-returns/12990750"
+     },
+     {
+      "p": "Seoul Economic Daily",
+      "d": "2026-11-25",
+      "u": "https://en.sedaily.com/market/2026/11/25/kospi-sinks-below-4700-lowest-close-since-jan-13"
+     }
+    ]
+   },
+   {
+    "about": "Chinese shares",
+    "rows": [
+     "CSI300"
+    ],
+    "flag": "",
+    "text": "Friday's jump, the largest in two years, followed a State Council meeting chaired by Premier Li Qiang that pledged more support for the market and a bigger role for state-backed investors, in a statement issued during trading, reports said.",
+    "sources": [
+     {
+      "p": "Bloomberg",
+      "d": "2026-11-27",
+      "u": "https://www.bloomberg.com/news/newsletters/2026-11-27/china-surprises-investors-with-statement-of-support-for-markets"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-11-27",
+      "u": "https://wifc.com/2026/11/27/china-stocks-yuan-rally-after-beijing-vows-stronger-market-support/"
+     },
+     {
+      "p": "Quartz",
+      "d": "2026-11-27",
+      "u": "https://qz.com/china-stocks-rise-beijing-state-investors-role-113026"
+     }
+    ]
+   }
+  ],
+  "rates": [
+   {
+    "about": "US Treasuries",
+    "rows": [
+     "UST10Y",
+     "REAL10Y",
+     "UST2Y"
+    ],
+    "flag": "",
+    "text": "Yields fell on Wednesday as shares sold off, even as core PCE inflation picked up and growth was revised higher; they rose on Friday as shares recovered and traders looked to payrolls data, a December Fed rise priced, reports said.",
+    "sources": [
+     {
+      "p": "Babypips",
+      "d": "2026-11-25",
+      "u": "https://www.babypips.com/news/daily-financial-forex-market-recap-2026-11-25"
+     },
+     {
+      "p": "investingLive",
+      "d": "2026-11-25",
+      "u": "https://investinglive.com/news/investinglive-americas-fx-news-wrap-25-nov-it-s-a-wrap-s-p-500-and-nasdaq-pare-steep-losses/"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-11-27",
+      "u": "https://www.cnbc.com/amp/2026/11/27/treasury-yields-bonds-fed.html"
+     }
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "about": "Dollar and euro",
+    "rows": [
+     "DXY",
+     "EURUSD"
+    ],
+    "flag": "the euro row dates Monday's fall on Tuesday",
+    "text": "The dollar reached a 19-month high against the euro on Monday as traders kept a December Fed rate rise fully priced and euro-area business surveys came in soft, reports said.",
+    "sources": [
+     {
+      "p": "Babypips",
+      "d": "2026-11-23",
+      "u": "https://www.babypips.com/news/daily-financial-forex-market-recap-2026-11-23"
+     },
+     {
+      "p": "FinScans",
+      "d": "2026-11-23",
+      "u": "https://finscans.com/news/2026/11/23/eurusd-hits-10897-low-as-dxy-climbs-to-19-month-high-of"
+     },
+     {
+      "p": "Exchange Rates UK",
+      "d": "2026-11-23",
+      "u": "https://www.exchangerates.org.uk/news/47834/2026-11-23-euro-forecast-eur-usd-falls-below-1-09-as-rabobank-sees-downside-risk.html"
+     }
+    ]
+   }
+  ],
+  "commodities": [
+   {
+    "about": "VIX",
+    "rows": [
+     "VIX"
+    ],
+    "flag": "",
+    "text": "Monday's fall, among the ten largest one-day drops since 1990, came as Nvidia's reinstatement of its chief executive set off a relief rally in shares, from Friday's highest close since April 2025, reports said.",
+    "sources": [
+     {
+      "p": "Benzinga",
+      "d": "2026-11-23",
+      "u": "https://www.benzinga.com/markets/equities/26/11/63575350/vix-plunge-jensen-huang-return-history-sp500-forward-returns"
+     },
+     {
+      "p": "ad-hoc-news",
+      "d": "2026-11-23",
+      "u": "https://www.ad-hoc-news.de/boerse/news/marktberichte/vix-falls-25-83-prozent-as-relief-rally-eases-market-volatility/70547867"
+     }
+    ]
+   },
+   {
+    "about": "Gold and copper",
+    "rows": [
+     "GOLD",
+     "COPPER"
+    ],
+    "flag": "",
+    "text": "Both rose on Monday, gold from a 14-month low after its steepest weekly fall since March; copper, bought as a bet on data centres, gave its gain back on Tuesday as the rally in AI shares faded and Fed rate bets weighed, reports said.",
+    "sources": [
+     {
+      "p": "Business Recorder",
+      "d": "2026-11-23",
+      "u": "https://www.brecorder.com/news/40450321/gold-rises-from-14-month-low-as-markets-await-us-inflation-data"
+     },
+     {
+      "p": "The Rio Times",
+      "d": "2026-11-24",
+      "u": "https://www.riotimesonline.com/copper-markets-latam-tuesday-november-24-2026/"
+     },
+     {
+      "p": "FinScans",
+      "d": "2026-11-24",
+      "u": "https://finscans.com/news/2026/11/24/copper-slips-over-2-toward-12000t-as-macro-worries-return"
+     }
+    ]
+   }
+  ],
+  "asia": [
+   {
+    "about": "KLCI",
+    "rows": [
+     "KLCI"
+    ],
+    "flag": "",
+    "text": "Friday's rise, its largest of the week, came in step with gains across regional markets led by heavyweights such as Press Metal and YTL Power, local reports said.",
+    "sources": [
+     {
+      "p": "Bernama",
+      "d": "2026-11-27",
+      "u": "https://www.bernama.com/en/market/news.php?id=2640411"
+     },
+     {
+      "p": "Malay Mail",
+      "d": "2026-11-27",
+      "u": "https://www.malaymail.com/news/money/2026/11/27/bursa-malaysia-climbs-116pc-to-1589-as-regional-markets-rally/245026"
+     },
+     {
+      "p": "The Star",
+      "d": "2026-11-27",
+      "u": "https://www.thestar.com.my/business/business-news/2026/11/27/bursa-malaysia-ends-week-on-strong-note-as-klci-rallies-18-points"
+     }
+    ]
+   },
+   {
+    "about": "Australian shares",
+    "rows": [
+     "AS51"
+    ],
+    "flag": "",
+    "text": "Tuesday's rise ended an eight-session run of falls, with technology shares leading after Wall Street's rebound on the news from Nvidia, reports said.",
+    "sources": [
+     {
+      "p": "Sharetrader",
+      "d": "2026-11-24",
+      "u": "https://sharetrader.com.au/news/2026-11-24-asx-200-rebounds-after-jensen-huangs-return-to-nvidia-sparks-wall-street-rally"
+     },
+     {
+      "p": "Market Index",
+      "d": "2026-11-24",
+      "u": "https://www.marketindex.com.au/news/asx-200-live-today-tuesday-24th-november"
+     }
+    ]
+   }
+  ]
+ },
+ "none": [
+  "HY_OAS"
+ ],
+ "notes": [
+  "US markets shut on Thursday, closed early on Friday. The CSI 300 row is a fund tracking the index: reports put the index's own Friday gain lower than the row's. Currency rows run about a day late."
+ ]
+}
