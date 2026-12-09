@@ -48,6 +48,7 @@ SLOW["INDEED"] = 21   # Indeed's daily postings index reaches FRED once a week, 
 # series that are expected to be old or irregular: reports, monthly-lagged reference data
 IGNORE_PREFIX = ("LEIC_", "REG_Q_", "RZG_", "RZI_")
 IGNORE = {"USREC", "SH_FWD10"}     # recession flag only changes at NBER announcements; forward returns end 10 years back
+MYR_GAP = 0.6   # %: Design plan 13, Step 2, Bank Negara's USD/MYR against Yahoo's (USDMYR_CHECK below)
 
 
 def allowed_for(sid: str, default: int) -> int:
@@ -106,6 +107,24 @@ def build_health(status: dict) -> dict:
             rows.append({"id": "CBOE_CHAINS", "label": f"Listed option prices: {why} (put/call ratios stopped; structured products use estimated volatility)",
                          "source": "Cboe delayed quotes", "file": "structured.json", "freq": "daily", "last": last, "age_days": age,
                          "allowed_days": 10, "state": "stale" if age is None or age > 10 else "ok"})
+    except Exception:
+        pass
+    # Design plan 13, Step 2: Bank Negara's 5pm USD/MYR against Yahoo's round-the-clock ringgit on their latest common date.
+    # Over 2025-26 the two differ by a median 0.07%, 0.21% at the 90th percentile and 0.56% at the 99th; beyond MYR_GAP one
+    # of them is suspect (Yahoo's quote stood still at 4.0421 on 11-15 Sep 2026, 0.65-0.98% from Bank Negara's)
+    try:
+        y = json.loads((OUT / "yahoo.json").read_text())
+        a, b = y.get("USDMYR") or {}, y.get("USDMYR_YH") or {}
+        if a.get("d") and b.get("d"):
+            cut = (pd.Timestamp(a["fx_yahoo_from"]) - EPOCH).days if a.get("fx_yahoo_from") else 10 ** 9
+            live = (pd.Timestamp(b["fx_live"]) - EPOCH).days if b.get("fx_live") else 10 ** 9   # Yahoo's live quote is not a close yet
+            A, B = {d: v for d, v in zip(a["d"], a["v"]) if d < cut}, {d: v for d, v in zip(b["d"], b["v"]) if d < live}
+            both = sorted(set(A) & set(B))
+            if both:
+                d = both[-1]; gap = (B[d] / A[d] - 1) * 100; last = (EPOCH + pd.Timedelta(days=d)).date()
+                rows.append({"id": "USDMYR_CHECK", "label": f"USD/MYR: Yahoo {B[d]:.4f} vs Bank Negara {A[d]:.4f} ({gap:+.2f}%; limit ±{MYR_GAP}%)",
+                             "source": "Bank Negara 5pm rate; Yahoo Finance (MYR=X)", "file": "yahoo.json", "freq": "daily", "last": last.isoformat(),
+                             "age_days": (today - last).days, "allowed_days": 10, "state": "stale" if abs(gap) > MYR_GAP else "ok"})
     except Exception:
         pass
     # the RBA Statement figures kept by hand in config.RBA_SMP (NAIRU, forecasts): refresh after each quarterly Statement

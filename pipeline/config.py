@@ -108,7 +108,10 @@ YAHOO = [
     ("USDCNY",   "CNY=X",     "USD/CNY",              "FX",                   "price", ""),
     ("AUDUSD",   "AUDUSD=X",  "AUD/USD",              "FX",                   "price", ""),
     ("USDSGD",   "SGD=X",     "USD/SGD",              "FX",                   "price", ""),
-    ("USDMYR",   "MYR=X",     "USD/MYR",              "FX",                   "price", ""),
+    # Design plan 13, Step 2: Yahoo's ringgit (the round-the-clock quote) is USDMYR_YH; USDMYR itself is Bank Negara's 5pm
+    # rate (pipeline/bnm_fx.py), which every conversion and cross on the page uses too. USDMYR_YH serves only the days Bank
+    # Negara has not published yet and a Data health line; it is not a market row (`aux` on the series)
+    ("USDMYR_YH", "MYR=X",    "USD/MYR (Yahoo, round the clock)", "FX",       "price", ""),
     ("USDKRW",   "KRW=X",     "USD/KRW",              "FX",                   "price", ""),
     ("USDINR",   "INR=X",     "USD/INR",              "FX",                   "price", ""),
     ("USDBRL",   "BRL=X",     "USD/BRL",              "FX",                   "price", ""),
@@ -160,7 +163,7 @@ YAHOO = [
 # against the day the bars change shape (3-4 Aug 2010); re-derive with  python3 tools/fx-breaks.py  (never on each run).
 FX_BREAKS = {
     "EURUSD": "2010-08-03", "USDJPY": "2010-08-06", "USDCNY": "2010-10-15", "AUDUSD": "2010-08-05",
-    "USDSGD": "2010-08-03", "USDMYR": "2018-05-14", "USDKRW": "2010-08-09", "USDINR": "2010-08-09",
+    "USDSGD": "2010-08-03", "USDMYR_YH": "2018-05-14", "USDKRW": "2010-08-09", "USDINR": "2010-08-09",
     "USDBRL": "2010-08-17", "GBPUSD": "2010-08-03", "USDHKD": "2010-08-03", "USDTWD": "2010-08-03",
     "USDIDR": "2010-08-03", "USDTHB": "2010-11-09", "USDPHP": "2010-08-03",
 }

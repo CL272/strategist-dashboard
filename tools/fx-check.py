@@ -45,7 +45,7 @@ from config import YAHOO  # noqa: E402
 DATA = ROOT / "docs" / "data"
 EPOCH = pd.Timestamp("1970-01-01")
 N = 250
-LOCAL = {"USDMYR", "USDCNY", "USDKRW", "USDINR", "USDIDR", "USDTHB", "USDPHP", "USDHKD", "USDTWD"}
+LOCAL = {"USDMYR", "USDMYR_YH", "USDCNY", "USDKRW", "USDINR", "USDIDR", "USDTHB", "USDPHP", "USDHKD", "USDTWD"}
 LOCAL_MAX = 0.9    # local pairs: same-day gap at most 0.9 x the smaller of the other two
 RTC_MIN = 1.3      # round the clock: day-before gap at least 1.3 x the larger of the other two
 RTC_TOL = 1.25     # round the clock: same-day gap at most 1.25 x the day-after gap (10 against 14 hours: about equal)
@@ -54,10 +54,16 @@ H10 = {"TWD": "DEXTAUS"}   # the ECB stopped its TWD rate on 30 Oct 2020: the Fe
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 ECB_URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.{c}.EUR.SP00.A"
 BNM_REF = "https://api.bnm.gov.my/public/kl-usd-reference-rate/year/{y}/month/{m}"
+# Design plan 13, Step 2: USDMYR (Bank Negara's 5pm middle rate) against Bank Negara's 3:30pm reference rate of the same day.
+# Measured 9 Dec 2026: the yearly median gap was 0.051-0.087% in every full year 2017-2026 (0.076% over the last 250 days);
+# the same rates a day apart give 0.13% (5pm against the next day's reference) to 0.20% (the day before's), and Yahoo's
+# round-the-clock ringgit gives 0.101%: 0.1% passes the right series and fails one a day out or taken from Yahoo
+BNM_MAX = 0.1
 
 
 def ccy_of(sid: str) -> tuple[str, bool]:
-    """('MYR', False) for USDMYR (ringgit per dollar); ('EUR', True) for EURUSD (dollars per euro)."""
+    """('MYR', False) for USDMYR and USDMYR_YH (ringgit per dollar); ('EUR', True) for EURUSD (dollars per euro)."""
+    sid = sid.removesuffix("_YH")
     return (sid[:3], True) if sid.endswith("USD") else (sid[3:], False)
 
 
@@ -122,6 +128,8 @@ def main() -> int:
     a = sys.argv[1:]
     y = json.loads(Path(a[a.index("--file") + 1] if "--file" in a else DATA / "yahoo.json").read_text())
     pairs = [(sid, sym) for sid, sym, *_ in YAHOO if sym.endswith("=X")]
+    if "Bank Negara" in ((y.get("USDMYR") or {}).get("source") or ""):   # Design plan 13, Step 2: Bank Negara's USD/MYR, a local close too
+        pairs.insert(next(i for i, p in enumerate(pairs) if p[0] == "USDMYR_YH"), ("USDMYR", "Bank Negara"))
     start = (pd.Timestamp.today() - pd.Timedelta(days=420)).strftime("%Y-%m-%d")
     usd = ecb("USD", start)
     if usd is None:
@@ -173,14 +181,16 @@ def main() -> int:
     my = y.get("USDMYR") or {}
     if "Bank Negara" in (my.get("source") or ""):
         s = series(my)
+        if my.get("fx_yahoo_from"):   # the days Bank Negara has not published yet are Yahoo's: not this test's
+            s = s[s.index < pd.Timestamp(my["fx_yahoo_from"])]
         months = sorted({p for p in s.index[-N:].to_period("M")})
         b = bnm_ref(months)
         j = pd.concat([s.rename("s"), b.rename("b")], axis=1, join="inner").dropna().tail(N)
         med = float(((j.s / j.b - 1).abs() * 100).median()) if len(j) else float("nan")
-        verdict = "pass" if len(j) >= 20 and med < 0.1 else "FAIL"
+        verdict = "pass" if len(j) >= 20 and med < BNM_MAX else "FAIL"
         print(f"USDMYR vs Bank Negara's reference rate: median gap {med:.3f}% over {len(j)} days: {verdict}")
         if verdict != "pass":
-            bad.append(f"USDMYR: median gap to Bank Negara's reference rate {med:.3f}% (limit 0.1%)")
+            bad.append(f"USDMYR: median gap to Bank Negara's reference rate {med:.3f}% (limit {BNM_MAX}%)")
     else:
         skipped.append("USDMYR vs Bank Negara's reference rate: skipped until USDMYR is read from Bank Negara (Design plan 13, Step 2)")
     print()

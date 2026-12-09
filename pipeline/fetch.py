@@ -146,6 +146,7 @@ def fetch_yahoo(symbol: str, start: str = START_DATE) -> pd.Series | None:
 
 FX_KEPT = ARCHIVE_DIR / "fx_close.csv"   # Design plan 13: currency closes read after 22:00 UTC (id, date, value, read_utc)
 FX_KEEP_HOUR = 22                         # after New York's close, summer or winter (the daily run is at 22:30 UTC)
+FX_KEPT_AS = {"USDMYR_YH": "USDMYR"}      # Design plan 13, Step 2: Yahoo's ringgit was kept as USDMYR before it was renamed
 
 
 def fx_bars(symbol: str, start: str = START_DATE) -> pd.DataFrame | None:
@@ -202,7 +203,7 @@ def fx_series(sid: str, bars: pd.DataFrame, now: pd.Timestamp, kept: pd.DataFram
             meta["fx_live"] = wd.strftime("%Y-%m-%d")   # provisional until it is kept or the next bar replaces it
             if now.dayofweek < 5 and now.hour >= FX_KEEP_HOUR and now.normalize().tz_localize(None) == wd:
                 keep = (sid, wd, float(live.c), now.strftime("%Y-%m-%d %H:%M"))
-    k = kept[kept.id == sid] if len(kept) else kept
+    k = kept[kept.id.isin([sid, FX_KEPT_AS.get(sid)])] if len(kept) else kept
     for d, v in zip(pd.to_datetime(k.date), k.value):   # a kept close is never overwritten
         s.loc[d] = float(v)
         if meta.get("fx_live") == d.strftime("%Y-%m-%d"):
@@ -659,6 +660,24 @@ def main() -> int:
             status[sid] = "missing"
         print(f"  {sid:<12} {status[sid]}")
         time.sleep(0.3)
+    # Design plan 13, Step 2: USDMYR is Bank Negara's 5pm rate (archive + this month's), Yahoo's re-dated quote after its last day
+    try:
+        import bnm_fx
+        rates, st = bnm_fx.update()
+        yh = unpack(yahoo["USDMYR_YH"]) if "USDMYR_YH" in yahoo else None
+        s, extra = bnm_fx.usdmyr(rates, yh)
+        if len(s) > 20:
+            yahoo["USDMYR"] = {**dict(label="USD/MYR", group="FX", kind="price", unit=""), **extra, **pack(s)}
+            status["USDMYR"] = st
+        elif "USDMYR" in old:
+            yahoo["USDMYR"], status["USDMYR"] = old["USDMYR"], "stale (kept previous)"
+    except Exception as e:   # never lose the series: keep the last published one
+        print(f"  USDMYR (Bank Negara) failed: {type(e).__name__}: {str(e)[:120]}")
+        if "USDMYR" in old:
+            yahoo["USDMYR"], status["USDMYR"] = old["USDMYR"], "stale (kept previous)"
+    if "USDMYR_YH" in yahoo:
+        yahoo["USDMYR_YH"]["aux"] = True   # not a market row: the page leaves it out of every list of markets
+    print(f"  {'USDMYR':<12} {status.get('USDMYR')} (Bank Negara{', then Yahoo from ' + yahoo['USDMYR'].get('fx_yahoo_from') if yahoo.get('USDMYR', {}).get('fx_yahoo_from') else ''})")
     write("yahoo.json", yahoo)
     fx_keep(kept)
     _lap("yahoo", t0)

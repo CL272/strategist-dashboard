@@ -423,3 +423,108 @@ run on live bars for EUR/USD, USD/JPY, USD/MYR and USD/KRW (no weekend dates, no
 4.163, 4.1672, 4.1855, 4.16, 4.14 against Bank Negara's 5pm 4.1635, 4.1725, 4.1845, 4.164, 4.1415). The two published
 briefs lost their notes that currency rows ran a day late; `WRITER.md` lost the same warning.
 
+
+**Step 2 (9 Dec 2026): USD/MYR from Bank Negara.** The plan's Part B item 4 with the planner's refinements: the history as an
+archive read once (not "40 months a run"), measurements before building; first built with Yahoo's ringgit for conversions and
+crosses, then, on the 2(c) figures, one ringgit rate everywhere.
+
+*The history* (`archive/usdmyr_bnm.csv`: date, buying, selling, middle; `exchange-rate/usd/year/{y}/month/{m}?session=1700&quote=rm`,
+264 calls at 3.5 seconds, all answered): 5,389 days, 3 Jan 2005 to 9 Dec 2026; 243 to 248 days a year (230 in 2026 to 9 Dec);
+no month empty, no day without a middle rate, no weekend date, unit 1 throughout. The peg: 3.8000 flat (buying = selling =
+middle) to 21 Jul 2005, then 3.7821 on 22 Jul and 3.7552 on 25 Jul; buying and selling first differ on 26 Jul 2005 (79% of
+2005's days repeat the day before; 0–8% a year since). Middle = (buying + selling) ÷ 2 to 0.0008. The spread is 0.07–0.13%
+of the rate a year (median).
+
+*Measured first* (gaps in %, |log|; Yahoo = the re-dated `USDMYR` of Step 1):
+
+| Year | 5pm vs 3:30pm reference: median / p90 | 5pm vs Yahoo, same date: median / p90 |
+|---|---|---|
+| 2017 | 0.052 / 0.178 | 0.058 / 0.154 |
+| 2018 | 0.060 / 0.188 | 0.075 / 0.229 |
+| 2019 | 0.051 / 0.157 | 0.080 / 0.228 |
+| 2020 | 0.087 / 0.266 | 0.069 / 0.183 |
+| 2021 | 0.066 / 0.193 | 0.060 / 0.133 |
+| 2022 | 0.057 / 0.192 | 0.056 / 0.131 |
+| 2023 | 0.080 / 0.272 | 0.057 / 0.197 |
+| 2024 | 0.075 / 0.338 | 0.056 / 0.190 |
+| 2025 | 0.087 / 0.299 | 0.081 / 0.196 |
+| 2026 | 0.075 / 0.261 | 0.064 / 0.205 |
+
+- 5pm against the reference rate (from 1 Jul 2016): last 250 days median 0.076%, p90 0.243%, p99 0.589%. A day out gives
+  0.13% (against the next day's reference) or 0.20% (the day before's); Yahoo's ringgit gives 0.101%. **fx-check's limit stays
+  0.1%** (`BNM_MAX`): it passes the right series and fails one a day out or taken from Yahoo. The reference rate has one
+  bad print: 4.4607 on 2 Feb 2024, when the 5pm rate was 4.7225.
+- 5pm against Yahoo (Yahoo dated a day late to 2018, so earlier years are not comparable: medians 0.10–0.33%): last two years
+  median 0.071%, p90 0.206%, p99 0.564%, largest −0.98% (15 Sep 2026), −0.86% (14 Sep), +0.80% (7 Jan 2026), +0.78% (21 Apr
+  2025), −0.65% (11 Sep 2026); Yahoo's quote stood still at 4.0420–4.0421 on 11–15 Sep 2026. **Data health limit 0.6%**
+  (`MYR_GAP`, just above the 99th percentile; the line `USDMYR_CHECK`, latest date both have as closes, Yahoo's live quote and
+  the days USDMYR takes from Yahoo left out).
+- The cross, SGD/MYR, last 250 days to 7 Dec (Bank Negara's own 5pm SGD rate is per 1 SGD):
+
+| SGD/MYR built from | Mean gap to Bank Negara's 5pm SGD | Std of daily changes | Std of daily difference from it | Mean gap to the ECB's 14:15 cross | Std of daily difference from it |
+|---|---|---|---|---|---|
+| (i) both legs Yahoo | 0.140 | 0.346 | 0.263 | 0.132 | 0.243 |
+| (ii) Bank Negara's USD/MYR, Yahoo's USD/SGD | 0.124 | 0.356 | 0.253 | 0.123 | 0.233 |
+
+  (Bank Negara's SGD rate itself: 0.224; the two crosses differ by 0.148%, standard deviation.) Mixing the legs adds about 3%
+  to the cross's daily standard deviation and is no further from either reference.
+- **The planner's decision** (after the first build, below): one ringgit rate everywhere. Mixing adds about 3% to the cross's
+  daily standard deviation, and the mixed cross is no further from Bank Negara's own 5pm SGD rate or the ECB's cross than the
+  all-Yahoo one (0.124 against 0.140; 0.123 against 0.132); the all-Yahoo cross is not really taken at one instant either,
+  since Yahoo's ringgit quote is stale overnight. So a second ringgit gains nothing, and one rate keeps "In ringgit" equal to
+  the USD/MYR the page shows.
+
+*Built.*
+- `pipeline/bnm_fx.py`: `update()` reads the archive and the previous and current month (3.5 seconds apart), appends the new
+  dates (a date once archived stays as it is); a failed call keeps the archive. `usdmyr()`: the middle rate, then Yahoo's
+  re-dated values for weekdays after Bank Negara's last date only (`fx_yahoo_from`, `fx_live` on the series, and the source line
+  says so); never between Bank Negara's dates, so a Malaysian holiday has no value once a later day is published. With no archive
+  and no answer the series is Yahoo's, said so in its source, never empty.
+- `pipeline/config.py`: the Yahoo row is `USDMYR_YH`, "USD/MYR (Yahoo, round the clock)" (its `FX_BREAKS` key renamed);
+  `pipeline/fetch.py` `main()` builds `USDMYR` from Bank Negara after the Yahoo rows (a failure keeps the last published one) and
+  marks `USDMYR_YH` `aux`; Yahoo kept closes stored under the old id are read for the new one (`FX_KEPT_AS`).
+- `pipeline/health.py`: the `USDMYR_CHECK` line.
+- Page (`docs/app.js`): **first built** with `USD_PER.MYR` = `USDMYR_YH` (a `fxId` fallback, Yahoo's ringgit named in the
+  converting cards' source lines, `tools/port-check.js` on `USDMYR_YH`); **after the decision** all of that was removed:
+  `USD_PER.MYR` is `USDMYR`, so `usdPerUnit`, `inCcy`, `myrCross`, `rgSplit`, the allocator's conversion and the S$NEER basket
+  read Bank Negara's rate, and the converting cards name USD/MYR's own source through `srcOf` as before (the two ringgit cross
+  cards: "Bank Negara Malaysia (USD/MYR, 5pm); Yahoo Finance (…)"). `USDMYR_YH` is used for exactly two things: the tail of
+  `USDMYR` on days Bank Negara has not published, and `USDMYR_CHECK`. The USD/MYR tile says "Bank Negara 5pm". **One rule for
+  the market lists**, `mktListed` (Performance, search's markets, unusual moves): Yahoo's series plus `MKT_OTHER` (`USDMYR`),
+  never one marked `aux`; the correlation pickers (`allIdsSorted`) leave `aux` out too. Checked on the page (first build):
+  Performance, unusual moves and the pickers hold `USDMYR` and not `USDMYR_YH`; search for "USD/MYR" gives the market first and
+  `USDMYR_YH` only as Data.
+- `tools/fx-check.py`: Bank Negara's `USDMYR` is checked against the ECB too (a local close), `USDMYR_YH` as Yahoo's, and the
+  reference-rate test runs (Yahoo-filled days left out).
+
+*Before and after.* `fx-check.py` on Step 1's file: 14 pass, `USDMYR_YH` missing (no Bank Negara test); after: **16 pass, 0
+fail, 0 skipped**; `USDMYR` same / before / after 0.050 / 0.230 / 0.227 against the ECB (Yahoo's 0.095 / 0.259 / 0.248);
+against the reference rate median 0.077% over 250 days. Week to 4 Dec: 4.1225 → 4.1845, +1.5% (Yahoo re-dated: 4.1183 → 4.1855).
+
+*Signals* (Step 1's data on two copies, only `USDMYR` swapped): 126 rules; 6 differ. **One changes tier: `us_my_gap_narrow`**
+(US 2-year less the OPR down at least 0.5pt over six months → USD/MYR lower), **Context only → Thin evidence**: 10 events either
+way, 3 of 10 followed by a higher USD/MYR at 12 months either way; the baseline share of rising 12-month windows moves from 49.6%
+to 50.4%, so the gap crosses Thin evidence's 20 points (19.6 → 20.4). Events: `myr_uptrend_klci` loses October 2006 (17 → 16,
+Context only), `r_klci_aaxj_up` has March 2026 for December 2025, `r_klci_aaxj_dn` April 2026 for January 2026 (both Context
+only). Statistics only: `usd_weak_myr` (Thin evidence either way; 3-month hit 20% → 10% against a 48% → 46% base), `oil_up_myr`.
+No state or ideas change (18 ideas). Divergence DXY vs USD/MYR z −0.56 → −0.66.
+
+*The figures CLAUDE.md quotes*, measured on the page (default ranges): foreign bond flows vs the ringgit, +0.53 before Step 1,
++0.49 after Step 1, **+0.50** now (35 months); "Rate gap vs USD/MYR" correlations 0.21 (3Y vs MGS), −0.12 (10Y), 0.37 (2Y
+monthly; 0.36 before Step 1) and 0.45 (2Y vs OPR), unchanged by this step. `port-check.js`'s sample portfolio (in ringgit, 3
+years, against 60/40), now converted at Bank Negara's rate: tracking error **5.006%** (5.001% after Step 1), volatility in
+ringgit **6.29%** (6.35%), in dollars 7.59% (7.63%). "Ringgit cross rates", 9 Dec: SGD/MYR 3.1970 (3.1950 on Yahoo's ringgit;
+Bank Negara's own 5pm SGD rate 3.1947), 1W +0.7%, 1M −1.0% (−0.7%), 3M +0.5% (+0.6%), YTD −1.1% (−1.4%), 1Y −0.8% (−0.7%);
+"Ringgit vs major currencies" over 3 years: Singapore dollar +8.8% either way.
+
+*Checks*: `fx-check.py` 16 pass; `fx-breaks.py` 0 problems; `yoy-check.py` passed (first build). After the decision (the
+pipeline unchanged but for a comment, so fx-check and the signals stand as above): `design-check.js` passed (35 pages;
+`docs/find.json` rewritten with the data: table rows and the Portfolio card's "5.5% in all"); `search-check.js` 105 of 105;
+`click-check.js weekly,my,sg,markets,alloc,sp` passed (267 controls, no script errors); `port-check.js`, `brief-check.js` passed.
+
+*The owner's decision on Step 2 (9 Dec 2026)*: the signals comparison showed one tier change (`us_my_gap_narrow`, Context only →
+Thin evidence: its own ten events unchanged, three of ten followed by a higher USD/MYR at twelve months; the baseline moved from
+49.6% to 50.4%, the edge from 19.6 to 20.4 points across the 20-point line), so the build stopped and the owner was asked. Answer:
+publish. Reviewed by Fable before the push: `bnm_fx.py`, the changes to `fetch.py`, `health.py` and the page, the archive (5,389
+days, 3 Jan 2005 to 9 Dec 2026), and the check outputs.
+

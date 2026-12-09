@@ -1062,8 +1062,12 @@ function moveZ(id, h) {
   const disp = s.kind === 'price' ? (Math.exp(now) - 1) * 100 : s.kind === 'yield' ? now * 100 : now;
   return { id, z: (now - m) / sd, chg: disp, t: W.t[k] };
 }
+// Design plan 13, Step 2: the markets the dashboard lists (Performance, search's markets, unusual moves): Yahoo's series, plus
+// those from other publishers named here; a series marked `aux` (USDMYR_YH: Bank Negara's fallback and a health check) is never one
+const MKT_OTHER = ['USDMYR'];
+const mktListed = id => !S[id].aux && (((S[id].source || '').startsWith('Yahoo') && S[id].group !== 'Tickers' && S[id].group !== 'Derived') || MKT_OTHER.includes(id));
 function movers(h) {
-  const ids = Object.keys(S).filter(id => ((S[id].source || '').startsWith('Yahoo') && S[id].group !== 'Tickers' && S[id].group !== 'Derived') || PERF_FRED.concat(['EUR_HY_OAS', 'ASIA_CORP_OAS', 'BAA_10Y', 'FWD5Y5Y']).includes(id));
+  const ids = Object.keys(S).filter(id => mktListed(id) || PERF_FRED.concat(['EUR_HY_OAS', 'ASIA_CORP_OAS', 'BAA_10Y', 'FWD5Y5Y']).includes(id));
   return ids.filter(id => has(id)).map(id => moveZ(id, h)).filter(Boolean).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
 }
 function pctRank(s, to, years = 10) {
@@ -2843,7 +2847,7 @@ function regionKpis(box = $('#asiaKpis')) {
   const yv = (id, label) => { if (!has(id)) return; const s = S[id], a = asOf(s, state.to); if (!a) return; const b = asOf(s, addMonths(a.t, -3));
     tile(label, fmtNum(a.v, 2) + '%', b ? `3M ${fmtChg(s, chg(s, b.v, a.v))}` : '', (s.source || '').split(' (')[0] + ' · ' + monthLab(a.t)); };
   if (has('MY_OPR')) { const a = asOf(S.MY_OPR, state.to); tile('Malaysia OPR', fmtNum(a.v, 2) + '%', has('MY_CPI_YOY') ? `CPI ${fmtNum(asOf(S.MY_CPI_YOY, state.to).v, 1)}% YoY` : '', 'Bank Negara · ' + monthLab(a.t)); }
-  if (has('USDMYR')) { const s = S.USDMYR, a = asOf(s, state.to), b = asOf(s, addMonths(a.t, -1)); tile('USD/MYR', fmtNum(a.v, 4), `1M ${fmtChg(s, chg(s, b.v, a.v))}`, 'Yahoo Finance · ' + nice(a.t)); }
+  if (has('USDMYR')) { const s = S.USDMYR, a = asOf(s, state.to), b = asOf(s, addMonths(a.t, -1)); tile('USD/MYR', fmtNum(a.v, 4), `1M ${fmtChg(s, chg(s, b.v, a.v))}`, 'Bank Negara 5pm · ' + nice(a.t)); }
   if (has('KLCI')) { const s = S.KLCI, a = asOf(s, state.to), b = asOf(s, Date.UTC(new Date(a.t).getUTCFullYear() - 1, 11, 31)); tile('FBM KLCI', fmtNum(a.v, 0), b ? `YTD ${fmtChg(s, chg(s, b.v, a.v))}` : '', 'Yahoo Finance · ' + nice(a.t)); }
   if (has('MY_LEADING')) { const y = yoyOf('MY_LEADING'), a = asOf(y, state.to); if (a) tile('Malaysia leading index', sign(a.v) + fmtNum(Math.abs(a.v), 1) + '% YoY', has('MY_LEAD_DIFF') ? `diffusion ${fmtNum(asOf(S.MY_LEAD_DIFF, state.to).v, 0)}%` : '', 'DOSM · ' + monthLab(a.t)); }
   yv('SORA3M', '3M compounded SORA'); yv('SGS10Y', 'SGS 10Y yield');
@@ -2912,7 +2916,7 @@ function myrCross(ccy) {   // value of 1 MYR in ccy, daily
   const base = S.USDMYR, t = [], v = [];
   if (!base) return null;
   for (const x of base.t) { const a = usdPerUnit('MYR', x), b = usdPerUnit(ccy, x); if (a != null && b != null) { t.push(x); v.push(a / b); } }
-  return (S[key] = { id: key, label: `MYR in ${ccy}`, unit: ccy, kind: 'price', source: 'Cross rates calculated from Yahoo Finance (MYR=X and USD crosses)', t, v });
+  return (S[key] = { id: key, label: `MYR in ${ccy}`, unit: ccy, kind: 'price', source: 'Cross rates calculated from Bank Negara Malaysia (USD/MYR, 5pm) and Yahoo Finance (USD crosses)', t, v });
 }
 function renderMyrFx(c) {
   if (!has('USDMYR')) return setEmpty(c, 'Waiting for FX data.');
@@ -2925,7 +2929,7 @@ function renderMyrFx(c) {
   drawLines(c, list, { fmt: v => fmtNum(v, 1), axisFmt: v => fmtNum(v, 0), hlines: [{ y: 100, label: '' }], endLabels: false });
   const last = list.map(l => [l.name, l.data.length ? l.data[l.data.length - 1][1] - 100 : null]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
   setNote(c, `Ringgit value in each currency, 100 on ${nice(state.from)}; up = MYR stronger. Over this range: ${last.map(([n, v]) => `${n.replace('vs ', '')} ${sign(v)}${fmtNum(Math.abs(v), 1)}%`).join(', ')}.`);
-  setSource(c, 'Yahoo Finance (MYR=X, SGD=X, EURUSD=X, GBPUSD=X, JPY=X, AUDUSD=X, CNY=X); cross rates calculated');
+  setSource(c, 'Bank Negara Malaysia (USD/MYR, 5pm); Yahoo Finance (SGD=X, EURUSD=X, GBPUSD=X, JPY=X, AUDUSD=X, CNY=X); cross rates calculated');
 }
 function renderMyrTable(c) {
   if (!has('USDMYR')) return setEmpty(c, 'Waiting for FX data.');
@@ -2977,7 +2981,7 @@ function buildAsia() {
   // ---------------- Malaysia
   g.append(el('h3', { class: 'section', text: 'Malaysia' }));
   makeCard(g, { key: 'myrfx', title: 'Ringgit vs major currencies', wide: true, sub: 'MYR against USD, SGD, EUR, GBP, JPY, AUD and CNY.', render: renderMyrFx });
-  makeCard(g, { key: 'myrtbl', title: 'Ringgit cross rates', range: false, sub: 'MYR per unit of each currency, and how far the ringgit has moved.', source: 'Yahoo Finance (MYR=X and USD crosses); cross rates calculated', render: renderMyrTable });
+  makeCard(g, { key: 'myrtbl', title: 'Ringgit cross rates', range: false, sub: 'MYR per unit of each currency, and how far the ringgit has moved.', source: 'Bank Negara Malaysia (USD/MYR, 5pm); Yahoo Finance (USD crosses); cross rates calculated', render: renderMyrTable });
   makeCard(g, { key: 'myrates', title: 'Malaysia: OPR and inflation', sub: 'Overnight Policy Rate and CPI (headline and core), year-on-year %.', render: seriesCard(['MY_OPR', 'MY_CPI_YOY', 'MY_CORE_YOY'], pct2, pct1, { zero: true }) });
   makeCard(g, { key: 'mylend', title: 'Malaysia: bank lending and deposit rates', sub: 'Commercial banks, weighted averages, against the OPR.', render: seriesCard(['MY_OPR', 'MY_BR', 'MY_ALR', 'MY_FD12'], pct2, pct1, { endLabels: false }) });
   state.myLead = 'yoy';
@@ -4431,7 +4435,7 @@ const PERIODS = [['1D', null], ['1W', t => t - 7 * DAY], ['1M', t => addMonths(t
 state.mktCcy = 'local';
 const mktSeries = id => state.mktCcy !== 'local' && convertible(id) ? inCcy(id, state.mktCcy) : S[id];
 function perfRows() {
-  const ids = Object.keys(S).filter(id => S[id].source && S[id].source.startsWith('Yahoo') && S[id].group !== 'Derived' && S[id].group !== 'Tickers').concat(PERF_FRED.filter(id => has(id)));
+  const ids = Object.keys(S).filter(mktListed).concat(PERF_FRED.filter(id => has(id)));
   return ids.filter(id => has(id)).map(id => {
     const s = mktSeries(id), a = asOf(s, state.to);
     if (!a) return null;
@@ -5182,7 +5186,7 @@ function renderShifts(shifts) {
   setNote(c, 'Relationships that have moved furthest from their 3-year norm. Breakdowns like these are where relative-value and hedging ideas often start.');
 }
 const fmtCorr = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
-function allIdsSorted() { return Object.keys(S).filter(id => S[id].t.length > 30 && !/^FX_/.test(id)).sort((a, b) => S[a].label.localeCompare(S[b].label)); }
+function allIdsSorted() { return Object.keys(S).filter(id => S[id].t.length > 30 && !/^FX_/.test(id) && !S[id].aux).sort((a, b) => S[a].label.localeCompare(S[b].label)); }
 function syncPairSelects() {
   const c = cards.pair;
   for (const [sel, key] of [[c.selA, 'corrA'], [c.selB, 'corrB']]) {

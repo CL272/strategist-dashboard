@@ -110,8 +110,8 @@ drafted by Claude and links each one to its reports.
    is about another day or week: drop it. **When several reports agree with each other and disagree with `days`, the
    dashboard's figure is the one to question, not the reports**: find out why before writing (week to 4 Dec 2026: every
    report had Brent up nearly 5% on the Tuesday while `days` showed −0.9%, because the front contract had rolled; the first
-   brief explained a 4% weekly fall that, like for like, was a 0.9% rise). The currency rows carry each day's own close (fixed 9 Dec 2026): for
-   USD/MYR check the level against the 6pm close in Bernama's daily ringgit report.
+   brief explained a 4% weekly fall that, like for like, was a 0.9% rise). The currency rows carry each day's own close (fixed 9 Dec 2026), and
+   USD/MYR is Bank Negara's 5pm rate: Bernama's 6pm close in its daily ringgit report should be within about 0.1% of it.
 3. **Two reports from different publishers, or one from the first-source list** (`tools/brief/publishers.json`: wire
    services, national newspapers of record, exchanges, central banks, statistics offices, rating agencies). A wire story
    re-hosted on another site counts as the wire.

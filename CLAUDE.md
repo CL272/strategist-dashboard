@@ -2,8 +2,8 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; Steps 0 and 1
-built on 9 Dec, the rest to come, see its "As built"**): the two
+**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; Steps 0 to 2
+built on 9 Dec, the commodity steps to come, see its "As built"**): the two
 data faults found in the review of the first Weekly brief. (A) Commodity rows follow Yahoo's front-month symbols, which jump on the
 day the contract changes (Brent −5.46% on 1 Dec and again on 9 Dec, natural gas +11.90% on 27 Nov): the pipeline is to follow the
 dated contract, record every change, and work out changes of up to three months on one contract, with a "roll" tag. (B) Since about
@@ -157,7 +157,14 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   reference rates by `tools/fx-breaks.py`, never recomputed on a run) a completed bar is dated the weekday before; the live bar's
   close is today's, provisional; a close read at or after 22:00 UTC is kept for good in `archive/fx_close.csv`, so Friday's close is
   on the site on Saturday. **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the
-  reference rate of the same day, the day before and the day after; 15 pass).
+  reference rate of the same day, the day before and the day after; 16 pass). **USD/MYR is Bank Negara's 5pm interbank middle rate**
+  (Design plan 13, Step 2; `pipeline/bnm_fx.py`): the history from 3 Jan 2005 is `archive/usdmyr_bnm.csv` (read once; each run reads
+  the previous and current month and appends new dates), the Kuala Lumpur close the local press reports, and the one ringgit rate
+  for every conversion and cross on the page. Yahoo's quote is kept as `USDMYR_YH` (marked `aux`: never listed as a market,
+  `mktListed` and `allIdsSorted` in app.js) for two uses only: the weekdays Bank Negara has not published yet (`fx_yahoo_from` on
+  `USDMYR`, never between two of its dates, so a Malaysian holiday has no value) and the Data health line `USDMYR_CHECK` (the two
+  differing by more than 0.6% on their latest common close). A new market from a publisher other than Yahoo is listed by adding its
+  id to `MKT_OTHER`.
   **The brief's page**: "Data out this week" shows a release dated only by its usual window as the window ("1–8 Dec"), never the
   window's first day, and the week ahead leaves out a windowed release whose figure is already out (Australia's GDP, 9 Dec 2026).
 - **Say each thing once on a page**: a fact lives in one card; other places link to it (What changed leaves market moves to
