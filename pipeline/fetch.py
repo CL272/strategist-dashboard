@@ -21,7 +21,7 @@ import pandas as pd
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import ARCHIVE, FRED, LONG_YAHOO, RBA_SMP, START_DATE, YAHOO  # noqa: E402
+from config import ARCHIVE, FRED, FX_BREAKS, LONG_YAHOO, RBA_SMP, START_DATE, YAHOO  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data"
@@ -142,6 +142,96 @@ def fetch_yahoo(symbol: str, start: str = START_DATE) -> pd.Series | None:
     idx = pd.to_datetime(ts, unit="s", utc=True).tz_convert(tz).tz_localize(None).normalize()
     s = pd.Series(vals, index=idx, dtype="float64").dropna()
     return s[s > 0] if len(s) else None
+
+
+FX_KEPT = ARCHIVE_DIR / "fx_close.csv"   # Design plan 13: currency closes read after 22:00 UTC (id, date, value, read_utc)
+FX_KEEP_HOUR = 22                         # after New York's close, summer or winter (the daily run is at 22:30 UTC)
+
+
+def fx_bars(symbol: str, start: str = START_DATE) -> pd.DataFrame | None:
+    """A currency pair's daily bars from Yahoo: open and close, indexed by the stamped London date."""
+    r = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol)}",
+            {"period1": int(pd.Timestamp(start).timestamp()), "period2": int(time.time()), "interval": "1d"})
+    if r is None:
+        return None
+    res = (r.json().get("chart") or {}).get("result")
+    if not res or not res[0].get("timestamp") or not res[0].get("indicators", {}).get("quote"):
+        return None
+    res = res[0]
+    q = res["indicators"]["quote"][0]
+    tz = res.get("meta", {}).get("exchangeTimezoneName", "Europe/London")
+    idx = pd.to_datetime(res["timestamp"], unit="s", utc=True).tz_convert(tz).tz_localize(None).normalize()
+    df = pd.DataFrame({"o": q.get("open"), "c": q.get("close")}, index=idx, dtype="float64")
+    df = df[~df.index.duplicated(keep="last")].sort_index()
+    return df[df.c > 0]
+
+
+def fx_kept() -> pd.DataFrame:
+    if FX_KEPT.exists():
+        return pd.read_csv(FX_KEPT, parse_dates=["date"], dtype={"id": str})
+    return pd.DataFrame(columns=["id", "date", "value", "read_utc"])
+
+
+def fx_series(sid: str, bars: pd.DataFrame, now: pd.Timestamp, kept: pd.DataFrame) -> tuple[pd.Series, dict, tuple | None]:
+    """Design plan 13, Step 1: each value on the day it belongs to. Returns (series, meta, close to keep or None).
+    From the pair's break (FX_BREAKS) a completed bar stamped D holds the price at the start of D, i.e. the close of the
+    weekday before, and is dated there (Monday's becomes Friday's); before it nothing moves. The live bar (stamped with
+    the latest weekday, London) is the only one dated right: its close is that day's value, provisional, and its open the
+    weekday before's close. Order of precedence for a date: a kept close, the live close, a completed bar, the live open.
+    At the seam the first re-dated bar falls on the break day itself, which keeps its own end-of-day bar."""
+    brk = pd.Timestamp(FX_BREAKS[sid]) if sid in FX_BREAKS else None
+    now = now.tz_convert("UTC") if now.tzinfo else now.tz_localize("UTC")
+    today = now.tz_convert("Europe/London").tz_localize(None).normalize()
+    if brk is None:   # no break found for this pair: the bars as Yahoo dates them
+        return bars.c.dropna(), {}, None
+    wd = today if today.dayofweek < 5 else today - pd.offsets.BDay(1)   # the latest weekday, London
+    b = bars[bars.index <= wd]
+    live = b.iloc[-1] if len(b) and b.index[-1] == wd else None
+    done = b.iloc[:-1] if live is not None else b
+    old, new = done.c[done.index <= brk], done.c[done.index > brk].copy()
+    new.index = new.index - pd.offsets.BDay(1)
+    s = pd.concat([new[new.index > brk], old]).sort_index()   # the seam: the break day keeps its own bar
+    s = s[~s.index.duplicated(keep="first")]
+    meta, keep = {"fx_break": brk.strftime("%Y-%m-%d")}, None
+    if live is not None:
+        prev = wd - pd.offsets.BDay(1)
+        if prev not in s.index and pd.notna(live.o) and live.o > 0:
+            s.loc[prev] = live.o
+        if pd.notna(live.c):
+            s.loc[wd] = live.c
+            meta["fx_live"] = wd.strftime("%Y-%m-%d")   # provisional until it is kept or the next bar replaces it
+            if now.dayofweek < 5 and now.hour >= FX_KEEP_HOUR and now.normalize().tz_localize(None) == wd:
+                keep = (sid, wd, float(live.c), now.strftime("%Y-%m-%d %H:%M"))
+    k = kept[kept.id == sid] if len(kept) else kept
+    for d, v in zip(pd.to_datetime(k.date), k.value):   # a kept close is never overwritten
+        s.loc[d] = float(v)
+        if meta.get("fx_live") == d.strftime("%Y-%m-%d"):
+            meta.pop("fx_live")
+    if keep:
+        s.loc[keep[1]] = keep[2]
+        meta.pop("fx_live", None)
+    return s.sort_index(), meta, keep
+
+
+def fetch_fx(sid: str, symbol: str, now: pd.Timestamp | None = None) -> tuple[pd.Series | None, dict, tuple | None]:
+    bars = fx_bars(symbol)
+    if bars is None or not len(bars):
+        return None, {}, None
+    return fx_series(sid, bars, now if now is not None else pd.Timestamp.now(tz="UTC"), fx_kept())
+
+
+def fx_keep(rows: list[tuple]) -> None:
+    """Append closes read after 22:00 UTC to the archive; a date already kept stays as it was first kept."""
+    if not rows:
+        return
+    k = fx_kept()
+    have = set(zip(k.id, pd.to_datetime(k.date)))
+    add = pd.DataFrame([r for r in rows if (r[0], r[1]) not in have], columns=["id", "date", "value", "read_utc"])
+    if not len(add):
+        return
+    k = pd.concat([k, add]) if len(k) else add
+    ARCHIVE_DIR.mkdir(exist_ok=True)
+    k.sort_values(["id", "date"]).to_csv(FX_KEPT, index=False, date_format="%Y-%m-%d")
 
 
 def fetch_fred(series_id: str, api_key: str | None, start: str = START_DATE) -> pd.Series | None:
@@ -549,9 +639,16 @@ def main() -> int:
     old = load_existing("yahoo.json")
     yahoo = {}
     print(f"Yahoo: {len(YAHOO)} series")
+    kept = []
     for sid, sym, label, group, kind, unit in YAHOO:
-        s = fetch_yahoo(sym)
         meta = dict(label=label, group=group, kind=kind, unit=unit, source=f"Yahoo Finance ({sym})")
+        if sym.endswith("=X"):   # Design plan 13, Step 1: currency pairs, each value on its own day (fx_series)
+            s, extra, keep = fetch_fx(sid, sym)
+            meta.update(extra)
+            if keep and s is not None and len(s) > 20:
+                kept.append(keep)
+        else:
+            s = fetch_yahoo(sym)
         if s is not None and len(s) > 20:
             yahoo[sid] = {**meta, **pack(s)}
             status[sid] = "ok"
@@ -563,6 +660,7 @@ def main() -> int:
         print(f"  {sid:<12} {status[sid]}")
         time.sleep(0.3)
     write("yahoo.json", yahoo)
+    fx_keep(kept)
     _lap("yahoo", t0)
 
     # --- FRED

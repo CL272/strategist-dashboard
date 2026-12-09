@@ -118,6 +118,7 @@ YAHOO = [
     ("USDIDR",   "IDR=X",     "USD/IDR",              "FX",                   "price", ""),
     ("USDTHB",   "THB=X",     "USD/THB",              "FX",                   "price", ""),
     ("USDPHP",   "PHP=X",     "USD/PHP",              "FX",                   "price", ""),
+    # (FX_BREAKS below: from these dates Yahoo's bars are start-of-day values, re-dated by fetch.fetch_fx)
     # Commodities
     ("GOLD",     "GC=F",      "Gold",                 "Commodities",          "price", "USD/oz"),
     ("SILVER",   "SI=F",      "Silver",               "Commodities",          "price", "USD/oz"),
@@ -149,6 +150,20 @@ YAHOO = [
     ("OVX",      "^OVX",      "Oil vol (OVX)",        "Volatility",           "level", "pts"),
     ("GVZ",      "^GVZ",      "Gold vol (GVZ)",       "Volatility",           "level", "pts"),
 ]
+
+# Design plan 13, Step 1: Yahoo's daily bar for a currency pair ("=X") is stamped 00:00 London and, once complete, holds the
+# price at the START of the stamped day (for an Asian pair, the previous day's local close). Before these dates its value
+# was the day's own close. Each date is the last day a pair's bars were still right: the lowest point of the running sum
+# of a daily statistic against an official reference rate (the ECB's, crossed through the dollar; the Fed's H.10 rate,
+# FRED DEXTAUS, for the Taiwan dollar): pairs with a local session, gap to the same day's rate less gap to the day
+# before's; pairs that trade round the clock, day after less day before. Found once on 9 Dec 2026 and checked by year and
+# against the day the bars change shape (3-4 Aug 2010); re-derive with  python3 tools/fx-breaks.py  (never on each run).
+FX_BREAKS = {
+    "EURUSD": "2010-08-03", "USDJPY": "2010-08-06", "USDCNY": "2010-10-15", "AUDUSD": "2010-08-05",
+    "USDSGD": "2010-08-03", "USDMYR": "2018-05-14", "USDKRW": "2010-08-09", "USDINR": "2010-08-09",
+    "USDBRL": "2010-08-17", "GBPUSD": "2010-08-03", "USDHKD": "2010-08-03", "USDTWD": "2010-08-03",
+    "USDIDR": "2010-08-03", "USDTHB": "2010-11-09", "USDPHP": "2010-08-03",
+}
 
 # ---------------------------------------------------------------- FRED (St. Louis Fed)
 FRED = [

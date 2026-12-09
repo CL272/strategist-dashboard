@@ -310,9 +310,9 @@ errors; for Step 1, Saturday's site shows Friday's currency closes.
   dashboard, BZG27 +0.87%; gold +3.95%, GCG27 +3.13%; the others equal. Live at 14:40 UTC: `BZ=F` = BZH27, `HG=F` = HGH27,
   `SI=F`, `CL=F` and `NG=F` matched no listed contract.
 
-**Step 1 (9 Dec 2026): stopped before building; the open-equals-close test does not give a clean break for most pairs.**
-Nothing in `pipeline/` changed. Yahoo's full daily bars from 2005 (open and close) were read for the 15 pairs. The plan's
-test (a bar whose open and close agree to 0.05%; the break is the first month with more than 80% of such bars):
+**Step 1 (9 Dec 2026): the currency dates.** Two stops came first, kept here as the record of why the rule changed.
+*First stop*: the open-equals-close test (a bar whose open and close agree to 0.05%; break = first month with more than
+80% of such bars) gave a clean break for only five pairs:
 
 | Pair | First month > 80% | Such bars before / after | Months after above 80% | Recent months |
 |---|---|---|---|---|
@@ -329,22 +329,97 @@ test (a bar whose open and close agree to 0.05%; the break is the first month wi
 | USD/THB | Aug 2010 | 15% / 86% | 70% | 59–85% in 2026 |
 | USD/PHP | Aug 2009 | 15% / 54% | 27% | 19–77% in 2026 |
 
-The ECB comparison confirms the five clean breaks to the month: for EUR, JPY, AUD, SGD and GBP the day-after gap jumps in
-August 2010 (EUR/USD July 0.38 / 0.77 / 0.37, August 0.32 / 0.38 / 0.67: same / before / after). For the other ten the ECB
-shows the dates are late (day-before gap below the same-day gap in most months) from 2011 for CNY, KRW, INR, HKD, IDR, PHP,
-from about 2013 for THB, from 2018 Q2 for MYR (2017: 0.08 / 0.17 / 0.15; 2019 Q4: 0.15 / 0.07 / 0.20), and the BRL pattern
-of a round-the-clock pair from 2011; USD/MYR is still a day late in 2025–26 (0.25 / 0.08 / 0.36) although only about half its
-bars have open and close within 0.05%. A test scaled to each month's usual daily move was tried as evidence only (not built):
-it is also not clean for MYR, KRW, PHP, IDR, HKD, TWD and THB. Ten of 15 pairs without a clean break is "most pairs", so the
-re-dating, the live bar, the kept close and the signals run were not built; the choice of rule goes back to the plan.
+The ECB confirmed those five to the month (EUR/USD July 2010 0.38 / 0.77 / 0.37, August 0.32 / 0.38 / 0.67: same / before /
+after), and showed the other ten late too (MYR from 2018; still late in 2025–26 although only half its bars agree). *Second
+stop*: the amended rule (running sum against the reference rates, re-dating "from the first day of the following month",
+test (c) "to the month") failed (c) for AUD only because 77% of its August 2010 bars agreed, under the 80% line; and the
+month rule left late bars unmoved for up to a month. The plan was amended again: re-date from the first bar after the
+lowest point, test (c) by the day.
 
-**Step 1, second attempt (9 Dec 2026, the amended rule of Part B.1): stopped again at test (c).** The running sum of the
-daily statistic (local pairs: gap to the same day's rate less gap to the day before's; round the clock: day after less day
-before; ECB rates crossed through the dollar, USD/TWD against FRED's H.10 `DEXTAUS`) has its lowest point on 3 Aug 2010
-(EUR, SGD, GBP, HKD, IDR, PHP, TWD), 5 Aug (AUD), 6 Aug (JPY), 9 Aug (KRW, INR), 17 Aug (BRL), 15 Oct 2010 (CNY), 9 Nov 2010
-(THB) and 14 May 2018 (MYR). Tests (a) and (b) hold for 14 pairs; USD/CNY's yearly sums before its break are +1.2 (2005),
-−3.6, −7.4, −11.3, +0.0 (2009): the two non-negative years are its pegged years (to July 2005, and July 2008 to June 2010).
-Test (c) fails at the month for AUD/USD: its lowest point is in August 2010, the open-and-close month in September (77% of
-August's bars agree, under the 80% line; by the day its bars change on 3 Aug, two days before the lowest point). For EUR, JPY,
-SGD and GBP both are August (bars change on 4 Aug; lowest points 3 to 6 Aug), but re-dating "from the first day of the
-following month" would start on 1 Sep 2010 and leave their late August bars as they are. Nothing was built.
+*Built.*
+- **The breaks** (`FX_BREAKS` in `pipeline/config.py`, data, not recomputed on each run; re-derived by `python3
+  tools/fx-breaks.py`, which prints the table below and fails if a pair fails (a)–(c) or the table differs). Statistic per
+  day, % in logs, on Yahoo's completed bars as Yahoo dates them: local pairs gap to the same day's rate less gap to the day
+  before's, round-the-clock pairs day after less day before; reference: the ECB's rate crossed through the dollar, for
+  USD/TWD the Fed's H.10 rate (FRED `DEXTAUS`, public file). Break = the running sum's lowest point (the last right day).
+
+| Pair | Break (last right day) | Yearly sums, 3 years either side of the break's year | Note |
+|---|---|---|---|
+| EUR/USD | 3 Aug 2010 | 07 −41 · 08 −93 · 09 −75 · 10 −6 · 11 +68 · 12 +53 · 13 +36 | bars change shape 4 Aug (1 day) |
+| USD/JPY | 6 Aug 2010 | −42 · −70 · −86 · −9 · +65 · +54 · +77 | bars change 4 Aug (2 days) |
+| USD/CNY | 15 Oct 2010 | −7 · −11 · +0.0 · +0.1 · +8 · +12 · +1 | 2005 +1.2 and 2009 +0.0: pegged years, uninformative |
+| AUD/USD | 5 Aug 2010 | −55 · −155 · −86 · −20 · +115 · +63 · +74 | bars change 3 Aug (2 days) |
+| USD/SGD | 3 Aug 2010 | −12 · −34 · −23 · +5 · +64 · +37 · +33 | bars change 4 Aug (1 day) |
+| USD/MYR | 14 May 2018 | 15 −72 · 16 −69 · 17 −19 · 18 +1 · 19 +18 · 20 +42 · 21 +29 | |
+| USD/KRW | 9 Aug 2010 | −21 · −131 · −90 · −22 · +37 · +22 · +38 | |
+| USD/INR | 9 Aug 2010 | −22 · −50 · −56 · −26 · +41 · +94 · +63 | |
+| USD/BRL | 17 Aug 2010 | −52 · −78 · −87 · −26 · +97 · +32 · +37 | |
+| GBP/USD | 3 Aug 2010 | −24 · −90 · −80 · −13 · +58 · +41 · +52 | bars change 4 Aug (1 day) |
+| USD/HKD | 3 Aug 2010 | −3.1 · −2.6 · −0.4 · −2.0 · +2.2 · +0.9 · +0.7 | pegged: small sums, signs consistent |
+| USD/TWD | 3 Aug 2010 | −15 · −35 · −39 · −3 · +29 · +20 · +8 | against H.10 |
+| USD/IDR | 3 Aug 2010 | −21 · −23 · −39 · −8 · +23 · +12 · +18 | |
+| USD/THB | 9 Nov 2010 | −59 · −0.8 · −6 · −10 · +9 · +4 · +23 | |
+| USD/PHP | 3 Aug 2010 | −41 · −32 · −18 · −11 · +36 · +15 · +22 | |
+
+- **The reader** (`fx_bars`, `fx_series`, `fetch_fx`, `fx_keep` in `pipeline/fetch.py`; `fetch_yahoo` unchanged for every
+  other row): Yahoo's bars with open and close by stamped London date. Completed bars stamped after the break are dated the
+  weekday before (Monday's becomes Friday's); bars to the break stay. At the seam the first re-dated bar lands on the break
+  day, which keeps its own bar (the end-of-day value the method found right); no date is ever held twice. The live bar is
+  the one stamped with the latest weekday (London; on a Saturday or Sunday, Friday's): its close is that day's value
+  (`fx_live` on the series says which date is provisional) and its open the weekday before's close. Precedence for a date:
+  a kept close, the live close, a completed bar, the live open. Each series carries `fx_break`.
+- **The kept close** (`archive/fx_close.csv`: id, date, value, read_utc; the workflow commits `archive/`): a run at or after
+  22:00 UTC on a weekday whose live bar is that day's keeps its close; a date once kept is never rewritten, and wins over any
+  bar for that date. History has no kept closes and takes the re-dated bars. `main()` reads the 15 `=X` rows through
+  `fetch_fx` and writes the kept closes after `yahoo.json`; a failed fetch keeps the previous series, as before.
+- **The run's clock** (true closes Wed 10, Thu 11, Fri 12, Mon 13; tested with synthetic bars): a run at 10:15 UTC on a
+  weekday shows that day's live quote (provisional) and the day before from the live bar's open; Friday 22:30 shows Friday's
+  close and keeps it; Saturday shows the kept Friday close whatever Yahoo has done to Friday's bar, Thursday from that bar's
+  open; Monday 10:15 shows Friday kept (Monday's bar opens with the weekend's gap, 12.5, which is not used), Thursday from
+  Friday's completed bar, Monday live. If Friday's 22:30 run fails, Saturday's Friday is Friday's bar's close as Yahoo then
+  has it (if Yahoo has rewritten it to the start of Friday, that is Thursday's close), and from Monday Friday is the start of
+  Monday (with the weekend's gap) until a kept close exists: never filled in, but not Friday's close either.
+
+*Before and after.* `fx-check.py` (TWD now against H.10): before 0 pass, 15 fail; after **15 pass, 0 fail** (Bank Negara
+test skipped until Step 2). Same / before / after gaps after: EUR 0.195 / 0.339 / 0.178, JPY 0.191 / 0.392 / 0.237, CNY 0.036
+/ 0.090 / 0.098, AUD 0.281 / 0.496 / 0.268, SGD 0.113 / 0.214 / 0.125, MYR 0.095 / 0.258 / 0.248, KRW 0.257 / 0.529 / 0.445,
+INR 0.147 / 0.340 / 0.270, BRL 0.455 / 0.762 / 0.396, GBP 0.216 / 0.377 / 0.197, HKD 0.011 / 0.026 / 0.024, TWD 0.142 /
+0.257 / 0.206 (before 0.206 / 0.147 / 0.279), IDR 0.340 / 0.436 / 0.428, THB 0.220 / 0.417 / 0.285, PHP 0.226 / 0.344 / 0.320.
+USD/MYR in the week to 4 Dec: Friday 4.1855 (was 4.1672; Bank Negara's 3:30pm reference 4.1824).
+
+*Signals* (the engine on two copies of the morning's data, only the 15 currency series swapped; nothing written to the
+repository): 126 rules either way; 12 differ, all with a currency as input or target. **One changes tier:
+`ecb_cuts_priced`** (euro 1-year rate more than 0.25pt below the ECB deposit rate → EUR/USD lower), **Context only → Thin
+evidence**: 9 events either way; its best horizon moves from 6 to 12 months, where 2 of 9 events were followed by a higher euro
+against 3 of 9 before (22% against a 48% base: 26 points, over Thin evidence's 20). One state changes: `ecb_hikes_priced`
+(Not enough history, 4 events) becomes active, so the ideas list gains "EUR/USD up" (17 → 18 ideas). Event lists:
+`myr_uptrend_klci` loses April 2025 (18 → 17 events; Context only either way), `r_klci_aaxj_up` has July 2024 in place of
+August 2024. Statistics move without a tier change for `it_spread_wide_eur`, `r_klci_aaxj_dn`, `rba_hikes_priced`,
+`rba_cuts_priced`, `usd_weak_myr` (Thin evidence either way), `oil_up_myr`, `us_my_gap_narrow`, `au_unemp_above_line`.
+Divergences: Brent vs USD/INR z −2.43 → −2.09, DXY vs USD/MYR z −0.54 → −0.56. No rule changed.
+
+*Allocation*: `port-check.js`'s sample portfolio (in ringgit, 3 years, against 60/40) has a tracking error of 5.001%, 4.984%
+before; volatility in ringgit 6.35%, 6.11% before.
+
+*Other modules reading the 15 series*: `signals.py` (above); `leads.py` excess liquidity (FRED's monthly averages first, Yahoo's
+EUR, JPY, GBP only as a fallback: monthly averages, barely changed); `positioning.py` and `structured.py` (ids only: no
+change); `events.py`, `funds.py`, `health.py` do not compute from them. On the page every currency conversion and cross reads
+by date (`usdPerUnit` → `asOf`, `inCcy`, `myrCross`, `rgSplit`, `port-check.js`'s copy), and `signals.py` resamples by date.
+
+*The clock in practice*: a full run starts at the first half-hourly cron after 22:30 UTC (normally 22:37), so the close is kept
+only when that run starts before midnight UTC; a GitHub cron delayed past midnight keeps nothing, and that day's close is then
+taken from the bars as above. A run from a code push at any other time keeps a close only between 22:00 and 24:00 UTC.
+
+*Checks* (local server, the re-dated series in the local `yahoo.json`; nothing else changed): `fx-check.py` 15 pass, 0 fail,
+1 skipped; `fx-breaks.py` 0 problems; `roll-check.py` unchanged (6 problems, Step 3's); `design-check.js` passed (35 pages;
+it rewrote `docs/find.json`: two entries change with the data, the In ringgit rows' order and the Portfolio card's "5.6% in
+all", 5.5% before); `search-check.js` passed (105 of 105); `click-check.js weekly,my,markets,alloc` passed (195 controls, no
+script errors); `yoy-check.py` passed; `port-check.js` passed; `brief-check.js` passed (3 files).
+
+*The owner's decision (9 Dec 2026)*: the signals comparison showed one tier change (`ecb_cuts_priced`, Context only → Thin
+evidence, nine events) and one rule becoming active (`ecb_hikes_priced`, four events, its best horizon 3 → 12 months), so the
+build stopped and the owner was asked, as decision 3 requires. Answer: publish. Reviewed by Fable before the push: the reader
+run on live bars for EUR/USD, USD/JPY, USD/MYR and USD/KRW (no weekend dates, no date twice; USD/MYR Wed 2 to Tue 8 Dec reads
+4.163, 4.1672, 4.1855, 4.16, 4.14 against Bank Negara's 5pm 4.1635, 4.1725, 4.1845, 4.164, 4.1415). The two published
+briefs lost their notes that currency rows ran a day late; `WRITER.md` lost the same warning.
+

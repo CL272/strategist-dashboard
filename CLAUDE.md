@@ -2,8 +2,8 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; being built one
-step at a time, see its "As built"**): the two
+**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; Steps 0 and 1
+built on 9 Dec, the rest to come, see its "As built"**): the two
 data faults found in the review of the first Weekly brief. (A) Commodity rows follow Yahoo's front-month symbols, which jump on the
 day the contract changes (Brent −5.46% on 1 Dec and again on 9 Dec, natural gas +11.90% on 27 Nov): the pipeline is to follow the
 dated contract, record every change, and work out changes of up to three months on one contract, with a "roll" tag. (B) Since about
@@ -150,9 +150,14 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   and **fails when a roll is not said in the note**. `WRITER.md` says: stories first, rows second; a flat week is not a quiet week;
   when reports agree with each other and not with `days`, question the dashboard's figure; every clause must be something a cited
   report says. **Two data defects found by the review, not yet fixed (they need a plan)**: (1) the dashboard's weekly change for
-  front-month futures (Yahoo `BZ=F`, `GC=F`, `HG=F`) spans the contract roll everywhere it is shown; (2) Yahoo's currency pairs
-  (`MYR=X`, `EURUSD=X` …) are dated about a day late (over 90 days each pair's value for day D is closer to the ECB reference rate
-  of D−1 than of D; USD/MYR "Friday 4 Dec" 4.1672 was Thursday's close, and Bank Negara's Friday reference rate was 4.1824).
+  front-month futures (Yahoo `BZ=F`, `GC=F`, `HG=F`) spans the contract roll everywhere it is shown (Design plan 13, Steps 3 and 4,
+  not built yet); (2) Yahoo's currency pairs (`MYR=X`, `EURUSD=X` …) were dated about a day late (USD/MYR "Friday 4 Dec" 4.1672 was
+  Thursday's close). **Fixed by Design plan 13, Step 1** (9 Dec 2026): `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from
+  each pair's break (`FX_BREAKS` in `config.py`: early August 2010 for most, 14 May 2018 for the ringgit; found against the ECB's
+  reference rates by `tools/fx-breaks.py`, never recomputed on a run) a completed bar is dated the weekday before; the live bar's
+  close is today's, provisional; a close read at or after 22:00 UTC is kept for good in `archive/fx_close.csv`, so Friday's close is
+  on the site on Saturday. **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the
+  reference rate of the same day, the day before and the day after; 15 pass).
   **The brief's page**: "Data out this week" shows a release dated only by its usual window as the window ("1–8 Dec"), never the
   window's first day, and the week ahead leaves out a windowed release whose figure is already out (Australia's GDP, 9 Dec 2026).
 - **Say each thing once on a page**: a fact lives in one card; other places link to it (What changed leaves market moves to

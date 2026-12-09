@@ -6,7 +6,8 @@ Run after any change to how currencies are read (network: the ECB data API, and 
 
 For the 15 pairs the pipeline reads from Yahoo (the "=X" rows of YAHOO in pipeline/config.py) it compares the dashboard's
 series (docs/data/yahoo.json) with the ECB's daily reference rates (set at 14:15 Frankfurt, crossed through the US dollar) over
-the last 250 days both have, and prints the mean gap to the ECB rate of the same day, the day before and the day after (ECB
+the last 250 days both have (for USD/TWD, which the ECB stopped in 2020, the Fed's H.10 noon New York rate from FRED's
+public file, DEXTAUS), and prints the mean gap to the ECB rate of the same day, the day before and the day after (ECB
 business days, % in logs). A value that is a day's close is nearest the same day's fix or the next day's, never the day before:
 
 - pairs with a local session (ringgit, yuan, won and the other Asian pairs below): the close is the local close, hours after
@@ -49,7 +50,8 @@ LOCAL_MAX = 0.9    # local pairs: same-day gap at most 0.9 x the smaller of the 
 RTC_MIN = 1.3      # round the clock: day-before gap at least 1.3 x the larger of the other two
 RTC_TOL = 1.25     # round the clock: same-day gap at most 1.25 x the day-after gap (10 against 14 hours: about equal)
 MAX_AGE = 10       # days: Data health's limit for a daily series (pipeline/health.py, FREQ)
-NO_ECB = {"TWD": "the ECB stopped its TWD rate on 30 Oct 2020"}
+H10 = {"TWD": "DEXTAUS"}   # the ECB stopped its TWD rate on 30 Oct 2020: the Fed's H.10 noon New York rate (FRED's public file)
+FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 ECB_URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.{c}.EUR.SP00.A"
 BNM_REF = "https://api.bnm.gov.my/public/kl-usd-reference-rate/year/{y}/month/{m}"
 
@@ -72,6 +74,32 @@ def ecb(c: str, start: str) -> pd.Series | None:
             pass
         time.sleep(2 * (i + 1))
     return None
+
+
+def fred_csv(code: str, start: str) -> pd.Series | None:
+    try:
+        r = requests.get(FRED_CSV, params={"id": code, "cosd": start}, timeout=60)
+        if r.status_code == 200:
+            from io import StringIO
+            df = pd.read_csv(StringIO(r.text))
+            s = pd.Series(pd.to_numeric(df.iloc[:, 1], errors="coerce").values, index=pd.to_datetime(df.iloc[:, 0]))
+            return s.dropna().sort_index()
+    except requests.RequestException:
+        pass
+    return None
+
+
+def reference(sid: str, start: str, usd: pd.Series) -> pd.Series | None:
+    """The official daily rate for a pair, quoted as the pair is: the ECB's (per euro, crossed through the dollar; `usd` is
+    its dollar rate), or the Fed's H.10 rate where the ECB has none."""
+    c, inv = ccy_of(sid)
+    if c in H10:
+        return fred_csv(H10[c], start)
+    if c == "EUR":
+        return usd
+    time.sleep(2)
+    e = ecb(c, start)
+    return None if e is None else ((usd / e) if inv else (e / usd)).dropna()
 
 
 def series(obj: dict) -> pd.Series:
@@ -116,22 +144,12 @@ def main() -> int:
         age = (today - s.index[-1]).days
         if age > MAX_AGE:
             probs.append(f"last value {age} days old")
-        c, inv = ccy_of(sid)
         cls = "local" if sid in LOCAL else "rtc"
         line = f"{sid:<8} {cls:<6}"
-        if c in NO_ECB:
-            skipped.append(f"{sid}: {NO_ECB[c]}")
-            print(f"{line} {'–':>6} {'–':>6} {'–':>6}  {'–':>5}  {'–':>4}  {'–':<16} {s.index[-1].date()}  "
-                  f"{'FAIL: ' + '; '.join(probs) if probs else 'no ECB rate: not checked'}")
-            if probs:
-                bad.append(f"{sid}: {'; '.join(probs)}")
+        ref = reference(sid, start, usd)
+        if ref is None:
+            bad.append(f"{sid}: could not read its reference rate")
             continue
-        time.sleep(2)
-        e = usd if c == "EUR" else ecb(c, start)
-        if e is None:
-            bad.append(f"{sid}: could not read the ECB's {c} rate")
-            continue
-        ref = usd if c == "EUR" else ((usd / e) if inv else (e / usd)).dropna()   # rates per euro, crossed through the dollar
         E = pd.DataFrame({"same": ref, "before": ref.shift(1), "after": ref.shift(-1)}).dropna()
         j = E.join(s.rename("y"), how="inner").dropna().tail(N)
         g = {k: float(np.log(j.y / j[k]).abs().mean() * 100) for k in ("same", "before", "after")}
