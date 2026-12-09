@@ -127,9 +127,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   **The scheduled task** "Weekly brief" (the owner's account, Claude app → scheduled tasks): Saturday 09:07 Malaysia time, a fresh
   session in the "Strategist dashboard (market data)" environment, **Fable** (the owner's choice after the review of 9 Dec 2026: the
   first brief, written by Opus, was not good enough), a phone notification (no email), no connectors; its prompt
-  only points to `WRITER.md` for the week that ended the day before. **It needs the repository attached** (the task's settings in
-  the Claude app): the tool that creates tasks cannot attach one, and without it the run writes and checks the brief but its push
-  is refused (the test of 9 Dec 2026). Rerun or backfill: ask any session to "write the weekly brief for
+  only points to `WRITER.md` for the week that ended the day before. **It needs the repository attached** (claude.ai/code/routines →
+  the task → Edit → Repository): the tool that creates tasks cannot attach one, and without it the run writes and checks the brief
+  but its push is refused (the first test of 9 Dec 2026). The owner attached it the same day and the second test passed: an
+  unattended run wrote the brief for the week to 27 Nov and pushed it to `main` (commit `96de7d2`, only `docs/brief/`), with no
+  permission prompt. Rerun or backfill: ask any session to "write the weekly brief for
   the week to <Friday>" (or run the task now from the app); stop: pause or delete the task. **The ten rules** (in full in
   `WRITER.md`): only dated public reports from the week; cross-checked against the facts (same direction, level within 0.5%, the
   right day); two publishers or one first source; attribute, never assert, no advice or forecast; no figures for the dashboard's own

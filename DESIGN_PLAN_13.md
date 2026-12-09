@@ -169,11 +169,20 @@ in `WRITER.md` loses its note requirement: the page's tag now says it.
 
 ### In the pipeline (`fetch.py`)
 
-1. **Find where each pair's dates go wrong, from the data**: a bar whose open and close are the same to 0.05% is a
-   start-of-day value. For each of the 15 pairs, the first month in which more than 80% of bars are of that kind is its
-   break (expected: about 2010 for most, later for the ringgit), and the ECB comparison by year must agree with it. The
-   breaks go into the series' `meta` and "As built". **A pair without a clean break is left as it is and reported**: no
-   date is moved on a guess.
+1. **Find where each pair's dates go wrong, from the data.** *(Amended 9 Dec after Step 0: the first rule here, "a bar
+   whose open and close agree is a start-of-day value", gave a clean break for only five pairs, though the reference rates
+   show all are late; see "As built".)* The break is found against an official daily rate: the ECB's reference rate (the
+   Federal Reserve's H.10 rate from FRED's public file for the Taiwan dollar, which the ECB stopped in 2020). For each day
+   take the gap to the rate that a late date would match less the gap to the rate a right date would match (pairs with a
+   local session: same day less day before; pairs that trade round the clock: day after less day before). Its running sum
+   falls while dates are right and rises once they are late: **the break is its lowest point, and re-dating starts with
+   the first bar stamped after it.** Accepted only when every calendar year after it is late on that measure, every
+   year before it is not (a pegged year says nothing and is reported as such), and the method agrees with the bars
+   themselves where they can be read: for EUR, JPY, SGD, GBP and AUD the bars change shape on 3 and 4 August 2010, and the
+   lowest point must fall within five trading days of that. *(Second amendment, 9 Dec: "the first day of the following
+   month" and "agree to the month" were dropped. The two methods agree to within two days, 3 to 6 August 2010; the month
+   test failed only because AUD's bars were 77% of the new shape in August, under an 80% line.)* The breaks go into the
+   series' `meta` and "As built". **A pair that fails this is left as it is and reported**: no date is moved on a guess.
 2. **From its break on, a completed bar stamped D is dated the previous weekday.** Monday's value becomes Friday's.
    Before the break nothing moves.
 3. **The live bar** (stamped today) is the only one dated right: its close is today's value, provisional. A value read
@@ -189,8 +198,10 @@ in `WRITER.md` loses its note requirement: the page's tag now says it.
 
 ### The check (`tools/fx-check.py`, new; run after any change to how currencies are read)
 
-- Each re-dated pair against the ECB reference rate over the last 250 days: for the ringgit, yuan and won the same-day gap
-  must now be the smaller one; for the others the day-after gap must be clearly the largest.
+- Each re-dated pair against the ECB reference rate over the last 250 days. *(Amended 9 Dec: the rule first written here
+  for round-the-clock pairs described the late dates, not the right ones; Opus caught it in Step 0.)* Pairs with a local
+  session (nine: MYR, CNY, KRW, INR, IDR, THB, PHP, HKD, TWD): the same-day gap must be the smallest. Pairs that trade
+  round the clock (EUR, JPY, AUD, SGD, GBP, BRL): the day-before gap must be clearly the largest.
 - `USDMYR` against Bank Negara's reference rate: median gap under 0.1%.
 - No date twice, no weekend dates, the last value not older than Data health allows.
 
@@ -260,4 +271,80 @@ errors; for Step 1, Saturday's site shows Friday's currency closes.
 
 ## As built
 
-(Opus fills this in, step by step.)
+**Step 0 (9 Dec 2026): the two checks.** Nothing on the site changed.
+
+- `tools/fx-check.py [--file yahoo.json]`: the 15 `=X` rows of `YAHOO` against the ECB's reference rates (crossed through the
+  dollar), last 250 days both have; mean gap to the same day, the day before and the day after (ECB business days, % in logs);
+  no date twice, no weekend date, last value within Data health's 10 days; USD/MYR against Bank Negara's USD/MYR reference rate
+  (`kl-usd-reference-rate`, median under 0.1%), skipped until `USDMYR`'s source names Bank Negara (Step 2).
+  **Differs from the plan**: (1) the plan's rule for the pairs that trade round the clock ("the day-after gap clearly the
+  largest, same day not larger than the day before") is what the **late** dates look like: it passes today's data. A close
+  taken at the end of day D is about 10 hours after the ECB's fix of D and 14 before that of D+1, so the check uses the mirror:
+  the day-before gap clearly the largest (at least 1.3 times the larger other) and the same-day gap at most 1.25 times the
+  day-after gap. (2) The "local session" rule (same-day gap the smallest, at most 0.9 times the smaller other) applies to nine
+  pairs, not three: INR, IDR, THB, PHP and HKD show the same fingerprint as MYR, CNY and KRW (on today's data the day-before gap
+  is 0.39 to 0.79 of the same-day gap; for EUR, JPY, AUD, SGD, GBP, BRL 0.81 to 1.15). (3) The ECB stopped its TWD rate on
+  30 Oct 2020: USD/TWD is reported as not checked (its date checks still run). Thresholds from the data: the late dates give
+  0.48 to 0.62 (round the clock) and 1.26 to 2.64 (local); the same series with every completed value moved back one weekday
+  (a simulation, `--file`) gives 1.66 to 1.77 and 0.38 to 0.79, and the same-day ÷ day-after ratio 0.81 to 1.15.
+  Today: **0 pass, 14 fail, TWD and the Bank Negara test skipped** (exit 1). The simulation: 14 pass.
+
+| Pair | same | before | after | | Pair | same | before | after |
+|---|---|---|---|---|---|---|---|---|
+| EUR/USD | 0.178 | 0.194 | 0.315 | | USD/INR | 0.269 | 0.147 | 0.391 |
+| USD/JPY | 0.236 | 0.192 | 0.397 | | USD/BRL | 0.400 | 0.459 | 0.735 |
+| USD/CNY | 0.099 | 0.037 | 0.132 | | GBP/USD | 0.197 | 0.216 | 0.346 |
+| AUD/USD | 0.271 | 0.282 | 0.477 | | USD/HKD | 0.024 | 0.011 | 0.035 |
+| USD/SGD | 0.125 | 0.113 | 0.204 | | USD/IDR | 0.428 | 0.340 | 0.542 |
+| USD/MYR | 0.247 | 0.096 | 0.351 | | USD/THB | 0.290 | 0.221 | 0.428 |
+| USD/KRW | 0.442 | 0.260 | 0.636 | | USD/PHP | 0.322 | 0.229 | 0.446 |
+
+- `tools/roll-check.py [--days 45] [--file yahoo.json]`: for BRENT, WTI, GOLD, SILVER, COPPER, NATGAS, the dated contract
+  (this window's first month to eight months ahead) whose close equals the continuous symbol's to 0.03% on each completed day
+  (New York date before today), each change of contract with its gap, the dashboard's 1D and 1W to the last completed day and
+  its week to the last Friday against the contract's own, and today's live match for information. Fails on a change in the
+  last 35 days not in the series' `rolls` (on the series or its `meta`; Step 3 adds it). Today: **6 problems** (exit 1).
+  Changes found on completed days: Brent 1 Dec (expired January → BZG27, −5.46%), WTI 23 Nov (→ CLF27, −0.68%), gold
+  30 Nov (GCZ26 → GCG27, +0.79%), silver 25 Nov (→ SIZ26, +0.05%), copper 27 Nov (→ HGZ26, +0.08%), natural gas 27 Nov
+  (→ NGF27, +11.90%); before each, no listed contract matches (the old one is gone). Week to 4 Dec: Brent −3.99% on the
+  dashboard, BZG27 +0.87%; gold +3.95%, GCG27 +3.13%; the others equal. Live at 14:40 UTC: `BZ=F` = BZH27, `HG=F` = HGH27,
+  `SI=F`, `CL=F` and `NG=F` matched no listed contract.
+
+**Step 1 (9 Dec 2026): stopped before building; the open-equals-close test does not give a clean break for most pairs.**
+Nothing in `pipeline/` changed. Yahoo's full daily bars from 2005 (open and close) were read for the 15 pairs. The plan's
+test (a bar whose open and close agree to 0.05%; the break is the first month with more than 80% of such bars):
+
+| Pair | First month > 80% | Such bars before / after | Months after above 80% | Recent months |
+|---|---|---|---|---|
+| EUR/USD, USD/JPY, USD/SGD, GBP/USD | Aug 2010 | 9–18% / 98–99% | 99–100% | all above 80% |
+| AUD/USD | Sep 2010 | 8% / 95% | 96% | all but Apr 2025 |
+| USD/HKD | Feb 2005 | 76% / 96% | 93% | (pegged: 85% even in 2005) |
+| USD/CNY | Jan 2005 | – / 85% | 73% | (managed: 93% in 2005) |
+| USD/MYR | Mar 2005 | 68% / 36% | 15% | 18–80% from Dec 2024 (Oct 2026 95%) |
+| USD/KRW | Aug 2010 | 10% / 67% | 38% | 25–83% from Nov 2025 |
+| USD/INR | Sep 2010 | 16% / 79% | 55% | |
+| USD/BRL | Apr 2012 | 9% / 83% | 66% | 68–90% in 2026 |
+| USD/TWD | Mar 2012 | 19% / 73% | 61% | |
+| USD/IDR | Aug 2010 | 13% / 65% | 45% | 19–90% in 2026 |
+| USD/THB | Aug 2010 | 15% / 86% | 70% | 59–85% in 2026 |
+| USD/PHP | Aug 2009 | 15% / 54% | 27% | 19–77% in 2026 |
+
+The ECB comparison confirms the five clean breaks to the month: for EUR, JPY, AUD, SGD and GBP the day-after gap jumps in
+August 2010 (EUR/USD July 0.38 / 0.77 / 0.37, August 0.32 / 0.38 / 0.67: same / before / after). For the other ten the ECB
+shows the dates are late (day-before gap below the same-day gap in most months) from 2011 for CNY, KRW, INR, HKD, IDR, PHP,
+from about 2013 for THB, from 2018 Q2 for MYR (2017: 0.08 / 0.17 / 0.15; 2019 Q4: 0.15 / 0.07 / 0.20), and the BRL pattern
+of a round-the-clock pair from 2011; USD/MYR is still a day late in 2025–26 (0.25 / 0.08 / 0.36) although only about half its
+bars have open and close within 0.05%. A test scaled to each month's usual daily move was tried as evidence only (not built):
+it is also not clean for MYR, KRW, PHP, IDR, HKD, TWD and THB. Ten of 15 pairs without a clean break is "most pairs", so the
+re-dating, the live bar, the kept close and the signals run were not built; the choice of rule goes back to the plan.
+
+**Step 1, second attempt (9 Dec 2026, the amended rule of Part B.1): stopped again at test (c).** The running sum of the
+daily statistic (local pairs: gap to the same day's rate less gap to the day before's; round the clock: day after less day
+before; ECB rates crossed through the dollar, USD/TWD against FRED's H.10 `DEXTAUS`) has its lowest point on 3 Aug 2010
+(EUR, SGD, GBP, HKD, IDR, PHP, TWD), 5 Aug (AUD), 6 Aug (JPY), 9 Aug (KRW, INR), 17 Aug (BRL), 15 Oct 2010 (CNY), 9 Nov 2010
+(THB) and 14 May 2018 (MYR). Tests (a) and (b) hold for 14 pairs; USD/CNY's yearly sums before its break are +1.2 (2005),
+−3.6, −7.4, −11.3, +0.0 (2009): the two non-negative years are its pegged years (to July 2005, and July 2008 to June 2010).
+Test (c) fails at the month for AUD/USD: its lowest point is in August 2010, the open-and-close month in September (77% of
+August's bars agree, under the 80% line; by the day its bars change on 3 Aug, two days before the lowest point). For EUR, JPY,
+SGD and GBP both are August (bars change on 4 Aug; lowest points 3 to 6 Aug), but re-dating "from the first day of the
+following month" would start on 1 Sep 2010 and leave their late August bars as they are. Nothing was built.
