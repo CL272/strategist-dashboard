@@ -141,11 +141,9 @@ function check(file, opts = {}) {
       const noneSet = new Set(B.none || []);
       for (const [key, b] of Object.entries(Fc.blocks)) for (const id of b.explain || []) if (!named.has(id) && !noneSet.has(id)) { const r = R[id];
         W(`${b.name}: nothing on ${r.label} (${r.w_txt} on the week${r.z != null ? `, ${r.z}σ` : ''}${r.big_day ? `; ${r.big_day.day} ${r.big_day.chg > 0 ? '+' : ''}${r.big_day.chg}, ${r.big_day.times_usual}× a usual day` : ''}): explain it in a line, or list it under "none"`); }
-      // a futures row whose weekly figure spans a contract roll must be said so (rule 9), in words: the note and the line
-      const roll = (Fc.rolls || []).filter(x => !x.error), said = /\broll(ed|s)?\b|\bcontracts?\b/i.test((B.notes || []).join(' '));
-      if (roll.length && !said) F(`the 1W figure for ${roll.map(x => `${x.id} (page ${x.table_pct > 0 ? '+' : ''}${x.table_pct}%, like for like ${x.like_for_like_pct > 0 ? '+' : ''}${x.like_for_like_pct}%)`).join(' and ')} spans a futures contract roll: say so in the note (rule 9)`);
-      for (const x of roll) if (named.has(x.id) && Math.sign(x.like_for_like_pct) !== Math.sign(x.table_pct)) W(`${x.id} moved ${x.like_for_like_pct > 0 ? 'up' : 'down'} like for like but the page's 1W figure is ${x.table_pct > 0 ? 'up' : 'down'}: the line must explain the like-for-like move`);
-      for (const x of (Fc.rolls || []).filter(x => x.error)) W(`${x.id}: ${x.error}`);
+      // a futures row whose week the page shows like for like (Design plan 13, Step 4: one contract, tagged "roll" on the page): a line
+      // that names it must explain the like-for-like move when the quoted front-month figure points the other way
+      for (const x of Fc.rolls || []) if (!x.error && named.has(x.id) && Math.sign(x.like_for_like_pct) !== Math.sign(x.quoted_pct ?? x.table_pct)) W(`${x.id} moved ${x.like_for_like_pct > 0 ? 'up' : 'down'} like for like (the page's 1W) but front month to front month, as quoted, it is ${(x.quoted_pct ?? x.table_pct) > 0 ? 'up' : 'down'}: the line must explain the like-for-like move`);
       for (const id of B.none || []) if (!Object.values(Fc.blocks).some(b => b.shown.includes(id))) W(`none: ${id} is not shown on the page, so its "no driver found" line is hidden`);
     }
   }

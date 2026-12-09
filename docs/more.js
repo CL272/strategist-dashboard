@@ -321,14 +321,14 @@ function renderGoldReal(c) {
   drawPair(c, { name: 'Gold, USD/oz', data: pts(S.GOLD, state.from, state.to) }, { name: 'US 10Y real yield (TIPS), %', data: pts(S.REAL10Y, state.from, state.to) },
     { fmtA: v => fmtNum(v, 0), fmtB: v => fmtNum(v, 2) + '%', axisA: v => fmtNum(v, 0), axisB: v => fmtNum(v, 1) + '%' });
   const r = typeof corrW === 'function' ? corrW(S.GOLD, S.REAL10Y, state.from, state.to) : null;
-  setNote(c, `For years gold moved against the real yield (what bonds pay after inflation): the lower it, the cheaper it is to hold a metal that pays nothing. Central-bank buying has weakened that link since 2022.${r != null ? ` Correlation of weekly changes over this range: ${r >= 0 ? '+' : '−'}${fmtNum(Math.abs(r), 2)}.` : ''}`);
+  setNote(c, `For years gold moved against the real yield (what bonds pay after inflation): the lower it, the cheaper it is to hold a metal that pays nothing. Central-bank buying has weakened that link since 2022.${r != null ? ` Correlation of weekly changes over this range: ${r >= 0 ? '+' : '−'}${fmtNum(Math.abs(r), 2)}.` : ''}${futLineNote(['GOLD'])}`);
   setSource(c, 'Yahoo Finance (GC=F); FRED (DFII10)');
 }
 function renderGoldDxy(c) {
   if (!has('GOLD', 'DXY')) return setEmpty(c, 'Waiting for data.');
   drawPair(c, { name: 'Gold, USD/oz', data: pts(S.GOLD, state.from, state.to) }, { name: 'US dollar index', data: pts(S.DXY, state.from, state.to) },
     { fmtA: v => fmtNum(v, 0), fmtB: v => fmtNum(v, 1), axisA: v => fmtNum(v, 0), axisB: v => fmtNum(v, 0) });
-  setNote(c, 'Gold is priced in dollars, so a weaker dollar usually lifts it.');
+  setNote(c, `Gold is priced in dollars, so a weaker dollar usually lifts it.${futLineNote(['GOLD'])}`);
   setSource(c, 'Yahoo Finance');
 }
 function renderGoldCcy(c) {
@@ -336,7 +336,7 @@ function renderGoldCcy(c) {
   const L = [['USD', 'Gold in US dollars'], ['MYR', 'Gold in ringgit'], ['SGD', 'Gold in Singapore dollars']].map(([ccy, n]) => ({ name: n, data: rebase(inCcy('GOLD', ccy), state.from, state.to) })).filter(x => x.data.length);
   drawLines(c, L, { fmt: v => fmtNum(v, 1), axisFmt: v => fmtNum(v, 0), hlines: [{ y: 100 }] });
   const r = id => { const s2 = inCcy('GOLD', id), a = asOf(s2, state.to), b = asOf(s2, state.from); return a && b ? pctF1((a.v / b.v - 1) * 100) : '–'; };
-  setNote(c, `Over this range: ${r('USD')} in US dollars, ${r('MYR')} in ringgit, ${r('SGD')} in Singapore dollars. For a Malaysian client the ringgit line is the one that counts.`);
+  setNote(c, `Over this range: ${r('USD')} in US dollars, ${r('MYR')} in ringgit, ${r('SGD')} in Singapore dollars. For a Malaysian client the ringgit line is the one that counts.${futLineNote(['GOLD'])}`);
   setSource(c, 'Yahoo Finance; converted at daily FX');
 }
 function renderGoldRatio(c) {

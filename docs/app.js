@@ -1050,17 +1050,76 @@ function inCcy(id, target) {   // equity series expressed in target currency ('l
   convCache.set(key, out); return out;
 }
 function ma(s, i, n) { if (i < n - 1) return null; let x = 0; for (let k = i - n + 1; k <= i; k++) x += s.v[k]; return x / n; }
-// z-score of the latest h-week change vs the previous 5 years of h-week changes
+// ------------------------------------------------------------------ Design plan 13, Step 4: futures rows, one contract at a time
+// The six rows below are front-month futures (Yahoo's continuous symbols), which jump on the day the front contract changes.
+// The pipeline (pipeline/futures.py) adds each a companion, `ID_C`: the current front contract's own daily closes, and records
+// every change of contract it sees on the row (`rolls`, from late November 2026), and keeps each front contract's own closes
+// for good (archive/futures_closes.csv; the row's `fronts` carries the earlier fronts of the last 120 days). A change over
+// three months or less is worked out on the contract that was the front at the window's end (the `to` of the last recorded
+// change on or before that day): the companion if it is the current front, else that earlier front's kept closes; one
+// contract, like for like, so a past week's figure never changes when the contract changes later. Windows ending before the
+// first recorded change (their front was gone before it could be kept), longer windows and charts stay front month as quoted.
+// futWin gives both figures; futTag the "roll" tag.
+const FUT_ROWS = ['BRENT', 'WTI', 'GOLD', 'SILVER', 'COPPER', 'NATGAS'], FUT_LFL_DAYS = 93, FUT_TAG_MIN = 0.1;
+function futComp(id, ccy) {
+  const c = FUT_ROWS.includes(id) && S[id + '_C']; if (!c || !c.t || !c.t.length) return null;
+  return ccy && ccy !== 'local' && ccy !== 'USD' ? inCcy(id + '_C', ccy) : c;
+}
+function futRolls(id, t0, t1) {   // the recorded changes of contract after t0, up to t1
+  return ((S[id] && S[id].rolls) || []).filter(r => { const t = Date.parse(r.date + 'T00:00:00Z'); return t > t0 && t <= t1; });
+}
+function futFrontAt(id, t) {   // the contract that was the front on day t: the `to` of the last recorded change on or before it
+  let c = null; for (const r of (S[id] && S[id].rolls) || []) if (Date.parse(r.date + 'T00:00:00Z') <= t) c = r.to; return c;
+}
+function futContract(id, contract, ccy) {   // that contract's own closes: the companion, or an earlier front's kept closes
+  const C = S[id + '_C']; if (C && C.contract === contract) return { s: futComp(id, ccy), delivery: C.delivery };
+  const f = ((S[id] && S[id].fronts) || []).find(x => x.contract === contract); if (!f || !f.dates || !f.dates.length) return null;
+  const key = id + '_F_' + contract.split('.')[0];
+  if (!S[key]) { S[key] = { id: key, label: `${S[id].label}, ${f.delivery} contract`, group: 'Commodities · contracts', kind: 'price', unit: S[id].unit, aux: true,
+    source: `Yahoo Finance (${contract}), kept by the dashboard`, t: f.dates.map(d => Date.parse(d + 'T00:00:00Z')), v: f.closes }; LOCAL_CCY[key] = LOCAL_CCY[id]; }
+  return { s: ccy && ccy !== 'local' && ccy !== 'USD' ? inCcy(key, ccy) : S[key], delivery: f.delivery };
+}
+function futWin(id, s, b, a, ccy) {   // the change from point b to point a of series s (the row, maybe converted): shown and quoted
+  const q = chg(s, b.v, a.v), r = { v: q, q, lfl: false, rolls: FUT_ROWS.includes(id) ? futRolls(id, b.t, a.t) : [], long: a.t - b.t > FUT_LFL_DAYS * DAY };
+  const k = r.long || !FUT_ROWS.includes(id) ? null : futFrontAt(id, a.t), x = k && futContract(id, k, ccy), c = x && x.s; if (!c) return r;
+  const c1 = asOf(c, a.t), c0 = asOf(c, b.t);
+  if (!c1 || !c0 || c1.t !== a.t || c0.t !== b.t || Math.abs(c1.v / a.v - 1) > 5e-4) return r;   // both days on that contract, and it is the row's that day
+  return { ...r, v: chg(c, c0.v, c1.v), lfl: true, contract: k, delivery: x.delivery };
+}
+const futPct = v => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), 1)}%`;
+const futWhen = rs => rs.length ? `the contract changed on ${rs.map(x => dShort(Date.parse(x.date + 'T00:00:00Z'))).join(' and ')}` : '';
+function futNote(id, r) {   // the hover text, or '' when the figure is the quoted one and the window holds no recorded change
+  if (!r) return '';
+  if (r.lfl && Math.abs(r.v - r.q) > FUT_TAG_MIN) return `Like for like, the ${r.delivery} contract (${r.contract.split('.')[0]}): ${futPct(r.v)}. As quoted, front month to front month: ${futPct(r.q)}` + (r.rolls.length ? `; ${futWhen(r.rolls)}.` : '.');
+  if (r.rolls.length) return `Front month as quoted; ${r.rolls.length === 1 ? 'one recorded change' : r.rolls.length + ' recorded changes'} of contract in the window (${futWhen(r.rolls).replace('the contract changed on ', '')}).`;
+  return '';
+}
+function futLineNote(ids) {   // one sentence for a card that draws futures rows as lines: front month, and the last recorded change
+  const ok = ids.filter(id => FUT_ROWS.includes(id) && has(id)), many = ok.length > 1;
+  const parts = ok.map(id => { const r = (S[id].rolls || []).slice(-1)[0];
+    return r ? `${many ? S[id].label + ' ' : ''}${dShort(Date.parse(r.date + 'T00:00:00Z'))} (${futPct(r.gap)})` : null; }).filter(Boolean);
+  if (!parts.length) return '';
+  return many ? ` The futures lines are front-month contracts as quoted, which jump when the contract changes; the last recorded changes: ${parts.join(', ')} (the new contract against the old the day before).`
+    : ` The line is the front-month contract as quoted; the last recorded change of contract was on ${parts[0]}, the new contract against the old the day before.`;
+}
+function futTag(id, r) {   // the "roll" tag beside a row's name, when the figure shown is not the quoted one
+  return r && r.lfl && Math.abs(r.v - r.q) > FUT_TAG_MIN ? el('span', { class: 'wb2-day roll', text: 'roll', title: futNote(id, r) }) : null;
+}
+// z-score of the latest h-week change vs the previous 5 years of h-week changes (futures rows: the latest like for like, and the
+// weeks holding a recorded change of contract left out of the history)
 function moveZ(id, h) {
   const s = S[id], W = sampled(id, 'W');
   const k = upperIdx(W.t, state.to) - 1; if (k < h + 110) return null;
   const f = s.kind === 'price' ? (a, b) => Math.log(b / a) : (a, b) => b - a;
-  const now = f(W.v[k - h], W.v[k]);
-  const hist = []; for (let j = Math.max(h, k - 260); j < k; j++) hist.push(f(W.v[j - h], W.v[j]));
+  let now = f(W.v[k - h], W.v[k]);
+  const fut = FUT_ROWS.includes(id) ? id : null;
+  let roll = null;
+  if (fut) { const a = asOf(s, W.t[k]), b = asOf(s, W.t[k - h]), r = a && b && b.t < a.t ? futWin(id, s, b, a) : null; if (r && r.lfl) { now = Math.log(1 + r.v / 100); roll = r; } }
+  const hist = []; for (let j = Math.max(h, k - 260); j < k; j++) { if (fut && futRolls(id, W.t[j - h], W.t[j]).length) continue; hist.push(f(W.v[j - h], W.v[j])); }
   const m = hist.reduce((a, b) => a + b, 0) / hist.length, sd = Math.sqrt(hist.reduce((a, b) => a + (b - m) ** 2, 0) / (hist.length - 1));
   if (!(sd > 0)) return null;
   const disp = s.kind === 'price' ? (Math.exp(now) - 1) * 100 : s.kind === 'yield' ? now * 100 : now;
-  return { id, z: (now - m) / sd, chg: disp, t: W.t[k] };
+  return { id, z: (now - m) / sd, chg: disp, t: W.t[k], roll };
 }
 // Design plan 13, Step 2: the markets the dashboard lists (Performance, search's markets, unusual moves): Yahoo's series, plus
 // those from other publishers named here; a series marked `aux` (USDMYR_YH: Bank Negara's fallback and a health check) is never one
@@ -1102,13 +1161,13 @@ function renderMoved(c) {   // Design plan 2: six rows (name, change, σ, a two-
   const show = c.mvAll ? list : list.slice(0, 6);
   b.append(el('ul', { class: 'rows mv' }, ...show.map(r => { const s = S[r.id], up = r.z >= 0;
     return el('li', { title: `${s.label}: ${fmtMove(s, r.chg)} over ${h === 1 ? 'the week' : '4 weeks'} to ${nice(r.t)}, ${zf(r.z)}σ against its own 5-year history` },
-      el('span', { class: 't', text: s.label }), el('span', { class: 'n ' + (r.chg >= 0 ? 'up' : 'dn'), text: fmtMove(s, r.chg) }),
+      el('span', { class: 't' }, s.label, ...(futTag(r.id, r.roll) ? [' ', futTag(r.id, r.roll)] : [])), el('span', { class: 'n ' + (r.chg >= 0 ? 'up' : 'dn'), text: fmtMove(s, r.chg) }),
       el('span', { class: 'm', text: zf(r.z).replace(/(\.\d)\d$/, '$1') + 'σ' }),
       el('span', { class: 'sig-bar' }, el('i', { class: up ? 'up' : 'dn', style: `width:${Math.min(50, Math.abs(r.z) / 8 * 50).toFixed(0)}%` }))); })));
   b.append(el('div', { class: 'card-foot' }, el('span', { text: `σ = size against that asset’s own 5 years of ${h === 1 ? 'weekly' : '4-week'} moves` }),
     list.length > 6 ? el('a', { href: '#', text: c.mvAll ? 'Fewer ↑' : `All ${list.length} →`, onclick: e => { e.preventDefault(); c.mvAll = !c.mvAll; c.render(); } }) : ''));
   c.csv = [['Asset', 'Change', 'z-score'], ...list.map(r => [S[r.id].label, r.chg.toFixed(2), r.z.toFixed(2)])];
-  setNote(c, '');
+  setNote(c, 'The largest moves against each asset’s own history. For the commodity futures the move is one contract, like for like (a “roll” tag when that differs from the front month as quoted), and weeks holding a recorded change of contract are left out of their history (recorded since late November 2026; earlier ones cannot be identified and stay).');
 }
 function renderFragile(c) {   // Design plan 2: the gauges only; the composite figure lives in the tile
   const rows = stressRows();
@@ -1158,11 +1217,14 @@ function renderWhere(c) {
         el('td', { text: s0.label + (s !== s0 ? ` (${tgt})` : '') }),
         el('td', { text: s0.kind === 'yield' ? fmtNum(a.v, 2) + '%' : fmtVal(s0, a.v) }));
       const row = [g, s0.label, a.v];
-      cols.forEach(([k, fn], j) => {
-        const bb = asOf(s, fn(a.t)), v = bb ? chg(s, bb.v, a.v) : null;
-        tr.append(moveCell(s, v, scale[s.kind][j], a.v));
-        row.push(v == null ? '' : v.toFixed(2));
+      const tags = [];
+      cols.forEach(([k, fn], j) => {   // Design plan 13: futures rows like for like up to three months (futWin)
+        const bb = asOf(s, fn(a.t)), f = bb && bb.t < a.t && FUT_ROWS.includes(id) ? futWin(id, s, bb, a, tgt) : null, v = f ? f.v : bb ? chg(s, bb.v, a.v) : null;
+        const td = moveCell(s, v, scale[s.kind][j], a.v), n = futNote(id, f); if (n) td.title = `${k}: ${n}`;
+        if (futTag(id, f)) tags.push(`${k}: ${n}`);
+        tr.append(td); row.push(v == null ? '' : v.toFixed(2));
       });
+      if (tags.length) tr.firstChild.append(' ', el('span', { class: 'wb2-day roll', text: 'roll', title: tags.join('\n') }));
       let d200 = null;
       if (s.kind === 'price') { const m = ma(s, a.i, 200); if (m) d200 = (a.v / m - 1) * 100; }
       tr.append(el('td', { class: 'num ' + (d200 == null ? '' : d200 >= 0 ? 'up' : 'dn'), text: d200 == null ? '–' : (d200 >= 0 ? '▲ ' : '▼ ') + sign(d200) + fmtNum(Math.abs(d200), 1) + '%' }));
@@ -4439,10 +4501,11 @@ function perfRows() {
   return ids.filter(id => has(id)).map(id => {
     const s = mktSeries(id), a = asOf(s, state.to);
     if (!a) return null;
-    const r = { id, s, last: a.v, t: a.t };
+    const r = { id, s, last: a.v, t: a.t, fut: {} };
     for (const [k, fn] of PERIODS) {
-      const b = k === '1D' ? (a.i > 0 ? { v: s.v[a.i - 1] } : null) : asOf(s, fn(a.t));
-      r[k] = b ? chg(s, b.v, a.v) : null;
+      const b = k === '1D' ? (a.i > 0 ? { v: s.v[a.i - 1], t: s.t[a.i - 1] } : null) : asOf(s, fn(a.t));
+      if (b && FUT_ROWS.includes(id) && b.t < a.t) { const f = futWin(id, s, b, a, state.mktCcy); r[k] = f.v; r.fut[k] = f; }   // Design plan 13: 1D to 3M like for like
+      else r[k] = b ? chg(s, b.v, a.v) : null;
     }
     return r;
   }).filter(Boolean);
@@ -4481,6 +4544,10 @@ const PERF_OPT_KEY = 'sd-perf-cols-v1';
 state.perfExtra = (() => { try { return new Set(JSON.parse(localStorage.getItem(PERF_OPT_KEY) || '[]')); } catch (e) { return new Set(); } })();
 function perfCols() { return ['1D', '1W', '1M', '3M', 'YTD', '1Y', 'Range'].filter(k => !['3M', 'Range'].includes(k) || state.perfExtra.has(k)); }
 // a cell that colours the number and fills the background only for a big move (beyond `big`)
+function perfRollTag(r, cols) {   // Design plan 13: one "roll" tag beside the name when any column shown differs from the quoted figure
+  const ks = cols.filter(k => futTag(r.id, r.fut[k])); if (!ks.length) return [];
+  const tg = futTag(r.id, r.fut[ks[0]]); tg.title = ks.map(k => `${k}: ${futNote(r.id, r.fut[k])}`).join('\n'); return [' ', tg];
+}
 function moveCell(s, v, big, last) {
   if (v == null) return el('td', { class: 'num', text: '–' });
   const mag = Math.abs(s.kind === 'level' ? v / Math.max(1e-9, Math.abs(last)) * 100 : v);
@@ -4526,10 +4593,10 @@ function renderPerfTable() {
     const on = state.mktSel.includes(r.id);
     const pin = el('button', { type: 'button', class: 'pin' + (on ? ' on' : ''), title: on ? 'Remove from the chart' : 'Add to the chart above', 'aria-pressed': String(on),
       style: on ? `--pc:${col(state.selSlot[r.id])}` : '', onclick: () => { toggleSel(r.id, !on); renderPerfTable(); } }, on ? '●' : '+');
-    const tr = el('tr', { class: 'row' + (on ? ' pinned' : ''), title: `${r.s.source} · last ${nice(r.t)}` },
-      el('td', { class: 'name' }, el('span', { class: 'name-in' }, pin, el('span', { text: r.s.label }))),
+    const tr = el('tr', { class: 'row' + (on ? ' pinned' : ''), title: `${r.s.source} · last ${nice(r.t)}${r.id === 'IRONORE' ? ' · front month as quoted; changes of contract cannot be checked for this series' : ''}` },
+      el('td', { class: 'name' }, el('span', { class: 'name-in' }, pin, el('span', { text: r.s.label }), ...perfRollTag(r, cols))),
       el('td', { class: 'num', text: r.s.kind === 'yield' ? fmtNum(r.last, 2) + '%' : fmtVal(r.s, r.last) }));
-    for (const k of cols) tr.append(moveCell(r.s, r[k], big[k + r.s.kind], r.last));
+    for (const k of cols) { const td = moveCell(r.s, r[k], big[k + r.s.kind], r.last), n = futNote(r.id, r.fut[k]); if (n) td.title = `${k}: ${n}`; tr.append(td); }
     tr.append(el('td', { class: 'trend' }, sparkSVG(r.s, addMonths(r.t, -3), r.t) || ''));
     tb.append(tr);
   }
@@ -4908,7 +4975,7 @@ function renderCmRebased(c) {
   const list = ids.map(id => { const p = pts(inCcy(id, state.cmCcy), state.from, state.to), b = p.length ? p[0][1] : null;
     return { name: S[id].label, data: b ? p.map(([t, v]) => [t, v / b * 100]) : [], color: col(CM_IDS.indexOf(id)) }; }).filter(x => x.data.length);
   drawLines(c, list, { fmt: v => fmtNum(v, 1), axisFmt: v => fmtNum(v, 0), endLabels: false });
-  setNote(c, `Each series = 100 at the start of the range, ${state.cmCcy === 'USD' ? 'in US dollars' : `converted to ${state.cmCcy} at daily FX`}. Palm oil is a monthly average. BDRY is an ETF of dry-bulk freight futures, a shipping-rate proxy.`);
+  setNote(c, `Each series = 100 at the start of the range, ${state.cmCcy === 'USD' ? 'in US dollars' : `converted to ${state.cmCcy} at daily FX`}. Palm oil is a monthly average. BDRY is an ETF of dry-bulk freight futures, a shipping-rate proxy.${futLineNote(ids)} Iron ore is the front month as quoted; its changes of contract cannot be checked.`);
   setSource(c, 'Yahoo Finance futures (Brent, WTI, US gas, gold, copper, SGX iron ore) and BDRY ETF; IMF palm oil via FRED');
 }
 function corrW(A, B, from, to) {   // correlation of weekly % changes over the range
@@ -4934,15 +5001,18 @@ function renderCmIron(c) {
   drawPair(c, { name: 'Iron ore (USD/t)', data: pts(S.IRONORE, state.from, state.to) }, { name: 'AUD/USD', data: pts(S.AUDUSD, state.from, state.to) },
     { fmtA: v => fmtNum(v, 1), fmtB: v => fmtNum(v, 4), axisA: v => fmtNum(v, 0), axisB: v => fmtNum(v, 2) });
   const r = corrW(S.IRONORE, S.AUDUSD, state.from, state.to);
-  setNote(c, `Iron ore is Australia's largest export, so the Aussie dollar tends to follow it.${r != null ? ` Correlation of weekly changes over this range: ${r >= 0 ? '+' : '−'}${fmtNum(Math.abs(r), 2)}.` : ''} SGX 62% Fe futures.`);
+  setNote(c, `Iron ore is Australia's largest export, so the Aussie dollar tends to follow it.${r != null ? ` Correlation of weekly changes over this range: ${r >= 0 ? '+' : '−'}${fmtNum(Math.abs(r), 2)}.` : ''} SGX 62% Fe futures, front month as quoted; changes of contract cannot be checked for this series.`);
   setSource(c, 'Yahoo Finance (TIO=F, AUDUSD=X)');
 }
 function renderCmTable(c) {
   const b = htmlBody(c), ccy = state.cmCcy;
   const yStart = t => Date.UTC(new Date(t).getUTCFullYear(), 0, 1) - 1;
   const P = [['1W', t => t - 7 * DAY], ['1M', t => addMonths(t, -1)], ['3M', t => addMonths(t, -3)], ['YTD', yStart], ['1Y', t => addMonths(t, -12)]];
-  const rows = CM_TABLE.filter(id => has(id)).map(id => { const s = inCcy(id, ccy), a = asOf(S[id], state.to);
-    return { id, last: a, r: P.map(([, f]) => cmRet(s, f)) }; });
+  const rows = CM_TABLE.filter(id => has(id)).map(id => { const s = inCcy(id, ccy), a = asOf(S[id], state.to), fut = [];
+    return { id, last: a, fut, r: P.map(([, f], i) => {   // Design plan 13: futures rows like for like for 1W, 1M and 3M (futWin)
+      const v = cmRet(s, f), a1 = asOf(s, state.to), b1 = a1 && asOf(s, f(a1.t));
+      if (v == null || !FUT_ROWS.includes(id) || !b1 || b1.t >= a1.t) return v;
+      const w = futWin(id, s, b1, a1, ccy); fut[i] = w; return w.v; }) }; });
   if (S.MY_PLANT) { const a = asOf(S.MY_PLANT, state.to); rows.push({ id: 'MY_PLANT', last: a, r: P.map(([, f]) => cmRet(inCcy('MY_PLANT', ccy), f)) }); }
   const heads = ['Commodity', 'Last', 'Unit', 'As of', ...P.map(p => p[0])];
   const tbl = el('table', { class: 'perf watch' }), pos = tok('--pos'), neg = tok('--neg');
@@ -4951,9 +5021,13 @@ function renderCmTable(c) {
   tbl.append(el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { text: h, class: i === 0 || i === 2 ? 'l' : '' })))));
   const tb = el('tbody');
   for (const r of rows) { const s = S[r.id];
-    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: r.id === 'MY_PLANT' ? 'Malaysia planters (basket)' : s.label }), el('td', { text: r.last ? fmtNum(r.last.v, autoDec(r.last.v)) : '–' }),
+    const tags = (r.fut || []).map((f, i) => futTag(r.id, f) ? `${P[i][0]}: ${futNote(r.id, f)}` : null).filter(Boolean);
+    const name = el('td', { class: 'l', text: r.id === 'MY_PLANT' ? 'Malaysia planters (basket)' : s.label });
+    if (tags.length) name.append(' ', el('span', { class: 'wb2-day roll', text: 'roll', title: tags.join('\n') }));
+    else if (r.id === 'IRONORE') name.title = 'Front month as quoted; changes of contract cannot be checked for this series';
+    tb.append(el('tr', { class: 'row' }, name, el('td', { text: r.last ? fmtNum(r.last.v, autoDec(r.last.v)) : '–' }),
       el('td', { class: 'l muted', text: r.id === 'MY_PLANT' ? 'index, MYR' : s.unit }), el('td', { class: 'muted', text: r.last ? dShort(r.last.t) : '–' }),
-      ...r.r.map((v, i) => el('td', { class: 'heat', style: heat(v, SC[i]), text: pc(v) })))); }
+      ...r.r.map((v, i) => el('td', { class: 'heat', style: heat(v, SC[i]), text: pc(v), title: (r.fut && futNote(r.id, r.fut[i])) || '' })))); }
   tbl.append(tb); b.append(el('div', { class: 'table-wrap' }, tbl));
   c.csv = [heads, ...rows.map(r => [S[r.id].label, r.last ? r.last.v : '', S[r.id].unit, r.last ? new Date(r.last.t).toISOString().slice(0, 10) : '', ...r.r.map(v => v == null ? '' : v.toFixed(2))])];
   setNote(c, `Returns ${ccy === 'USD' ? 'in US dollars' : `in ${ccy}`} (the plantation basket starts in ringgit); prices in their own units. Palm oil is monthly, so 1W is blank or stale.`);
@@ -5951,11 +6025,14 @@ function wkSer(id) {
   const out = t.length > s.t.length ? { ...s, t, v, source: s.source + '; latest days from the US Treasury’s par yield curve' } : s;
   wkSerCache.set(key, out); return out;
 }
-function wkChange(id, end) {
+function wkChange(id, end) {   // Design plan 13, Step 4: w is a futures row's week like for like (futWin), wq as quoted; YTD stays quoted
   const s = wkSer(id), a = asOf(s, end); if (!a) return null;
   const b = asOf(s, end - 7 * DAY), y = asOf(s, Date.UTC(new Date(end).getUTCFullYear() - 1, 11, 31));
-  return { s, a, w: b && b.t < a.t ? chg(s, b.v, a.v) : null, ytd: y ? chg(s, y.v, a.v) : null, late: a.t < end - DAY / 2 ? a.t : null };
+  const f = b && b.t < a.t ? futWin(id, s, b, a) : null, fy = y && FUT_ROWS.includes(id) ? futRolls(id, y.t, a.t) : [];
+  return { s, a, w: f ? f.v : null, wq: f ? f.q : null, roll: f && f.lfl ? { contract: f.contract, delivery: f.delivery, changes: f.rolls.map(x => x.date) } : null, fut: f,
+    ytd: y ? chg(s, y.v, a.v) : null, ytdNote: fy.length ? futNote(id, { rolls: fy }) : '', late: a.t < end - DAY / 2 ? a.t : null };
 }
+const wkRollTxt = r => r.fut && futTag(r.s.id || '', r.fut) ? ` (one contract, ${r.fut.delivery}; ${futPct(r.fut.q)} as quoted)` : '';   // Copy as text
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function wkRow(id, end) {   // one scoreboard row: the figures from data; a faint tint on a 2σ week; the day of the figure when it is not the Friday's
   const r = wkChange(id, end); if (!r) return null;
@@ -5963,8 +6040,9 @@ function wkRow(id, end) {   // one scoreboard row: the figures from data; a fain
   const last = r.s.kind === 'yield' ? fmtNum(r.a.v, 2) + '%' : fmtVal(r.s, r.a.v);
   const name = el('td', { text: wkLab(id) });
   if (r.late) name.append(' ', el('span', { class: 'wb2-day', text: WD[new Date(r.late).getUTCDay()], title: `Latest figure: ${nice(r.late)} (the Friday's is not published yet)` }));
+  const tag = futTag(id, r.fut); if (tag) name.append(' ', tag);
   const tr = el('tr', { class: 'row', title: `${r.s.label}${z ? ` · 1W move ${zf(z.z)}σ vs its 5-year history` : ''}` }, name, el('td', { text: last }),
-    el('td', { class: `${cls(r.w)}${big ? ' big' : ''}`, text: r.w == null ? '–' : fmtChg(r.s, r.w) }), el('td', { class: cls(r.ytd), text: r.ytd == null ? '–' : fmtChg(r.s, r.ytd) }),
+    el('td', { class: `${cls(r.w)}${big ? ' big' : ''}`, text: r.w == null ? '–' : fmtChg(r.s, r.w), title: futNote(id, r.fut) }), el('td', { class: cls(r.ytd), text: r.ytd == null ? '–' : fmtChg(r.s, r.ytd), title: r.ytdNote || '' }),
     el('td', {}, sparkSVG(r.s, addMonths(end, -3), end) || ''));
   return { tr, r, last, z };
 }
@@ -6096,7 +6174,7 @@ function renderWhy(end) {
   for (const [g, key, anchor] of WK_BLOCKS) {
     const ids = (WK_ROWS.find(x => x[0] === g) || [])[1] || [], pick = wkPick(ids, anchor); if (!pick.length) continue;
     const tb = el('tbody'); txt.push(g.toUpperCase());
-    for (const id of pick) { const x = wkRow(id, end); if (!x) continue; tb.append(x.tr); txt.push(`  ${wkLab(id)}: ${x.last}, ${x.r.w == null ? '–' : fmtChg(x.r.s, x.r.w)} on the week`); }
+    for (const id of pick) { const x = wkRow(id, end); if (!x) continue; tb.append(x.tr); txt.push(`  ${wkLab(id)}: ${x.last}, ${x.r.w == null ? '–' : fmtChg(x.r.s, x.r.w)} on the week${wkRollTxt(x.r)}`); }
     const tbl = el('table', { class: 'perf' }, el('thead', {}, el('tr', {}, ...[g, 'Last', '1W', 'YTD', '3M'].map(h => el('th', { text: h })))), tb);
     left.append(tbl); const d = wkDrivers(B, key, ids, txt, g); if (d) right.append(d); txt.push('');
   }
@@ -6181,7 +6259,7 @@ function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-b
     for (const id of ok) {
       const x = wkRow(id, end); if (!x) continue;
       tb.append(x.tr);
-      txt.push(`  ${wkLab(id)}: ${x.last}, ${x.r.w == null ? '–' : fmtChg(x.r.s, x.r.w)}, ${x.r.ytd == null ? '–' : fmtChg(x.r.s, x.r.ytd)} YTD`);
+      txt.push(`  ${wkLab(id)}: ${x.last}, ${x.r.w == null ? '–' : fmtChg(x.r.s, x.r.w)}${wkRollTxt(x.r)}, ${x.r.ytd == null ? '–' : fmtChg(x.r.s, x.r.ytd)} YTD`);
     }
   }
   tbl.append(tb);
@@ -6204,7 +6282,7 @@ function renderWeekly() {   // Design plan 2, Step 2 (reference: design/weekly-b
   const mv = movers(1).slice(0, 5); state.to = keep;
   if (mv.length) {
     right.append(el('h3', { text: 'Most unusual moves' }), el('ul', { class: 'rows mv' }, ...mv.map(r => { const s = S[r.id];
-      return el('li', {}, el('span', { class: 't', text: s.label }), el('span', { class: 'n ' + (r.chg >= 0 ? 'up' : 'dn'), text: fmtMove(s, r.chg) }),
+      return el('li', {}, el('span', { class: 't' }, s.label, ...(futTag(r.id, r.roll) ? [' ', futTag(r.id, r.roll)] : [])), el('span', { class: 'n ' + (r.chg >= 0 ? 'up' : 'dn'), text: fmtMove(s, r.chg) }),
         el('span', { class: 'm', text: zf(r.z).replace(/(\.\d)\d$/, '$1') + 'σ' }),
         el('span', { class: 'sig-bar' }, el('i', { class: r.z >= 0 ? 'up' : 'dn', style: `width:${Math.min(50, Math.abs(r.z) / 8 * 50).toFixed(0)}%` }))); })));
     txt.push('MOST UNUSUAL MOVES (vs 5-year weekly norm)', ...mv.map(r => `  ${S[r.id].label} ${fmtMove(S[r.id], r.chg)} (${zf(r.z)}σ)`), '');

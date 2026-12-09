@@ -59,8 +59,9 @@ What that did to figures on the site:
   run), as February later that morning, and as March again at 13:30. The dashboard's Brent level moved $2.40 between
   readings with no trade behind it.
 - **Where the fault shows**: the Weekly brief and its Scoreboard, Markets → Performance (every short column), Markets →
-  Commodities (scorecard), "What moved" and "Most unusual moves" (a contract change ranks as an unusual move: natural gas
-  on 27 Nov), and the oil-curve card, which picks its front contract by matching live quotes (it matched March on 9 Dec).
+  Commodities (scorecard), "What moved" and "Most unusual moves" (their weekly figures carry the gap: natural gas read +2.3% for a
+  week its contract fell 6.9%; *corrected 9 Dec: on the weekly measure that week did not rank as unusual*), and the
+  oil-curve card, which picks its front contract by matching live quotes (it matched March on 9 Dec).
 - **Signals**: `signals.py` reads Brent (7 mentions), copper (11), gold (9) and silver (1), on its month-end grid. Monthly
   levels and 3- to 12-month changes carry the gaps too, as every published front-month series does.
 - **What data exists.** While a contract is listed, Yahoo gives about two years of its daily closes (503 days). **Expired
@@ -531,4 +532,140 @@ Thin evidence: its own ten events unchanged, three of ten followed by a higher U
 49.6% to 50.4%, the edge from 19.6 to 20.4 points across the 20-point line), so the build stopped and the owner was asked. Answer:
 publish. Reviewed by Fable before the push: `bnm_fx.py`, the changes to `fetch.py`, `health.py` and the page, the archive (5,389
 days, 3 Jan 2005 to 9 Dec 2026), and the check outputs.
+
+
+**Step 3 (9 Dec 2026): futures in the pipeline.**
+- `pipeline/futures.py` (new; `tools/roll-check.py` now imports its `FUT`, `closes` and `find`, so the matching exists once):
+  the registry (BRENT `BZ` `.NYM`, WTI `CL` `.NYM`, GOLD `GC` `.CMX`, SILVER `SI` `.CMX`, COPPER `HG` `.CMX`, NATGAS `NG` `.NYM`;
+  IRONORE left as it is). A completed day is one dated before today in New York (as roll-check). For each of the last 45
+  completed days the front is the dated contract, among the day's month and the seven after, whose close that day equals the
+  continuous symbol's to 0.03% (the nearest month if two do); a day the continuous symbol has but no listed contract has (the
+  old contract expired and was removed) matches nothing. A change of contract = a matched day whose contract's close on the day
+  before differs from the continuous close that day; gap = that close ÷ the continuous close − 1. The current front = the
+  contract matched on the last completed day, else the last matched (the row then carries `front_unmatched` days and
+  `front_since`). Stateless: nothing is remembered between runs except the record below.
+- `archive/futures_rolls.csv` (id, date, from, to, from_close, to_close, gap_pct, seen_utc): appended when a change is first
+  seen, never rewritten. Seeded by the first run here (9 Dec 16:31 UTC) with the six changes on completed days: WTI 23 Nov
+  (−0.68%), silver 25 Nov (+0.05%), copper 27 Nov (+0.08%), natural gas 27 Nov (+11.90%), gold 30 Nov (GCZ26 → GCG27,
+  +0.79%), Brent 1 Dec (−5.46%); where the old contract was already removed, "from" is "(expired, no longer listed)". 9 Dec
+  was not yet a completed day, so whether Brent, silver and copper moved to March on 9 Dec is not yet recorded: the first run
+  after 9 Dec's close will record it if their continuous symbols' 9 Dec closes are March's.
+- The rows (`main()` in `pipeline/fetch.py`, after the Yahoo loop): completed values exactly as `fetch_yahoo` gives them
+  (compared after packing: 4,820 to 5,518 completed days a row, 0 differences, against this morning's published values too);
+  the live point (dated today, New York) is the front contract's own quote, or none if it has no bar today. On each row:
+  `front`, `front_month`, `rolls` [{date, from, to, gap}] from the archive. Companions `BRENT_C` …: the front contract's daily
+  closes (449 to 503 days), `aux`, group "Commodities · contracts", `contract`, `delivery` ("February 2027"), `of`. A failure of
+  a row (or of the whole step) leaves the row as fetched, with no companion. Data health: `ID_FRONT` when a row has gone three or
+  more completed days without a match (`pipeline/health.py`).
+- Live points at 16:31 UTC on 9 Dec, continuous → front contract: Brent 88.29 → 90.39 (BZ=F was March, the front is February);
+  silver 45.955 → 45.56 (March → December); copper 5.6645 → 5.588 (March → December); gold 3,807.8 → 3,807.7, WTI 82.39 →
+  82.38, natural gas 3.594 → 3.594.
+- `pipeline/oilcurve.py` takes its front from `futures.find` (last 10 completed days) instead of matching the live quote: Brent's
+  pair becomes BZG27/BZG28 (it was BZH27/BZH28 at 08:34 UTC, February at 10:02 and March again at 13:45: each flip rewrote
+  the two-year overlap of `OIL_BRENT_12M`/`_SPREAD`/`_SPREAD_PCT` in the archive with the other pair, e.g. 8 Dec 75.08 against
+  75.70). From now on the pair changes only on a recorded change of contract; at each change the archive's overlap is still
+  rewritten with the new pair (existing behaviour of `merge_archive`, not changed here). WTI unchanged (CLF27/CLF28).
+- Signals: no rule reads one of the six rows over three months or less as an input (Brent: 12-month changes; copper ÷ gold: 6
+  months). As targets (forward returns at 1, 3, 6 and 12 months): `cli_chn_up_copper`, `cli_chn_dn_copper`, `regime_2`,
+  `oi_positive_cu`, `diff_turn_up_cu` (copper), `regime_3`, `fed_cuts_gold` (gold); divergences Brent–USD/INR, copper–Asia
+  ex-Japan, gold–silver (13-week changes). None changed. The engine on two copies, the rows as fetched against the rows as
+  built (with companions and the new fields), today's live point left out of both: **no difference** in any key of
+  `signals.json`. With the live point in, only December's value moves (Brent 88.33 → 90.43, copper 5.6675 → 5.588): states
+  unchanged, statistics of the copper and Brent rules move with the month's value, as any live point does.
+- `roll-check.py`: before 6 problems; after (the rows written with `rolls`) **6 rows clean, 0 problems**.
+
+**Step 4 (9 Dec 2026): like for like on the page.**
+- One helper (`docs/app.js`): `futWin(id, s, b, a, ccy)` gives the change from point b to point a shown and quoted. For a
+  futures row and a window of 93 days or less it is the companion's own change when the companion has both days and its close
+  on the window's end equals the row's (the window ends on that contract); otherwise the quoted change (as first built: after
+  the next change the older weeks would have fallen back to quoted; changed in the follow-up below). `futTag`: the "roll" tag
+  (`.wb2-day roll`) when shown and quoted differ by more than 0.1 point; `futNote` its hover ("Like for like, the February 2027
+  contract (BZG27): +0.9%. As quoted, front month to front month: −4.0%; the contract changed on 1 Dec."), and for longer
+  windows "Front month as quoted; one recorded change of contract in the window (…)". `futLineNote`: the sentence under cards
+  that draw the rows as lines.
+- Routed through it: the brief's rows and Scoreboard (`wkChange`: `w` like for like, `wq` quoted, `roll`; YTD quoted with its
+  hover; the tag in `wkRow`; "Copy as text" adds "(one contract, …; x% as quoted)"); `weekLine` and the takeaways (they read
+  `wkChange`); Markets → Performance (1D, 1W, 1M, 3M; 6M is not a column; YTD, 1Y and Range quoted with the hover; one tag beside
+  the name, each column's note in its hover); Strategist View → "Where we are" (1W, 1M, 3M); the Commodity scorecard (1W, 1M,
+  3M); `moveZ` (the current move like for like; weeks holding a recorded change left out of the five-year history), so "What
+  moved", "Most unusual moves" (both with the tag) and the brief's `wkPick`. The ringgit/currency conversions on Performance and
+  the scorecard apply to the companion too. Left: no tile shows a short change of these rows (checked: the commodity tiles are
+  YoY); charts and the `rebased` lines stay quoted (decision 1); signals and the Evidence board read their own series.
+- Notes: Markets → Commodities "Energy, metals and shipping, rebased" (the last recorded change of each line, and iron ore as
+  quoted), the three gold line cards; iron ore's hover on the scorecard, Performance and its card: "front month as quoted;
+  changes of contract cannot be checked for this series". "What moved" now has a note (its "How to read" says how the futures
+  rows are measured).
+- The brief's tools: `brief-facts.js` no longer reads Yahoo (curl removed); each row has `w` (shown), `w_quoted` and `roll`;
+  `rolls` lists the rows the page tags. `brief-check.js` no longer fails for a missing note; it warns when a named row's
+  like-for-like and quoted weeks have opposite signs. `WRITER.md` rule 9: two sentences rewritten.
+- `tools/design-check.js` (roll): on Performance (commodities) and the brief for the latest three weeks, a futures row carries
+  the tag exactly when shown and quoted differ by more than 0.1 point; checked to fail with the tag removed (11 problems).
+
+*What the page shows* (quoted → shown, "[roll]" = tagged):
+
+| | 1D | 1W | 1M | 3M |
+|---|---|---|---|---|
+| Brent, 9 Dec | −0.4 | −5.1 | −2.3 → −0.1 [roll] | −10.7 → −0.3 [roll] |
+| WTI, 9 Dec | +0.2 | −5.2 | −5.1 → −3.8 [roll] | −14.2 → −4.5 [roll] |
+| Gold, 9 Dec | +0.3 | +3.6 | −7.4 → −8.2 [roll] | −14.6 → −15.3 [roll] |
+| Silver, 9 Dec | +1.4 | +3.0 | −13.3 → −13.5 [roll] | −32.9 → −33.6 [roll] |
+| Copper, 9 Dec | +1.6 | −0.0 | −11.7 → −11.9 [roll] | −17.9 → −18.9 [roll] |
+| Natural gas, 9 Dec | −0.0 | +1.5 | +12.1 → −0.6 [roll] | +27.8 → −5.7 [roll] |
+| Brent, week to 4 Dec | −1.4 | −4.0 → +0.9 [roll] | −3.2 → −0.6 [roll] | −4.8 → +5.7 [roll] |
+| Gold, week to 4 Dec | +0.3 | +3.9 → +3.1 [roll] | −7.1 → −7.9 [roll] | −15.5 → −16.2 [roll] |
+| Natural gas, week to 4 Dec | −2.0 | +2.7 | +21.1 → +4.4 [roll] | +20.5 → −8.1 [roll] |
+| Brent, week to 27 Nov | +0.9 | +3.1 | −16.2 | +6.4 |
+| Gold, week to 27 Nov | +2.9 | +3.5 | −10.7 | −22.0 |
+| WTI, week to 27 Nov | −0.7 | −1.1 → −0.4 [roll] | −16.8 → −15.3 [roll] | −0.5 → +6.1 [roll] |
+| Copper, week to 27 Nov | +3.5 → +3.4 | +0.7 → +0.6 [roll] | −16.7 → −17.1 [roll] | −16.2 → −17.5 [roll] |
+| Natural gas, week to 27 Nov | +6.8 → −4.6 [roll] | +2.3 → −6.9 [roll] | +29.4 → +0.8 [roll] | +20.1 → −12.3 [roll] |
+
+Silver, week to 27 Nov: +5.2 → +5.1 (no tag: under 0.1 point). 1M and 3M are tagged for every row because a month or three
+cross at least one change of contract, recorded or not. "Most unusual moves": the top five of both weeks are unchanged (no
+futures row among them before or after); the futures rows' σ, week to 4 Dec: Brent −0.77 → +0.14, gold +1.42 → +1.11; week to
+27 Nov: natural gas +0.24 → −0.67, WTI −0.20 → −0.08, copper +0.17 → +0.13, silver +0.94 → +0.92. (The plan's "natural gas
+ranked as an unusual move on 27 Nov" was not reproduced on the weekly measure: +0.24σ as quoted; its day, +6.8%, is the
+outlier.)
+
+*Checks (Steps 3 and 4, local server, the rows and companions as built in the local `yahoo.json`)*: `roll-check.py` 6 rows
+clean; `fx-check.py` 16 pass; `design-check.js` passed (35 pages, with the new roll rule); `search-check.js` 105 of 105;
+`click-check.js weekly,overview,markets,my,alloc,ai` passed (254 controls, no script errors); `yoy-check.py`, `port-check.js`,
+`brief-check.js` passed; `brief-facts.js --week 2026-12-04` prints CONTRACT ROLL for gold (+3.1% like for like, +3.9% as
+quoted) and Brent (+0.9%, −4%), and the checker warns that Brent's two figures point opposite ways.
+
+*Step 4 follow-up (9 Dec 2026, the planner's review): a figure shown for a past week never changes because a contract changed
+later.* As first built the companion held only the current contract, so after the next change a past week (Brent, week to 4
+Dec: +0.9%) would have gone back to the quoted figure (−4.0%) beside a brief that says Brent ended a little higher.
+- `archive/futures_closes.csv` (id, contract, date, close): each run appends the current front contract's completed closes of
+  the last 100 days not yet there; append-only. Seeded here for the six current fronts (420 rows, 70 a contract: BZG27, CLF27, GCG27, SIZ26,
+  HGZ26, NGF27, from about 31 Aug 2026 to 8 Dec 2026).
+- Each row carries `fronts`: the earlier fronts that were the front on any day of the last 120 days (from `rolls`), each with
+  its symbol, delivery month, `until` and its archived closes. Empty today: the earlier fronts were removed by Yahoo before
+  they could be kept; it fills from the next change on. `closes_kept` on the row says whether the front's last completed close
+  is in the archive; Data health shows `ID_CLOSES` when it is not (or when the archive could not be written).
+- `futWin` decides by the contract that was the front at the window's end, the `to` of the last recorded change on or before
+  that day (`futFrontAt`): the companion if it is the current front, else that earlier front's kept closes (`futContract`;
+  same figure, tag and hover, naming that contract); before the first recorded change, or with a close missing, the quoted
+  figure. `moveZ` follows it for any week.
+- **Weeks that stay quoted for good** (their front was gone before 9 Dec 2026, so no closes could be kept): every window
+  ending before each row's first recorded change: WTI before 23 Nov, silver before 25 Nov, copper and natural gas before 27
+  Nov, gold before 30 Nov, Brent before 1 Dec 2026. (Brent and gold, week to 27 Nov: +3.1% and +3.5%, quoted, with no tag.)
+- **Simulation** (`/tmp/…/dp13/sim/sim_roll.py` and `sim_page.js`, on a copy of the local data; 10–18 Dec are synthetic: February
+  +0.4% a day, March −0.3% a day): Brent changes from BZG27 to BZH27 on Wed 16 Dec (gap −5.03%), the companion becomes BZH27
+  and BZG27's 70 kept closes plus its four synthetic days (10–15 Dec) go into `fronts`. Week to 4 Dec: **+0.9%** shown, −4.0% quoted, tag
+  "Like for like, the February 2027 contract (BZG27): +0.9%. As quoted, front month to front month: −4.0%; the contract
+  changed on 1 Dec." (unchanged); week to 11 Dec: −1.1%, one contract (BZG27), no tag; week to 18 Dec: **−1.5% like for like
+  on March** (BZH27), −5.1% quoted, tag naming the March contract and 16 Dec; `moveZ` gives the same three figures; the
+  design-check roll rule passes on it, also with the simulated week as the latest.
+- Checks: `roll-check.py` 6 rows clean; `design-check.js` passed; `search-check.js` 105 of 105; `click-check.js
+  weekly,overview,markets` passed (100 controls, no script errors); `brief-check.js` passed; the signal engine on completed
+  values, rows with the new fields against the rows as fetched: no difference.
+
+*Reviewed by Fable before the push (9 Dec 2026)*: `futures.py` read in full and dry-run on live data (54 seconds for the six rows;
+fronts BZG27, CLF27, GCG27, SIZ26, HGZ26, NGF27; at 17:18 UTC Yahoo's continuous symbol read 87.94 for Brent against the February
+contract's 89.97, and silver and copper were on March against December); the page's helper read in full; the brief for the week to
+4 Dec seen on the page with Brent +0.9% and gold +3.1%, each tagged with its hover text; the Commodities scorecard's six rows tagged
+on 1M. The first build would have let a past week's figure revert to the quoted one at the next change of contract; the kept closes
+(`archive/futures_closes.csv`, the row's `fronts`) were added for that before anything was pushed. The 4 Dec brief's note and the
+Brent line's flag were reworded to match what the page now shows.
 

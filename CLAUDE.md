@@ -2,8 +2,8 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; Steps 0 to 2
-built on 9 Dec, the commodity steps to come, see its "As built"**): the two
+**Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, **approved with the defaults the same day; Steps 0 to 4
+built on 9 Dec, Step 5 (notes and the final review) to come, see its "As built"**): the two
 data faults found in the review of the first Weekly brief. (A) Commodity rows follow Yahoo's front-month symbols, which jump on the
 day the contract changes (Brent −5.46% on 1 Dec and again on 9 Dec, natural gas +11.90% on 27 Nov): the pipeline is to follow the
 dated contract, record every change, and work out changes of up to three months on one contract, with a "roll" tag. (B) Since about
@@ -145,13 +145,28 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   writer's own inference; the KLCI had no line. The brief was rewritten and the tools now guard each miss: `brief-facts.js` flags a
   **`big_day`** (a day at least twice the row's one-year usual day, or 1.5 times it when it is also twice the week's change), lists each
   block's **`explain`** rows (shown rows with |z| ≥ 1.5 and any row with a big day) and detects **futures contract rolls** from data
-  (`rolls`: for BRENT, GOLD, COPPER it finds the dated Yahoo contract whose Friday close equals the row's and compares that contract's
-  own close a week earlier; read with curl); `brief-check.js` warns on an `explain` row with neither a line nor a place under `none`,
-  and **fails when a roll is not said in the note**. `WRITER.md` says: stories first, rows second; a flat week is not a quiet week;
+  (`rolls`; since Design plan 13, Step 4 read from the page, which shows such a week on one contract with a "roll" tag);
+  `brief-check.js` warns on an `explain` row with neither a line nor a place under `none`, and warns when a line names a row whose
+  like-for-like and quoted weeks point opposite ways. `WRITER.md` says: stories first, rows second; a flat week is not a quiet week;
   when reports agree with each other and not with `days`, question the dashboard's figure; every clause must be something a cited
   report says. **Two data defects found by the review, not yet fixed (they need a plan)**: (1) the dashboard's weekly change for
-  front-month futures (Yahoo `BZ=F`, `GC=F`, `HG=F`) spans the contract roll everywhere it is shown (Design plan 13, Steps 3 and 4,
-  not built yet); (2) Yahoo's currency pairs (`MYR=X`, `EURUSD=X` …) were dated about a day late (USD/MYR "Friday 4 Dec" 4.1672 was
+  front-month futures (Yahoo `BZ=F`, `GC=F`, `HG=F` …) spanned the contract roll everywhere it was shown. **Fixed by Design plan 13,
+  Steps 3 and 4** (9 Dec 2026). `pipeline/futures.py` (registry `FUT`: BRENT, WTI, GOLD, SILVER, COPPER, NATGAS; iron ore has no dated
+  contracts on Yahoo and stays as quoted): on **completed days only** the front is the dated contract (`BZG27.NYM` …) whose close
+  equals the continuous symbol's to 0.03%; the row keeps its completed values exactly as quoted, and its live point is the front
+  contract's own quote (Yahoo's symbol flips between contracts during a day); every change of contract is appended once to
+  `archive/futures_rolls.csv` and carried on the row as `rolls`; the front's own closes are a companion series (`BRENT_C` …, `aux`)
+  and are kept for good in `archive/futures_closes.csv` (earlier fronts of the last 120 days ride on the row as `fronts`), because
+  Yahoo removes an expired contract within days. On the page (`futWin`, `futTag`, `futNote` in app.js): a change over three months
+  or less is worked out on the contract that was the front at the window's end, so **a past week's figure never changes when the
+  contract changes later**; a "roll" tag (`.wb2-day.roll`) sits beside the name wherever the figure differs from the quoted one by
+  more than 0.1 point, with both figures on hover; longer windows (YTD, 1Y) and every chart stay front month as quoted; windows
+  ending before a row's first recorded change (23 Nov to 1 Dec 2026) stay quoted for good. Used by the brief's rows (`wkChange`
+  returns `w` shown and `wq` quoted), Markets → Performance, the Commodities scorecard, "Where we are", "What moved" and `moveZ`
+  (weeks holding a recorded change are left out of its history). `oilcurve.py` takes its front from the same finder. Data health:
+  `ID_FRONT` (no contract matched for three completed days) and `ID_CLOSES` (closes not archived). **Run `python3
+  tools/roll-check.py` after any change to how futures are read** (each row's contract by day, each change recorded; 6 clean); the
+  design check fails on a missing or extra roll tag. Signals read the quoted series and did not move. (2) Yahoo's currency pairs (`MYR=X`, `EURUSD=X` …) were dated about a day late (USD/MYR "Friday 4 Dec" 4.1672 was
   Thursday's close). **Fixed by Design plan 13, Step 1** (9 Dec 2026): `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from
   each pair's break (`FX_BREAKS` in `config.py`: early August 2010 for most, 14 May 2018 for the ringgit; found against the ECB's
   reference rates by `tools/fx-breaks.py`, never recomputed on a run) a completed bar is dated the weekday before; the live bar's

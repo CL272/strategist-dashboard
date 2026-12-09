@@ -132,6 +132,29 @@ function dupFunctions() {
     const n = document.querySelector('.side .tabs'); return { scroll: n.scrollHeight - n.clientHeight, heads: n.querySelectorAll('.nav-sec > .nav-head').length }; });
   if (!menu.heads) problems.push('menu: no group headers (.nav-sec > .nav-head): the tree markup is missing');
   if (menu.scroll > 200) problems.push(`menu: the page list scrolls ${menu.scroll}px at 1440x900 with every group open and the region trees closed (limit 200)`);
+  // Design plan 13, Step 4 (roll): a futures row whose figure shown differs from the quoted one by more than 0.1 point carries the
+  // "roll" tag, and no other does: Markets → Performance (Commodities, all rows) and the brief's rows, for the latest week and the two
+  // weeks before (the dates where a recorded change of contract falls)
+  const roll = await page.evaluate(() => {
+    if (typeof FUT_ROWS === 'undefined') return ['FUT_ROWS is missing from the page'];
+    const out = [], keep = [state.perfClass, state.perfSub, state.to];
+    setTab('markets'); setSub('markets', 0); state.perfClass = 'Commodities & crypto'; state.perfSub = 'All'; renderPerfTable();
+    const rows = perfRows(), cols = ['1D', '1W', '1M', '3M', 'YTD', '1Y'];
+    for (const tr of document.querySelectorAll('#tab-markets table tbody tr.row')) {
+      const name = tr.querySelector('td.name'); if (!name) continue;
+      const r = rows.find(x => FUT_ROWS.includes(x.id) && name.textContent.includes(x.s.label)); if (!r) continue;
+      const want = cols.some(k => r.fut[k] && r.fut[k].lfl && Math.abs(r.fut[k].v - r.fut[k].q) > FUT_TAG_MIN), has = !!name.querySelector('.roll');
+      if (want !== has) out.push(`Markets › Performance: ${r.id} ${want ? 'differs from the quoted figure but has no "roll" tag' : 'carries a "roll" tag but equals the quoted figure'}`);
+    }
+    for (let k = 0; k < 3; k++) {
+      const end = lastFriday(keep[2]) - k * 7 * DAY; state.to = end;
+      for (const id of FUT_ROWS.filter(x => has(x))) { const x = wkRow(id, end); if (!x || !x.r.fut) continue;
+        const want = x.r.fut.lfl && Math.abs(x.r.fut.v - x.r.fut.q) > FUT_TAG_MIN, got = !!x.tr.querySelector('.roll');
+        if (want !== got) out.push(`brief, week to ${iso(end)}: ${id} ${want ? 'shows the like-for-like week without a "roll" tag' : 'carries a "roll" tag but equals the quoted week'}`); }
+    }
+    [state.perfClass, state.perfSub, state.to] = keep; return out;
+  });
+  for (const x of roll) problems.push(`roll: ${x}`);
   // Design plan 3, Step 3: the Evidence board is a tally of evidence, never advice: no buy, sell, overweight or recommend.
   // Design plan 4, Step 5: the same rule on the allocator, with the fund data loaded. Design plan 6 folded "Add a fund" into
   // Portfolio: the scan reads Portfolio with each of the three tabs of "Change the portfolio" open
