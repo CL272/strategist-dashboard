@@ -432,3 +432,28 @@ rerun and stop it, the ten rules in short and the repository it needs. Search: a
 "market drivers" → What moved and why, and four pairs (`what moved`, `weekly brief`, `drivers`, `why markets moved`; 105 in all). The
 design check runs `brief-check.js` on `docs/brief/` and the fixture. Design check, search check, the click check for Weekly brief and
 News, then the full click check before the last push.
+
+**Fable's review of the first brief (9 Dec 2026, at the owner's request).** The brief for the week to 4 Dec, written by Opus, was
+checked claim by claim. The linked articles cannot be opened from this environment (news hosts are not on its allowed list; decision 7),
+so the check used the dashboard's own data, Yahoo's dated futures contracts, the ECB's and Bank Negara's reference rates, and 16 fresh
+searches. **Wrong**: the Brent line and the summary explained a 4.0% weekly fall; the page's figure compares the January contract
+(95.44 on 27 Nov) with the February one (91.63 on 4 Dec), and the February contract itself rose 0.9% (90.84 to 91.63), having jumped
+4.8% on Tuesday 1 Dec after Iran said tankers struck mines in the Strait of Hormuz. Opus had seen a report of the roll and dropped it;
+rule 2 should have caught it (reports had Tuesday +4.8%, `days` −0.9%). **Missing**: the Friday sell-off on Wall Street (S&P 500 −1.47%,
+Nasdaq 100 −2.59%, after reports that Nvidia would delay a quarterly filing and that OpenAI's revenue was short of its targets), which
+erased the week's gain; the Treasury market (10-year +13bp on the Tuesday on job openings, −7bp on the Friday after payrolls fell by
+6,000); the KLCI (+1.27% on the Monday, then four falls). The procedure's "a single day that moved far more than the rest" covered the
+first two and there was room (seven lines of nine). **Not attributed**: "euro-area inflation eased, weighing on the euro": no report
+found ties the two. **Right**: Korean shares (closes exact, the fund's capital call, the OpenAI report), bitcoin ("lowest since 2024":
+the lowest close since February 2024 on the dashboard), gold's Thursday, the ringgit, Australian shares (close exact), every dashboard
+figure quoted by a report. **Weak sourcing**: the dollar line rested on an aggregator and a broker's re-post; one link's address reads
+"Korean stocks rise 20%" under a line about Friday's fall (Bloomberg changed the headline; the page refuses automated readers).
+**The page, not the writer**: Australia's GDP shown as "Tue 1 Dec" (the first day of its estimated window; it came out on Wed 2 Dec)
+and listed again in the week ahead; gold's "+3.9%" also spans a roll (+3.1% like for like); USD/MYR 4.167 is Thursday's close (Bank
+Negara's Friday reference rate: 4.1824; week +1.6%, not +1.3%). **Done**: the brief rewritten by Fable (nine lines: US shares, Korean
+shares; Treasuries; dollar and euro; bitcoin and gold, Brent; KLCI, ringgit, Australian shares; a note on the rolls and the ringgit's
+date); `brief-facts.js` flags big days, lists the rows to explain and detects contract rolls from Yahoo's dated contracts;
+`brief-check.js` warns on an unexplained row and fails on a roll the note does not mention; `WRITER.md` revised; the two page fixes;
+the scheduled task's model changed from Opus to Fable (the owner: "if it's not good I rather run with Fable"). **Left for a plan**:
+the weekly change of front-month futures across the dashboard, and the one-day lag of Yahoo's currency pairs (measured over 90 days
+against ECB reference rates for all five pairs).

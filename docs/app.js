@@ -6007,8 +6007,10 @@ function wkAsia(end) {
 function wkAhead(end) {
   if (!CAL || !CAL.events) return [];
   const a = end + 3 * DAY, b = end + 9 * DAY;   // Monday to Sunday after the Friday
+  // a release whose date the dashboard only knows as a window (e.end) and whose figure is already out is not "ahead" (fix of 9 Dec
+  // 2026: Australia's GDP, published on 2 Dec inside its 1–8 Dec window, was listed again for Monday 7 Dec)
   return CAL.events.filter(e => e.hi).map(e => { const [x, y] = calSpan(e); return { e, x, y }; })
-    .filter(({ x, y }) => y >= a && x <= b).map(({ e, x }) => ({ e, day: Math.max(x, a) }))
+    .filter(({ e, x, y }) => y >= a && x <= b && !(e.end && e.actual && x < a)).map(({ e, x }) => ({ e, day: Math.max(x, a) }))
     .sort((p, q) => (p.day - q.day) || (p.e.kind === 'Policy' ? -1 : 1) || (p.e.sgt || '99').localeCompare(q.e.sgt || '99'));
 }
 function buildWeekly() {
@@ -6111,10 +6113,14 @@ function renderWhy(end) {
   // data out this week (from the calendar: high-importance releases with their actual figure), beside the week ahead
   const out = !CAL || !CAL.events ? [] : CAL.events.filter(e => e.hi && e.actual != null && e.actual !== '').map(e => ({ e, t: Date.parse(e.d + 'T00:00:00Z') }))
     .filter(x => x.t > end - 7 * DAY && x.t <= end).sort((p, q) => q.t - p.t).slice(0, 7);
-  const rel = el('ul', { class: 'rows cal rel' }, ...out.map(({ e, t }) => el('li', {}, el('span', { class: 'm', text: `${WD[new Date(t).getUTCDay()]} ${dShort(t)}` }),
+  // a release dated only by its usual window shows the window, never the window's first day as if it were the release day
+  const span = (a, b) => new Date(a).getUTCMonth() === new Date(b).getUTCMonth() ? `${new Date(a).getUTCDate()}–${dShort(b)}` : `${dShort(a)}–${dShort(b)}`;
+  const relDay = (e, t) => e.end ? el('span', { class: 'm', text: span(t, dayMs(e.end)), title: 'Released inside this window: the agency publishes no calendar the dashboard can read, so the exact day is not known here' })
+    : el('span', { class: 'm', text: `${WD[new Date(t).getUTCDay()]} ${dShort(t)}` });
+  const rel = el('ul', { class: 'rows cal rel' }, ...out.map(({ e, t }) => el('li', {}, relDay(e, t),
     el('span', { class: 't', title: `${e.region}: ${e.name}` }, el('span', { class: 'm', text: e.region + ' · ' }), e.name + (e.period ? ` (${e.period})` : '')),
     el('span', { class: 'm' }, el('b', { class: 'act', text: String(e.actual) }), e.prev ? `  prev ${e.prev}` : ''))));
-  if (out.length) txt.push('DATA OUT THIS WEEK', ...out.map(({ e, t }) => `  ${dShort(t)} ${e.region}: ${e.name}${e.period ? ` (${e.period})` : ''} ${e.actual}${e.prev ? ` (prev ${e.prev})` : ''}`), '');
+  if (out.length) txt.push('DATA OUT THIS WEEK', ...out.map(({ e, t }) => `  ${e.end ? span(t, dayMs(e.end)) : dShort(t)} ${e.region}: ${e.name}${e.period ? ` (${e.period})` : ''} ${e.actual}${e.prev ? ` (prev ${e.prev})` : ''}`), '');
   const ah = wkAhead(end), cal = el('ul', { class: 'rows cal' }); let day = null, nRows = 0, shown = 0;
   for (const { e, day: d } of ah) {
     if (nRows + (d !== day ? 2 : 1) > 6) break;

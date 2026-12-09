@@ -134,8 +134,18 @@ function check(file, opts = {}) {
     if (Fc.week_end !== B.week_end) W(`facts are for ${Fc.week_end}, not ${B.week_end}: rows not checked against them`);
     else {
       const R = Object.fromEntries(Fc.rows.map(r => [r.id, r]));
-      for (const id of named) { const r = R[id]; if (!r || r.missing) F(`"${id}" has no figure on the page this week`); else if (r.z != null && Math.abs(r.z) < 0.3) W(`a driver for ${r.label}, which barely moved (${r.w_txt}, ${r.z}σ): is it worth a line?`); }
-      for (const [key, list] of Object.entries(B.blocks || {})) for (const d of list || []) for (const id of d.rows || []) if (Fc.blocks[key] && !Fc.blocks[key].shown.includes(id)) W(`blocks.${key}: ${id} is not in the block's table on the page (shown: ${Fc.blocks[key].shown.join(', ')})`);
+      for (const id of named) { const r = R[id]; if (!r || r.missing) F(`"${id}" has no figure on the page this week`); else if (r.z != null && Math.abs(r.z) < 0.3 && !r.big_day) W(`a driver for ${r.label}, which barely moved (${r.w_txt}, ${r.z}σ): is it worth a line?`); }
+      for (const [key, list] of Object.entries(B.blocks || {})) for (const d of list || []) if (Fc.blocks[key] && !(d.rows || []).some(id => Fc.blocks[key].shown.includes(id))) W(`blocks.${key}: none of ${(d.rows || []).join(', ')} is in the block's table on the page (shown: ${Fc.blocks[key].shown.join(', ')})`);
+      // what a reader would ask about and the brief says nothing on (9 Dec 2026: the first brief had no line on the S&P 500's Friday fall or
+      // on Tuesday's jump in Treasury yields, both the main stories of the week): a line, or the row under "none"
+      const noneSet = new Set(B.none || []);
+      for (const [key, b] of Object.entries(Fc.blocks)) for (const id of b.explain || []) if (!named.has(id) && !noneSet.has(id)) { const r = R[id];
+        W(`${b.name}: nothing on ${r.label} (${r.w_txt} on the week${r.z != null ? `, ${r.z}σ` : ''}${r.big_day ? `; ${r.big_day.day} ${r.big_day.chg > 0 ? '+' : ''}${r.big_day.chg}, ${r.big_day.times_usual}× a usual day` : ''}): explain it in a line, or list it under "none"`); }
+      // a futures row whose weekly figure spans a contract roll must be said so (rule 9), in words: the note and the line
+      const roll = (Fc.rolls || []).filter(x => !x.error), said = /\broll(ed|s)?\b|\bcontracts?\b/i.test((B.notes || []).join(' '));
+      if (roll.length && !said) F(`the 1W figure for ${roll.map(x => `${x.id} (page ${x.table_pct > 0 ? '+' : ''}${x.table_pct}%, like for like ${x.like_for_like_pct > 0 ? '+' : ''}${x.like_for_like_pct}%)`).join(' and ')} spans a futures contract roll: say so in the note (rule 9)`);
+      for (const x of roll) if (named.has(x.id) && Math.sign(x.like_for_like_pct) !== Math.sign(x.table_pct)) W(`${x.id} moved ${x.like_for_like_pct > 0 ? 'up' : 'down'} like for like but the page's 1W figure is ${x.table_pct > 0 ? 'up' : 'down'}: the line must explain the like-for-like move`);
+      for (const x of (Fc.rolls || []).filter(x => x.error)) W(`${x.id}: ${x.error}`);
       for (const id of B.none || []) if (!Object.values(Fc.blocks).some(b => b.shown.includes(id))) W(`none: ${id} is not shown on the page, so its "no driver found" line is hidden`);
     }
   }
