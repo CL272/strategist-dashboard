@@ -121,7 +121,7 @@
      "DXY",
      "EURUSD"
     ],
-    "flag": "the euro row dates Monday's fall on Tuesday",
+    "flag": "",
     "text": "The dollar reached a 19-month high against the euro on Monday as traders kept a December Fed rate rise fully priced and euro-area business surveys came in soft, reports said.",
     "sources": [
      {
@@ -242,6 +242,6 @@
   "HY_OAS"
  ],
  "notes": [
-  "US markets shut on Thursday, closed early on Friday. The CSI 300 row is a fund tracking the index: reports put the index's own Friday gain lower than the row's. Currency rows run about a day late."
+  "US markets shut on Thursday, closed early on Friday. The CSI 300 row is a fund tracking the index: reports put the index's own Friday gain lower than the row's."
  ]
 }
