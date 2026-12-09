@@ -149,6 +149,17 @@ function dupFunctions() {
       return [...new Set((T.match(/\b(buy|buying|sell(?!-off)|selling|overweight|underweight|recommend\w*)\b/gi) || []).map(w => w.toLowerCase()))]; }, sub);
     if (advice.length) problems.push(`alloc › ${sub}: advice words on the page (${advice.join(', ')}); ${sub === 'Evidence board' ? 'the board is a tally of evidence' : 'the allocator is arithmetic on past returns'}, not a recommendation`);
   }
+  // A "See also" link that names a card (data-card) must land on it: the card is on the sub-tab the link opens and is in view after
+  // the click (9 Dec 2026: "Malaysia fund (EWM) flows" opened the top of Across Asia, the card a screen and a half below).
+  { const sa = await page.evaluate(() => [...document.querySelectorAll('.see-also')].flatMap(d => [...d.querySelectorAll('a')].map((a, i) => ({ id: d.id, i, lab: a.textContent, key: a.dataset.card || '' }))).filter(x => x.key));
+    if (!sa.length) problems.push('see also: no link names a card (seeAlso takes [label, tab, sub, card key])');
+    for (const x of sa) {
+      await page.evaluate(([id, i]) => document.querySelectorAll('#' + id + ' a')[i].click(), [x.id, x.i]); await page.waitForTimeout(1100);
+      const r = await page.evaluate(k => { const c = cards[k]; if (!c) return { no: 'no such card' }; if (!c.root.offsetParent) return { no: 'the card is not on the sub-tab the link opens' };
+        const b = c.root.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), vh: innerHeight }; }, x.key);
+      if (r.no) problems.push(`see also "${x.lab}" (${x.id}) → ${x.key}: ${r.no}`);
+      else if (r.top > r.vh - 200 || r.bottom < 200) problems.push(`see also "${x.lab}" (${x.id}) → ${x.key}: the card is out of view after the click (top ${r.top}px of ${r.vh})`);
+    } }
   // the daily pages again on a small laptop (1280x720), and the brief on one A4 page
   const lap = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   lap.on('pageerror', e => errors.push(e.message));

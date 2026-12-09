@@ -6900,29 +6900,39 @@ function subActive(node) {
   return (state.sub[node.dataset.subtab] || 0) === +g;
 }
 // "See also" link row at the top of a sub-tab: where a reader would look for something that lives elsewhere
+// A "See also" link that is about one card names it (a fourth element, the card's key): the click opens the sub-tab and lands on that
+// card, as search does, instead of at the top of the page (fix of 9 Dec 2026: "Malaysia fund (EWM) flows" opened Asia ex-Japan → Across
+// Asia at the top, with the Country funds table a screen and a half further down, so the link looked broken). The design check fails
+// when a named card is not on the sub-tab its link opens.
+function goCard(tab, sub, key) {
+  goSub(tab, sub); scrollTo({ top: 0 });
+  const c = key && cards[key];
+  if (c) setTimeout(() => { if (!c.root.offsetParent) return; c.root.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.root.classList.remove('flash'); void c.root.offsetWidth; c.root.classList.add('flash'); }, 150);
+}
 function seeAlso(id, grid, links) {
   const d = el('div', { class: 'see-also', id }, el('span', { class: 'muted', text: 'See also: ' }));
-  links.forEach(([lab, tab, sub], i) => { if (i) d.append(' · '); d.append(el('a', { href: '#', text: lab, onclick: e => { e.preventDefault(); goSub(tab, sub); scrollTo({ top: 0 }); } })); });
+  links.forEach(([lab, tab, sub, key], i) => { if (i) d.append(' · ');
+    const a = el('a', { href: '#', text: lab, onclick: e => { e.preventDefault(); goCard(tab, sub, key); } }); if (key) a.dataset.card = key; d.append(a); });
   grid.prepend(d); return d;
 }
 function buildSeeAlso() {
-  seeAlso('sa_mkt_br', $('#brGrid'), [['Malaysia breadth', 'my', 'Equities'], ['Singapore breadth', 'sg', 'Equities'], ['US breadth', 'us', 'Equities'], ['US sectors & styles', 'us', 'Sectors & styles']]);
-  seeAlso('sa_mkt_cm', $('#cmGrid'), [['Palm oil vs Malaysian planters', 'my', 'Sectors'], ['Iron ore vs the Australian dollar', 'australia', 'Currency']]);
-  seeAlso('sa_fi_sp', cards.sp_credit.root.parentElement, [['Euro periphery vs Germany', 'europe', 'Rates & bonds']]);
+  seeAlso('sa_mkt_br', $('#brGrid'), [['Malaysia breadth', 'my', 'Equities', 'br_hl_MY'], ['Singapore breadth', 'sg', 'Equities', 'br_hl_SG'], ['US breadth', 'us', 'Equities', 'br_hl_US'], ['US sectors & styles', 'us', 'Sectors & styles']]);
+  seeAlso('sa_mkt_cm', $('#cmGrid'), [['Palm oil vs Malaysian planters', 'my', 'Sectors', 'cm_palm'], ['Iron ore vs the Australian dollar', 'australia', 'Currency', 'cm_iron']]);
+  seeAlso('sa_fi_sp', cards.sp_credit.root.parentElement, [['Euro periphery vs Germany', 'europe', 'Rates & bonds', 'eu_spread']]);
   seeAlso('sa_kr_eq', $('#krGrid'), [['Chip cycle (AI)', 'ai', 'Chip cycle'], ['What leads in Asia', 'asia', 'What leads']]);
-  seeAlso('sa_kr_econ', $('#krGrid'), [['Memory chip prices (AI)', 'ai', 'Memory']]);   // Design plan 8
+  seeAlso('sa_kr_econ', $('#krGrid'), [['Memory chip prices (AI)', 'ai', 'Memory', 'mem_px']]);   // Design plan 8
   seeAlso('sa_tw_eq', $('#twGrid'), [['Chip cycle (AI)', 'ai', 'Chip cycle'], ['What leads in Asia', 'asia', 'What leads']]);
-  seeAlso('sa_my_sec', $('#myGrid'), [['Malaysian tech in the chip cycle (AI)', 'ai', 'Chip cycle'], ['Commodities', 'markets', 'Commodities']]);
+  seeAlso('sa_my_sec', $('#myGrid'), [['Malaysian tech in the chip cycle (AI)', 'ai', 'Chip cycle', 'chip_my'], ['Commodities', 'markets', 'Commodities']]);
   for (const [t, cb] of [['my', 'BNM'], ['australia', 'RBA'], ['japan', 'BoJ'], ['europe', 'ECB'], ['us', 'Path vs dots']])
-    seeAlso(`sa_${t}_rates`, $('#' + t + 'Grid'), [[cb === 'Path vs dots' ? 'Fed on the Central banks page' : `${cb} on the Central banks page`, 'cbwatch', cb], ['Yields across markets', 'fixed', 'Yields']]);
-  for (const t of ['sg', 'cn', 'kr', 'in']) seeAlso(`sa_${t}_rates`, $('#' + t + 'Grid'), [['Policy monitor (all central banks)', 'cbwatch', 'Policy monitor'], ['10-year yields across Asia', 'asia', 'Across Asia']]);
-  for (const t of ['my', 'sg', 'cn', 'kr', 'tw', 'in', 'japan', 'australia', 'europe']) seeAlso(`sa_${t}_fx`, $('#' + t + 'Grid'), [['Asian FX: carry and value', 'asia', 'Asian FX'], ['Rate differentials vs FX', 'fixed', 'FX & hedging']]);
-  for (const t of ['fr', 'it', 'es']) seeAlso(`sa_${t}_rates`, $('#' + t + 'Grid'), [['Euro periphery vs Germany', 'europe', 'Rates & bonds'], ['ECB on the Central banks page', 'cbwatch', 'ECB'], ['The euro', 'europe', 'Currency']]);
-  seeAlso('sa_de_rates', $('#deGrid'), [['Euro AAA yields', 'europe', 'Rates & bonds'], ['ECB on the Central banks page', 'cbwatch', 'ECB'], ['The euro', 'europe', 'Currency']]);
-  seeAlso('sa_uk_rates', $('#ukGrid'), [['Policy monitor (all central banks)', 'cbwatch', 'Policy monitor'], ['Yields across markets', 'fixed', 'Yields']]);
-  seeAlso('sa_uk_fx', $('#ukGrid'), [['Asian FX: carry and value (incl. GBP)', 'asia', 'Asian FX'], ['Euro and sterling', 'europe', 'Currency']]);
-  seeAlso('sa_eu_cmp', $('#europeGrid'), [['Germany', 'de'], ['France', 'fr'], ['Italy', 'it'], ['Spain', 'es'], ['UK', 'uk'], ['Euro periphery spreads', 'europe', 'Rates & bonds']]);
-  seeAlso('sa_us_fx', $('#usGrid'), [['Rate differentials vs FX', 'fixed', 'FX & hedging'], ['Asian FX: carry and value', 'asia', 'Asian FX']]);
+    seeAlso(`sa_${t}_rates`, $('#' + t + 'Grid'), [[cb === 'Path vs dots' ? 'Fed on the Central banks page' : `${cb} on the Central banks page`, 'cbwatch', cb], ['Yields across markets', 'fixed', 'Yields', 'teny']]);
+  for (const t of ['sg', 'cn', 'kr', 'in']) seeAlso(`sa_${t}_rates`, $('#' + t + 'Grid'), [['Policy monitor (all central banks)', 'cbwatch', 'Policy monitor'], ['10-year yields across Asia', 'asia', 'Across Asia', 'ax_10y']]);
+  for (const t of ['my', 'sg', 'cn', 'kr', 'tw', 'in', 'japan', 'australia', 'europe']) seeAlso(`sa_${t}_fx`, $('#' + t + 'Grid'), [['Asian FX: carry and value', 'asia', 'Asian FX', 'fx_carry'], ['Rate differentials vs FX', 'fixed', 'FX & hedging', 'diff']]);
+  for (const t of ['fr', 'it', 'es']) seeAlso(`sa_${t}_rates`, $('#' + t + 'Grid'), [['Euro periphery vs Germany', 'europe', 'Rates & bonds', 'eu_spread'], ['ECB on the Central banks page', 'cbwatch', 'ECB'], ['The euro', 'europe', 'Currency', 'eu_fx']]);
+  seeAlso('sa_de_rates', $('#deGrid'), [['Euro AAA yields', 'europe', 'Rates & bonds', 'eu_yields'], ['ECB on the Central banks page', 'cbwatch', 'ECB'], ['The euro', 'europe', 'Currency', 'eu_fx']]);
+  seeAlso('sa_uk_rates', $('#ukGrid'), [['Policy monitor (all central banks)', 'cbwatch', 'Policy monitor'], ['Yields across markets', 'fixed', 'Yields', 'teny']]);
+  seeAlso('sa_uk_fx', $('#ukGrid'), [['Asian FX: carry and value (incl. GBP)', 'asia', 'Asian FX', 'fx_carry'], ['Euro and sterling', 'europe', 'Currency', 'eu_fx']]);
+  seeAlso('sa_eu_cmp', $('#europeGrid'), [['Germany', 'de'], ['France', 'fr'], ['Italy', 'it'], ['Spain', 'es'], ['UK', 'uk'], ['Euro periphery spreads', 'europe', 'Rates & bonds', 'eu_spread']]);
+  seeAlso('sa_us_fx', $('#usGrid'), [['Rate differentials vs FX', 'fixed', 'FX & hedging', 'diff'], ['Asian FX: carry and value', 'asia', 'Asian FX', 'fx_carry']]);
 }
 // Design plan 2, Step 4 (owner's approval, 25 Nov 2026): on the smaller country and region pages the thin asset-class
 // sub-tabs merge, in the fixed order, into one "Markets" sub-tab (Singapore merges only rates and currency). Each card

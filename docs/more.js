@@ -418,11 +418,14 @@ function renderEtfFlows(c) {
   const F = ETFS.funds || {}; if (!Object.keys(F).length) { b.append(el('div', { class: 'empty', text: 'Fund data arrives with the next data run.' })); return; }
   const heads = ['Fund', 'Market', 'NAV', '12M yield', 'Net assets', 'Flow 1W', 'Flow 1M', 'Flow 3M'], tb = el('tbody'), csv = [heads];
   const fm = (v, a) => v == null ? '–' : `${sign(v)}$${fmtNum(Math.abs(v) / 1e6, 0)}m (${sign(v)}${fmtNum(Math.abs(v) / a * 100, 1)}%)`;
+  // a flow not yet in shows "–" with the reason on hover: the record of a fund's shares must cover the window (9 Dec 2026)
+  const WIN = [7, 31, 92], why = (t, d) => { const sh = S['ETF_SH_' + t]; return !sh || sh.t.length < 2 ? 'No record of this fund’s shares yet'
+    : `Needs ${d} days of records: the dashboard began recording this fund on ${nice(sh.t[0])}, so this column fills from about ${nice(sh.t[0] + (d - 2) * DAY)}`; };
   for (const [t, x] of Object.entries(F)) {
-    const fl = [7, 31, 92].map(d => etfFlow(t, d));
+    const fl = WIN.map(d => etfFlow(t, d));
     tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: t }), el('td', { class: 'l', text: x.name }), el('td', { class: 'num', text: fmtNum(x.nav, 2) }),
       el('td', { class: 'num', text: x.yield != null ? fmtNum(x.yield, 2) + '%' : '–', title: x.yield_date ? 'as of ' + x.yield_date : '' }), el('td', { class: 'num', text: '$' + fmtNum(x.assets / 1e9, 2) + 'bn' }),
-      ...fl.map(v => el('td', { class: 'num ' + (v == null ? 'muted' : v > 0 ? 'up' : v < 0 ? 'dn' : ''), text: fm(v, x.assets) }))));
+      ...fl.map((v, i) => el('td', { class: 'num ' + (v == null ? 'muted' : v > 0 ? 'up' : v < 0 ? 'dn' : ''), text: fm(v, x.assets), title: v == null ? why(t, WIN[i]) : '' }))));
     csv.push([t, x.name, x.nav, x.yield, x.assets, ...fl]);
   }
   b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { text: h, class: i < 2 ? 'l' : '' })))), tb)));
@@ -555,7 +558,7 @@ function buildMore() {
   makeCard(myg, { key: 'my_hh_flow', title: 'Household loan demand and approvals', wide: true, defaultRange: '10Y', render: renderMyHhFlow });
   makeCard(myg, { key: 'my_hh_purpose', title: 'Loan applications by purpose', defaultRange: '5Y', render: renderMyHhPurpose });
   makeCard(myg, { key: 'my_banks', title: 'Malaysian banks: bad loans and capital', defaultRange: 'MAX', render: renderMyBanks });
-  seeAlso('sa_my_credit', myg, [['Bank health across markets', 'stress', 'Bank health'], ['US credit cycle', 'stress', 'Credit cycle'], ['Bank Negara on the Central banks page', 'cbwatch', 'BNM']]);
+  seeAlso('sa_my_credit', myg, [['Bank health across markets', 'stress', 'Bank health', 'bk_table'], ['US credit cycle', 'stress', 'Credit cycle'], ['Bank Negara on the Central banks page', 'cbwatch', 'BNM']]);
   makeCard($('#sgGrid'), { key: 'sg_loans', title: 'Singapore bank lending', wide: true, defaultRange: '3Y', render: renderSgLoans });
   const mg = el('div', { class: 'grid', id: 'goldGrid' }); $('#tab-markets').append(mg);
   makeCard(mg, { key: 'gold_ccy', title: 'Gold in USD, ringgit and SGD', wide: true, defaultRange: '3Y', render: renderGoldCcy });
@@ -920,7 +923,7 @@ function myfTiles() {   // EXTRA_HOOKS.my: tiles for Flows & finances (TILE_SETS
 }
 function buildMyFlows() {
   const g = $('#myGrid'); if (!g) return;
-  seeAlso('sa_my_flows', g, [['Malaysia fund (EWM) flows: Country funds', 'asia', 'Across Asia'], ['Rate gap vs USD/MYR', 'my', 'Rates & bonds']]);
+  seeAlso('sa_my_flows', g, [['Malaysia fund (EWM) flows: Country funds', 'asia', 'Across Asia', 'etf_flows'], ['Rate gap vs USD/MYR', 'my', 'Rates & bonds', 'my_gap']]);
   makeCard(g, { key: 'my_nrdebt', title: 'Foreign money in ringgit bonds', wide: true, defaultRange: '3Y', render: renderMyNrDebt,   // owner's request, 9 Dec 2026
     earliest: () => state.myfView === 'ext' ? Date.UTC(2009, 0, 1) : Date.UTC(2011, 1, 1),
     seg: { key: 'myfView', options: [['flows', 'Monthly flows'], ['hold', 'Holdings'], ['ext', 'External debt (quarterly)']] },

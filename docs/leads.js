@@ -1090,7 +1090,7 @@ function buildLeads() {
   makeCard(rg, { key: 'can_chart', title: 'Canary vs what it leads', defaultRange: '10Y', seg: LEAD_SEG('canLead'), render: renderCanChart });
   for (const k of ['gl_table', 'can_table']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
   const ag = $('#asiaGrid');
-  seeAlso('sa_asia_pulse', ag, [['China credit impulse', 'cn', 'Economy'], ['Korea: exports and chips', 'kr', 'Economy'], ['Exports across Asia-Pacific', 'asia', 'Across Asia'], ['Leading board', 'regime', 'Leading board']]);
+  seeAlso('sa_asia_pulse', ag, [['China credit impulse', 'cn', 'Economy', 'cn_credit'], ['Korea: exports and chips', 'kr', 'Economy', 'kr_trade'], ['Exports across Asia-Pacific', 'asia', 'Across Asia', 'ax_exp'], ['Leading board', 'regime', 'Leading board']]);
   makeCard(ag, { key: 'ax_pulse', title: 'Asian trade pulse', wide: true, defaultRange: '10Y',
     seg: { key: 'axPulseT', select: true, label: 'Compare with', prefix: 'vs', options: AX_PULSE_T.map(x => [x[0], x[2].replace(/,.*$/, '')]) }, render: renderAxPulse });
   makeCard(ag, { key: 'ax_pulse_table', title: 'The pulse’s parts', range: false, render: c => { if (ldWait(c)) return; renderAxPulseTable(c); } });

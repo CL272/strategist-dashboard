@@ -179,8 +179,12 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Markets-group pages (Markets, Fixed Income, Valuation, Positioning & Vol, Correlation) are cross-market tools**:
   tables and charts that compare places or asset classes. Anything about a single place lives on that place's page.
 - **One home per card.** A card is never shown in two places. Where a reader would look for it elsewhere, add a
-  "See also" row at the top of that sub-tab (`seeAlso(id, grid, [[label, tab, sub], …])` in `buildSeeAlso`, then list
-  `'#id'` first in the sub-tab). Theme pages stay whole (AI → Chip cycle keeps its Korea and Malaysia cards).
+  "See also" row at the top of that sub-tab (`seeAlso(id, grid, [[label, tab, sub, card key], …])` in `buildSeeAlso`, then list
+  `'#id'` first in the sub-tab). **A link about one card names it** (the fourth element): the click opens the sub-tab and lands on
+  that card with the flash search uses (`goCard`; fix of 9 Dec 2026: "Malaysia fund (EWM) flows" opened the top of Asia ex-Japan →
+  Across Asia, the Country funds table a screen and a half below, and looked broken); a link to a whole page or sub-tab leaves it
+  out. The design check clicks every such link and fails when the card is not on that sub-tab or not in view.
+  Theme pages stay whole (AI → Chip cycle keeps its Korea and Malaysia cards).
 - **Sections folded by Design plan 8** (owner's approval, 30 Nov 2026): AI reads usage, then supply: Adoption (with the two
   price cards) · Business adoption · Token market · Compute prices · Build-out · Chip cycle (with the AI equity basket) ·
   Memory; Signals "Track record & method"; Correlation "Matrix & shifts" holds the rolling correlation; Markets "Breadth &
