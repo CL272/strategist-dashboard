@@ -120,30 +120,34 @@ day's close. The break is not the same year for every pair (the ringgit's is nea
 1. **A registry**, one line a row: `BRENT` (`BZ`, `.NYM`), `WTI` (`CL`, `.NYM`), `GOLD` (`GC`, `.CMX`), `SILVER` (`SI`,
    `.CMX`), `COPPER` (`HG`, `.CMX`), `NATGAS` (`NG`, `.NYM`). `IRONORE` has no dated contracts on Yahoo: it stays as it
    is and says so (below).
-2. **The front contract is found on completed days only**: the dated contract whose close equals the continuous symbol's
-   on the **last completed trading day** (to 0.03%), among the contracts of this month and the seven after. Never from a
-   live quote. A contract once left is never returned to. If nothing matches, yesterday's front stays and Data health
-   shows a line.
-3. **The row's series** keeps its values as quoted (front month), so charts and levels do not change. From now on its last
-   points come from the front contract's own quotes, not from the continuous symbol, so the level no longer flips between
-   contracts during a day.
-4. **Every change of contract is recorded** in `archive/futures_rolls.csv` (row, date, from, to, both contracts' closes on
-   the day before, the gap in %), and carried on the series as `meta.rolls`. The file starts with the changes measured in
-   this plan, each checked again by Opus on completed days. Earlier changes are not in it and are not guessed.
-5. **A companion series** for each row: the front contract's own daily closes for the two years Yahoo gives
-   (`BRENT_C` …, group "Commodities · contracts", not shown in tables or search), with the contract's name and delivery
-   month in `meta`.
+2. **The front contract is found on completed days only**: for each completed trading day, the dated contract whose close
+   equals the continuous symbol's that day (to 0.03%), among the contracts of this month and the seven after. Never from a
+   live quote. *(Amended 9 Dec: "a contract once left is never returned to" was dropped. The front is simply what the data
+   show day by day, with no memory to go wrong; a move back would be recorded like any other change.)* If nothing matches on
+   the last completed day, the last matched contract stays and Data health shows a line after three such days.
+3. **The row's series** keeps its values as quoted (front month) on every completed day, so charts and levels do not
+   change. Its live point comes from the front contract's own quote, not from the continuous symbol, so the level no longer
+   flips between contracts during a day.
+4. **Every change of contract is recorded** in `archive/futures_rolls.csv` (row, date, from, to, both closes on the day
+   before, the gap in %) when a run first sees it, never rewritten, and carried on the series as `rolls`. The file starts
+   with the six changes `tools/roll-check.py` found on completed days (23 Nov to 1 Dec 2026). Earlier changes are not in it
+   and are not guessed.
+5. **A companion series** for each row: the contract matched on the last completed day, with its own daily closes for the
+   two years Yahoo gives (`BRENT_C` …, marked `aux` like `USDMYR_YH`: never listed as a market), and the contract's name
+   and delivery month on it.
 
 ### On the page
 
-- **One helper** for a change over a window. For a futures row it works on the companion (one contract, like for like)
-  when the window is three months or shorter and the companion covers it, and says whether a recorded change of contract
-  falls inside the window. Everything that shows a short change uses it: the brief's rows and the Scoreboard (`wkChange`),
-  Markets → Performance (1D, 1W, 1M, 3M), the Commodities scorecard, "What moved", and "Most unusual moves" (so a change
-  of contract is never an unusual move).
-- **A "roll" tag** beside the row's name, like the day tag on the brief, wherever the figure shown differs from the
-  quoted one because the contract changed inside the window. On hover: "Like for like: the February contract (BZG27),
-  +0.9%. Front month to front month, as quoted: −4.0% (the contract changed on 1 Dec)."
+- **One helper** for a change over a window. For a futures row and a window of three months or less that the companion
+  covers, the figure is the companion's own change: one contract, like for like, by construction. Everything that shows a
+  short change uses it: the brief's rows and the Scoreboard (`wkChange`), Markets → Performance (1D, 1W, 1M, 3M), the
+  Commodities scorecard, "What moved", and "Most unusual moves" (so a change of contract is never an unusual move).
+  Without a companion (an older data file, iron ore) the figure is the quoted one, as today.
+- **A "roll" tag** beside the row's name, like the day tag on the brief, wherever the figure shown differs from the quoted
+  one by more than 0.1 point. On hover: "Like for like, the February 2027 contract (BZG27): +0.9%. As quoted, front month
+  to front month: −4.0%", and, when a recorded change of contract falls inside the window, "the contract changed on 1 Dec".
+  *(Amended 9 Dec: the tag follows the figures themselves, not the record of changes, which only starts in late November
+  2026.)*
 - **Longer windows** (6 months, YTD, 1 year) and **the charts** stay front month as quoted: that is the figure everyone
   quotes ("Brent is up 50% this year"), and no single contract has the history. The hover says how many recorded changes
   of contract the window holds. (Decision 1.)
