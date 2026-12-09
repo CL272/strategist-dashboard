@@ -1,0 +1,171 @@
+{
+ "v": 1,
+ "week_end": "2026-12-04",
+ "written": "2026-12-09T07:45:00Z",
+ "writer": "Claude (by request)",
+ "summary": "The dollar firmed as markets priced a Fed rate rise for 9 December, and the ringgit slipped. Bitcoin fell to its lowest since 2024 on encryption fears, which reports said sent money into gold. Korean shares jumped as foreign investors piled in, then fell in a Friday chip sell-off; oil fell on record US output and weak jobs data; Australian shares rose daily.",
+ "blocks": {
+  "equities": [
+   {
+    "about": "Korean shares",
+    "rows": [
+     "KOSPI"
+    ],
+    "text": "Foreign investors bought chipmakers on Monday as a market stabilisation fund began drawing its capital; on Friday chip stocks fell after a report that OpenAI missed a sales target.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Seoul Economic Daily",
+      "d": "2026-11-30",
+      "u": "https://en.sedaily.com/market/2026/11/30/foreign-investors-buy-28-trillion-won-kospi-jumps-6-percent"
+     },
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-04",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-04/korean-stocks-rise-20-in-seven-sessions-as-chipmakers-climb"
+     }
+    ]
+   }
+  ],
+  "rates": [],
+  "fx": [
+   {
+    "about": "Dollar and euro",
+    "rows": [
+     "DXY",
+     "EURUSD"
+    ],
+    "text": "US job openings beat forecasts and futures priced a Fed rate rise at the 9 December meeting, reports said; euro-area inflation eased, weighing on the euro.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "FinScans",
+      "d": "2026-12-02",
+      "u": "https://finscans.com/news/2026/12/02/us-dollar-index-hits-10481-as-markets-price-in-further-fed"
+     },
+     {
+      "p": "TMGM (Danske Bank note)",
+      "d": "2026-12-02",
+      "u": "https://www.tmgm.com/eng/analysis/market-news/article/euro-falls-against-us-dollar-as-us-labour-demand-strengthens-danske-bank-202612020723"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-12-01",
+      "u": "https://www.cnbc.com/2026/12/01/euro-zone-inflation-interest-rates.html"
+     }
+    ]
+   }
+  ],
+  "commodities": [
+   {
+    "about": "Bitcoin",
+    "rows": [
+     "BTC"
+    ],
+    "text": "Fears grew that advances in computing could weaken the encryption it relies on, and it fell to its lowest since 2024 on Thursday and Friday, reports said.",
+    "flag": "one report puts fund outflows first",
+    "sources": [
+     {
+      "p": "Forbes",
+      "d": "2026-12-03",
+      "u": "https://www.forbes.com/sites/digital-assets/2026/12/03/bitcoin-falls-to-lowest-since-2024-as-quantum-fears-roil-markets/"
+     },
+     {
+      "p": "The Nation (Thailand)",
+      "d": "2026-12-03",
+      "u": "https://www.nationthailand.com/business/trading-investment/40074245"
+     }
+    ]
+   },
+   {
+    "about": "Gold",
+    "rows": [
+     "GOLD"
+    ],
+    "text": "The slide in bitcoin sent investors back to traditional havens on Thursday, its strongest day of the week, two reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "The Nation (Thailand)",
+      "d": "2026-12-03",
+      "u": "https://www.nationthailand.com/business/trading-investment/40074245"
+     },
+     {
+      "p": "Goldstock Canada",
+      "d": "2026-12-03",
+      "u": "https://goldstockcanada.com/news/post-market-summary-for-precious-metals-december-3-2026-3466"
+     }
+    ]
+   },
+   {
+    "about": "Brent crude",
+    "rows": [
+     "BRENT"
+    ],
+    "text": "Record US output and rising US crude stocks outweighed attacks on Gulf shipping on Thursday, and a weak US jobs report weighed on Friday, reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "The Nation (Thailand)",
+      "d": "2026-12-03",
+      "u": "https://www.nationthailand.com/news/world/40074244"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-12-04",
+      "u": "https://www.cnbc.com/2026/12/04/oil-prices-brent-wti.html"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-04",
+      "u": "https://en.lb.ua/news/2026/12/04/52758_reuters_oil_prices_extend_losses.html"
+     }
+    ]
+   }
+  ],
+  "asia": [
+   {
+    "about": "Ringgit",
+    "rows": [
+     "USDMYR"
+    ],
+    "text": "Local reports tied each day's slip against the dollar to resilient US jobs data and a Fed rate rise priced for the 9 December meeting.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Malay Mail",
+      "d": "2026-12-03",
+      "u": "https://www.malaymail.com/amp/news/money/2026/12/03/ringgit-slips-against-us-dollar-as-stronger-us-jobs-data-lifts-greenback/245811"
+     },
+     {
+      "p": "The Star",
+      "d": "2026-12-04",
+      "u": "https://www.thestar.com.my/business/business-news/2026/12/04/ringgit-ends-lower-against-us-dollar-as-cautious-sentiment-persists-ahead-of-fomc-meeting"
+     }
+    ]
+   },
+   {
+    "about": "Australian shares",
+    "rows": [
+     "AS51"
+    ],
+    "text": "Higher every day; on Wednesday weaker-than-expected growth figures added to bets that the RBA has finished raising rates, and a stake purchase lifted Santos and energy shares, reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "ABC News (Australia)",
+      "d": "2026-12-02",
+      "u": "https://www.abc.net.au/news/2026-12-02/asx-markets-business-live-news/107449496"
+     },
+     {
+      "p": "Business Recorder",
+      "d": "2026-12-02",
+      "u": "https://www.brecorder.com/news/40451717/australian-shares-hit-over-two-week-high-as-weak-gdp-boosts-rate-hold-bets-santos-jumps"
+     }
+    ]
+   }
+  ]
+ },
+ "none": [],
+ "notes": []
+}
