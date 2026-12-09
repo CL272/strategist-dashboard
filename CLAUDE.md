@@ -2,11 +2,12 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 12** (`DESIGN_PLAN_12.md`, **proposed 8 Dec 2026, waiting for the owner's approval: nothing built**; mock-up
+**Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults, being built one step at a time; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
 "why" lines that a scheduled Claude task writes each Saturday into `docs/brief/`), year-on-year by date in `pipeline/`, a 3-month
-KLIBOR chart on Malaysia → Rates & bonds, and three repairs from Fable's review of Design plan 11. Do not build any of it before
-the owner approves; its seven decisions are at the end of the plan.
+KLIBOR chart on Malaysia → Rates & bonds, and three repairs from Fable's review of Design plan 11. Its decisions (defaults): a
+3-month average uses the months published, at least two of three; two sub-tabs, each one A4 page; a scheduled Claude task writes
+the "why" each Saturday 09:07 Malaysia time, on Opus, with a phone notification; no Monday run; web search only for sources.
 
 **Design plan 11** (`DESIGN_PLAN_11.md`, approved 7 Dec 2026 with the defaults; built 7–8 Dec 2026, one commit each): the owner's
 twelve charts (three already existed and were skipped: recession probability, financial conditions, profits) and the rest of

@@ -179,7 +179,7 @@ function renderLookAlike(c) {
   let also = null; const pk = LA_PEAKS.find(p => p[0] === state.laAlso);
   if (pk) {
     const ep = D.t.indexOf(pk[1]), d = ep >= W && ep + 12 <= e ? laDist(D.f, e, ep, W) : NaN;
-    if (isFinite(d)) { also = { c: ep, d, rank: cand.filter(x => x[0] < d).length + 1, of: cand.length, label: pk[0] }; series.push(line(`${pk[0]} high (to ${ml(D.t[ep])})`, path(ep, 12), col(4), { lineStyle: { type: 'dashed' } })); }
+    if (isFinite(d)) { also = { c: ep, d, rank: cand.filter(x => x[0] < d).length + 1, of: cand.length, label: pk[0] }; series.push(line(`to ${ml(D.t[ep])} (S&P 500 high)`, path(ep, 12), col(4), { lineStyle: { type: 'dashed' } })); }
     else also = { missing: true, label: pk[0] };
   }
   series[0].markLine = { silent: true, symbol: 'none', lineStyle: { color: tok('--muted'), type: 'dashed', width: 1 },
@@ -199,7 +199,7 @@ function renderLookAlike(c) {
   const rows = pick.map(([d, cc], i) => ({ name: `${ml(D.t[cc - W])} to ${ml(D.t[cc])}`, close: closeF(d), n: [3, 6, 12].map(k => ch(cc, k)), color: cols[i] }));
   const med = [0, 1, 2].map(i => { const v = rows.map(r => r.n[i]).filter(x => x != null).sort((a, b) => a - b); return v.length === 3 ? v[1] : null; });
   rows.push({ name: 'Median of the three', close: '', n: med });
-  if (also && !also.missing) rows.push({ name: `${also.label} high: ${ml(D.t[also.c - W])} to ${ml(D.t[also.c])}`, close: `${closeF(also.d)} · ${fmtNum(also.rank, 0)} of ${fmtNum(also.of, 0)}`, n: [3, 6, 12].map(k => ch(also.c, k)), color: col(4) });
+  if (also && !also.missing) rows.push({ name: `${ml(D.t[also.c - W])} to ${ml(D.t[also.c])} (S&P 500 high)`, close: `${closeF(also.d)} · ${fmtNum(also.rank, 0)} of ${fmtNum(also.of, 0)}`, n: [3, 6, 12].map(k => ch(also.c, k)), color: col(4) });
   rows.push({ name: `Latest: ${ml(D.t[e - W])} to ${ml(D.t[e])}`, close: '', n: [null, null, null], latest: true, color: col(0) });
   let wrap = c.root.querySelector('.la-tbl'); if (!wrap) { wrap = el('div', { class: 'table-wrap la-tbl' }); c.root.insertBefore(wrap, c.noteEl); }
   const num = (x, latest) => el('td', { class: 'num ' + (x == null ? '' : x >= 0 ? 'up' : 'dn'), text: x == null ? '–' : fmt(x), title: x == null ? (latest ? 'Not known yet' : 'Not in the data') : '' });
@@ -212,7 +212,7 @@ function renderLookAlike(c) {
     : `Tested every third month from ${yr(R.first)} to ${yr(R.last)} (${fmtNum(R.n, 0)} times), using only what was known then, the median of the three closest look-alikes got the direction of the next 12 months right ${pc(R.hit)} of the time; `
       + `${D.subj} simply went up over 12 months ${pc(R.up)} of the time, and the correlation between what the look-alikes did next and what followed was ${R.corr == null ? 'not measurable' : fmtCorr(R.corr)}.`;
   setNote(c, rec + ` The latest ${W} months (to ${ml(D.t[e])}) are matched most closely by ${rows.slice(0, 3).map(r => r.name).join('; ')}; over the 12 months after them the median change was ${med[2] == null ? 'not known' : fmt(med[2])}.`
-    + (also ? also.missing ? ` The window to the ${also.label} high is not in this series’ history at a ${W}-month window.` : ` The window to the ${also.label} high ranks ${fmtNum(also.rank, 0)} of ${fmtNum(also.of, 0)} past windows by closeness.` : '')
+    + (also ? also.missing ? ` The window to ${monthLab(LA_PEAKS.find(p => p[0] === also.label)[1])} (the S&P 500’s ${also.label} high) is not in this series’ history at a ${W}-month window.` : ` The window to ${ml(D.t[also.c])} (the S&P 500’s ${also.label} high) ranks ${fmtNum(also.rank, 0)} of ${fmtNum(also.of, 0)} past windows by closeness.` : '')
     + (miss.length ? ` No figure was published for ${miss.join(', ')}: ${miss.length > 1 ? 'those months are' : 'that month is'} left out of the match and the line, never filled in.` : '')
     + ` Series: ${D.what}. The path is the ${D.log ? 'log of the price' : 'level'} less its value at the start of the window; closeness is the root-mean-square gap between two paths, month by month; `
     + 'the candidates are every past window that ended at least 12 months before the latest month and does not overlap it, and the three shown are the closest that are at least one window apart. '
@@ -538,7 +538,7 @@ function buildMore() {
     kw: ['analog', 'analogue', 'history repeats', 'then and now', 'overlay', 'fractal', '1929', '1999', 'look-alike'] });
   { const c = cards.la_chart;   // "Also show": the window that ended at a past market high, close match or not, with its rank
     c.alsoSel = el('select', { class: 'mini-select', 'aria-label': 'Also show the window to a past market high' },
-      ...[['none', 'none'], ...LA_PEAKS.map(([y, t]) => [y, `${y} high (to ${monthLab(t)})`])].map(([v, l]) => el('option', { value: v, text: l })));
+      ...[['none', 'none'], ...LA_PEAKS.map(([y, t]) => [y, `to ${monthLab(t)} (S&P 500 high)`])].map(([v, l]) => el('option', { value: v, text: l })));
     c.alsoSel.addEventListener('change', () => { state.laAlso = c.alsoSel.value; c.render(); });
     c.root.querySelector('.card-head').after(el('div', { class: 'pairsel' }, el('span', { class: 'muted small', text: 'Also show' }), c.alsoSel)); }
   const sg = $('#stGrid');
@@ -634,8 +634,15 @@ state.usHoldView = 'countries';
 const TIC_LINES = [['TIC_JP', 'Japan'], ['TIC_UK', 'United Kingdom'], ['TIC_CN', 'China'], ['TIC_IN', 'India'], ['TIC_AE', 'United Arab Emirates']];
 function ticPts(id) {   // the series over the range shown, broken before each yearly survey break (figures either side are on different bases)
   const s = S[id], br = new Set(((s.meta || {}).breaks || []).map(m => Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1))), out = [];
-  pts(s, state.from, state.to).forEach(([t, v]) => { if (br.has(t) && out.length) out.push([t - 15 * DAY, null]); out.push([t, v]); });
+  pts(s, state.from, state.to).forEach(([t, v]) => { const prev = out.length ? out[out.length - 1][0] : null;
+    if (prev != null && (br.has(t) || t - prev > 45 * DAY)) out.push([t - 15 * DAY, null]);   // a survey break, or a month the table leaves out (India, 2005)
+    out.push([t, v]); });
   return out;
+}
+function ticHoles(s) {   // the years (or months) a holder's row is missing from Treasury's tables, as words: the line breaks there
+  const gaps = []; for (let i = 1; i < s.t.length; i++) if (s.t[i] - s.t[i - 1] > 45 * DAY) gaps.push([addMonths(s.t[i - 1], 1), addMonths(s.t[i], -1)]);
+  return gaps.length ? ` (with no row in ${gaps.map(([a, b]) => new Date(a).getUTCMonth() === 0 && new Date(b).getUTCMonth() === 11 && new Date(a).getUTCFullYear() === new Date(b).getUTCFullYear()
+    ? String(new Date(a).getUTCFullYear()) : a === b ? monthLab(a) : `${monthLab(a)} to ${monthLab(b)}`).join(', ')}: the line breaks there)` : '';
 }
 function ticYoY(id) {   // latest figure and its change on the same month a year before
   const s = S[id], n = s.v.length - 1, t = s.t[n], i = s.t.indexOf(addMonths(t, -12));
@@ -678,7 +685,7 @@ function renderUsHolders(c) {
   const Y = L.map(([id, name]) => ({ name, ...ticYoY(id) })), t = Y[0].t, ae = S.TIC_AE, ind = S.TIC_IN, uk = ((S.TIC_UK || {}).meta || {}).uk_with_islands;
   setNote(c, `In ${monthLab(t)}: ` + Y.map(y => `${y.name === 'United Arab Emirates' ? 'the UAE' : y.name === 'United Kingdom' ? 'the UK' : y.name} $${fmtNum(y.v, 0)}bn${y.ch != null ? ` (${sign(y.ch)}${fmtNum(Math.abs(y.ch), 1)}% on a year)` : ''}`).join(', ') + '. '
     + 'Holdings are recorded by where the securities are held in custody, not by who owns them: London, Brussels and Luxembourg hold for investors elsewhere, and a country’s own holdings can sit in another’s line. '
-    + `Each line starts where the Treasury’s own row starts: India in ${ind ? monthLab(ind.t[0]) : 'January 2002'}; the UAE was reported inside “oil exporters” before ${ae ? monthLab(ae.t[0]) : 'January 2012'}, so its line cannot go further back. `
+    + `Each line starts where the Treasury’s own row starts: India in ${ind ? monthLab(ind.t[0]) : 'January 2002'}${ind ? ticHoles(ind) : ''}; the UAE was reported inside “oil exporters” before ${ae ? monthLab(ae.t[0]) : 'January 2012'}, so its line cannot go further back. `
     + (uk ? `Until ${monthLab(Date.UTC(+uk[1].slice(0, 4), +uk[1].slice(5, 7) - 1, 1))} the UK row includes the Channel Islands and the Isle of Man. ` : '')
     + 'Gaps mark the yearly survey breaks the Treasury marks (each June from 2002 to 2011, and December 2011): figures either side of a gap are on different survey bases. Total and By type are one click away.');
   setSource(c, 'US Treasury, TIC: major foreign holders of Treasury securities (mfhhis01, slt_table5)');

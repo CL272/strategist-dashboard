@@ -1,7 +1,7 @@
 # Design plan 12: a Weekly brief that says why, year-on-year by date, and a 3M KLIBOR chart
 
-**Status (8 Dec 2026): proposed by Fable, waiting for the owner's approval. Nothing here is built. Opus builds after
-approval, one commit per step.**
+**Status (9 Dec 2026): approved by the owner ("Go with the defaults": all seven decisions as recommended). Opus builds one
+commit per step, Steps 0 to 6 in order; see "As built" at the end.**
 `CLAUDE.md` rules still apply. Mock-up: `design/brief2.html` and `design/brief2.png` (not published).
 
 ## What the owner asked (8 Dec 2026)
@@ -350,3 +350,10 @@ real file. After each push: the change is on the live site and the page loads wi
 - Figures come from data and code; Claude writes words about reports. No figure on the brief is typed by the writer.
 - No advice anywhere on the brief; nothing from the licensed list; nothing private. The vault is untouched.
 - The dry-run lines in the mock-up are not published: the first real brief is written under the rules in Step 5.
+
+## As built
+
+**Step 0 (9 Dec 2026).** `breakGaps` (app.js) breaks a monthly line wherever more than 45 days separate two points; "Wages vs prices"
+uses it on both lines and on the shaded gap, so CPI's missing October 2025 and October 2026 show as breaks. `ticPts` breaks the
+foreign-holder lines at a missing month as well as at a survey break, and the note names India's missing year (`ticHoles`: "with
+no row in 2005"). Look-alikes' "Also show" reads "to Aug 1987 (S&P 500 high)" in the menu, the legend, the table and the note.

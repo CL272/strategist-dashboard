@@ -2866,18 +2866,18 @@ const pct1 = v => fmtNum(v, 1) + '%', pct2 = v => fmtNum(v, 2) + '%', pct0 = v =
 function renderUsRealWage(c) {
   if (!has('AHE', 'CPI')) return setEmpty(c, 'Hourly earnings arrive with the next data refresh.');
   const w = yoyOf('AHE'), p = yoyOf('CPI'), nW = 'Hourly earnings, % on a year', nP = 'Consumer prices (CPI), % on a year', cW = col(0), cP = col(1);
-  drawLines(c, [{ name: nW, data: pts(w, state.from, state.to), color: cW }, { name: nP, data: pts(p, state.from, state.to), color: cP }],
+  drawLines(c, [{ name: nW, data: breakGaps(pts(w, state.from, state.to)), color: cW }, { name: nP, data: breakGaps(pts(p, state.from, state.to)), color: cP }],
     { fmt: v => sign(v) + fmtNum(Math.abs(v), 1) + '%', axisFmt: v => fmtNum(v, 0) + '%', zero: true, endLabels: false, areas: recessionAreas(state.from, state.to) });
   // the gap: months both have, stacked so that the shading runs from the lower line to the higher one
   const pm = new Map(p.t.map((t, i) => [t, p.v[i]])), G = [];
   w.t.forEach((t, i) => { const y = pm.get(t); if (y != null && w.v[i] != null) G.push([t, w.v[i], y]); });
-  const inR = G.filter(([t]) => t >= state.from && t <= state.to), base = inR.map(([t, a, b]) => [t, Math.min(a, b)]);
+  const inR = G.filter(([t]) => t >= state.from && t <= state.to), base = breakGaps(inR.map(([t, a, b]) => [t, Math.min(a, b)]));
   const gapSer = (name, data, color) => ({ name, type: 'line', data, stack: 'gap', stackStrategy: 'all', symbol: 'none', silent: true, z: 1,
     lineStyle: { width: 0 }, areaStyle: color ? { color: hexA(color, 0.16) } : { opacity: 0 }, emphasis: { disabled: true } });
   const hide = ['·base', '·wages ahead', '·prices ahead'];
   c.inst.setOption({ legend: { data: [nW, nP] },
     tooltip: { formatter: (f => ps => f((Array.isArray(ps) ? ps : [ps]).filter(x => !hide.includes(x.seriesName))))(tipFormatter(v => sign(v) + fmtNum(Math.abs(v), 1) + '%')) },
-    series: [{}, {}, gapSer(hide[0], base), gapSer(hide[1], inR.map(([t, a, b]) => [t, Math.max(a - b, 0)]), cW), gapSer(hide[2], inR.map(([t, a, b]) => [t, Math.max(b - a, 0)]), cP)] });
+    series: [{}, {}, gapSer(hide[0], base), gapSer(hide[1], breakGaps(inR.map(([t, a, b]) => [t, Math.max(a - b, 0)])), cW), gapSer(hide[2], breakGaps(inR.map(([t, a, b]) => [t, Math.max(b - a, 0)])), cP)] });
   if (!G.length) return;
   const [L, a, b] = G[G.length - 1], gap = a - b, up = gap >= 0;
   let k = G.length - 1; while (k > 0 && (G[k - 1][1] - G[k - 1][2] >= 0) === up) k--;
@@ -2891,6 +2891,9 @@ function renderUsRealWage(c) {
     + 'The earnings series begins in March 2006, so the lines begin in March 2007 and cover two recessions. In 2020 the average jumped because lower-paid jobs were lost first, not because pay rose.');
   setSource(c, 'BLS via FRED (CES0500000003 average hourly earnings, CPIAUCSL consumer prices); recession shading NBER (USREC); calculated');
 }
+// Design plan 12, Step 0: points [t, v] of a monthly series with a break (a null) wherever a month is missing, so a line never joins
+// across a month that was never published (US CPI, October 2025) or a year a source left out (India in Treasury's 2005 table)
+function breakGaps(p, maxGap = 45 * DAY) { const out = []; p.forEach(([t, v], i) => { if (i && t - p[i - 1][0] > maxGap) out.push([p[i - 1][0] + 15 * DAY, null]); out.push([t, v]); }); return out; }
 function yoyOf(id, k = 12) {   // YoY % of a monthly index series (cached)
   const key = id + '_YOYc'; if (S[key]) return S[key];
   const s = S[id], t = [], v = [], f = freqOf(s);
