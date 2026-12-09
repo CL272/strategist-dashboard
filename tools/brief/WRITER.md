@@ -64,7 +64,9 @@ drafted by Claude and links each one to its reports.
      below give, attributed. Nothing that is not in the lines below.
    - `about`: at most 24 characters, the market(s) the line is about ("US Treasuries", "Ringgit", "Gold and silver").
    - `rows`: the row ids the line explains, from that block's `rows` in `facts.json`.
-   - `text`: at most 240 characters, one or two sentences, attributed (rule 4).
+   - `text`: at most 240 characters, one or two sentences, attributed (rule 4). The page prints it after `about` in bold, so
+     do not repeat `about`: write it so the label reads as the subject (about "Ringgit", text "Local reports tied each day's
+     slip against the dollar to …").
    - `flag`: empty, or at most 60 characters when reports differ ("reports differ on the cause").
    - `sources`: one to three, each `{ "p": publisher, "d": the report's own date (YYYY-MM-DD), "u": its https link }`. Use
      the publisher's name as `tools/brief/publishers.json` spells it. **Copy each link exactly as the search returned it;
