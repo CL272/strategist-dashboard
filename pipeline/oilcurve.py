@@ -3,7 +3,9 @@ Oil futures curve: Brent and WTI front month against the contract 12 months furt
 symbols such as BZF27.NYM, CLF27.NYM). Front − 12M above zero = backwardation (prompt barrels dearer than later
 ones: a tight market); below zero = contango (ample supply).
 
-The front contract is found by matching the continuous future (BZ=F, CL=F) against the next few dated contracts.
+The front contract is the one pipeline/futures.py finds on completed days (Design plan 13, Step 3; it used to be matched
+against the continuous future's live quote, which Yahoo moves between contracts during a day: March on 9 Dec 2026 at 08:34
+UTC, February an hour later).
 History: the current pair's daily closes (about 2 years), merged into archive/ so that, as contracts roll, the archive
 keeps a constant-maturity record from now on. Writes docs/data/oilcurve.json. Isolated: a failure keeps the previous file.
 """
@@ -14,6 +16,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import requests
 
+import futures
 from fetch import load_existing, merge_archive, pack, unpack, write
 
 URL = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=2y&interval=1d"
@@ -41,23 +44,16 @@ def build(status: dict) -> None:
     print("Oil futures curve")
     old = load_existing("oilcurve.json")
     out, errs, meta = {}, {}, {}
-    today = pd.Timestamp.today()
     for key, (root, name) in OILS.items():
         try:
-            cont = closes(f"{root}=F")
+            cont = futures.closes(f"{root}=F", "6mo")
             if cont is None:
                 raise RuntimeError("no continuous future")
-            front = None
-            for i in range(0, 5):
-                ym = today + pd.DateOffset(months=i)
-                sym = contract(root, ym.year, ym.month)
-                s = closes(sym)
-                if s is not None and abs(s.iloc[-1] / cont.iloc[-1] - 1) < 0.003:
-                    front = (sym, ym.year, ym.month, s)
-                    break
-            if front is None:
+            sym_f = futures.find(root, "NYM", cont, days=10)["front"]   # the contract matched on the last completed day
+            sf = closes(sym_f) if sym_f else None
+            if sf is None:
                 raise RuntimeError("front contract not matched")
-            sym_f, y, m, sf = front
+            y, m = 2000 + int(sym_f.split(".")[0][-2:]), CODES.index(sym_f.split(".")[0][-3]) + 1
             far_y, far_m = (y + 1, m)
             sym_b = contract(root, far_y, far_m)
             sb = closes(sym_b)

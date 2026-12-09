@@ -660,6 +660,22 @@ def main() -> int:
             status[sid] = "missing"
         print(f"  {sid:<12} {status[sid]}")
         time.sleep(0.3)
+    # Design plan 13, Step 3: the futures rows, one contract at a time (pipeline/futures.py): completed values as fetched, the live
+    # point from the front contract, the changes of contract (`rolls`) and a companion `ID_C`; a failure leaves the row as fetched
+    try:
+        import futures
+        for sid in futures.FUT:
+            if status.get(sid) != "ok":
+                continue
+            try:
+                s, extra, comp, cmeta = futures.apply(sid, unpack(yahoo[sid]))
+                yahoo[sid] = {**yahoo[sid], **extra, **pack(s)}
+                yahoo[f"{sid}_C"] = {**cmeta, "unit": yahoo[sid].get("unit", ""), **pack(comp)}
+                print(f"  {sid:<12} front {extra['front']}, {len(extra['rolls'])} recorded changes")
+            except Exception as e:
+                print(f"  {sid:<12} futures step failed ({type(e).__name__}: {str(e)[:100]}): as fetched, no companion")
+    except Exception as e:
+        print(f"  futures step failed: {type(e).__name__}: {str(e)[:120]}")
     # Design plan 13, Step 2: USDMYR is Bank Negara's 5pm rate (archive + this month's), Yahoo's re-dated quote after its last day
     try:
         import bnm_fx

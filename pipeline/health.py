@@ -127,6 +127,23 @@ def build_health(status: dict) -> dict:
                              "age_days": (today - last).days, "allowed_days": 10, "state": "stale" if abs(gap) > MYR_GAP else "ok"})
     except Exception:
         pass
+    # Design plan 13, Steps 3 and 4: a futures row whose continuous symbol matched no dated contract on its last three completed days or
+    # more, and one whose front contract's closes could not be archived (archive/futures_closes.csv)
+    # (pipeline/futures.py keeps the last front found; Yahoo may have stopped listing it, or moved the symbol to a contract outside
+    # the months searched)
+    try:
+        y = json.loads((OUT / "yahoo.json").read_text())
+        for sid, s in y.items():
+            if isinstance(s, dict) and (s.get("front_unmatched") or 0) >= 3:
+                rows.append({"id": f"{sid}_FRONT", "label": f"{s.get('label', sid)}: no dated contract matches the front month for {s['front_unmatched']} days (last {s.get('front')} on {s.get('front_since')})",
+                             "source": s.get("source", ""), "file": "yahoo.json", "freq": "daily", "last": s.get("front_since", ""),
+                             "age_days": s["front_unmatched"], "allowed_days": 2, "state": "stale"})
+            if isinstance(s, dict) and s.get("front") and s.get("closes_kept") is False:   # a gap in the kept closes cannot open silently
+                rows.append({"id": f"{sid}_CLOSES", "label": f"{s.get('label', sid)}: the front contract's closes were not archived for its last completed day ({s.get('front')}{'; ' + s['closes_error'] if s.get('closes_error') else ''})",
+                             "source": "archive/futures_closes.csv", "file": "yahoo.json", "freq": "daily", "last": "", "age_days": None,
+                             "allowed_days": None, "state": "stale"})
+    except Exception:
+        pass
     # the RBA Statement figures kept by hand in config.RBA_SMP (NAIRU, forecasts): refresh after each quarterly Statement
     try:
         from config import RBA_SMP
