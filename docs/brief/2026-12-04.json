@@ -1,9 +1,9 @@
 {
  "v": 1,
  "week_end": "2026-12-04",
- "written": "2026-12-09T10:17:00Z",
+ "written": "2026-12-10T15:51:00Z",
  "writer": "Claude (by request)",
- "summary": "US data whipsawed markets: strong job openings lifted yields and the dollar on Tuesday, with a Fed rate rise priced for 9 December; on Friday payrolls fell and an AI sell-off hit Wall Street and Seoul. Bitcoin sank on encryption fears, lifting gold; oil jumped on Hormuz mine claims, then gave most back. The ringgit fell daily; the KLCI lost Monday's gain.",
+ "summary": "US data whipsawed markets: strong job openings lifted yields and the dollar on Tuesday, with a Fed rate rise priced for 9 December; on Friday payrolls fell and an AI sell-off hit Wall Street and Seoul. Bitcoin sank on encryption fears, lifting gold; oil jumped on Hormuz mine claims, then gave most back. The ringgit weakened; the KLCI lost Monday's gain.",
  "blocks": {
   "equities": [
    {
@@ -13,7 +13,7 @@
      "NDX"
     ],
     "flag": "",
-    "text": "Friday's fall erased the week's gain: chipmakers led after a report that Nvidia would delay a quarterly filing and another that OpenAI's revenue was running short of its targets, reports said.",
+    "text": "Friday's fall wiped out the S&P 500's gain for the week: chipmakers led a slide in AI shares after a report that Nvidia was likely to delay a quarterly filing and another that OpenAI was running behind its revenue targets, reports said.",
     "sources": [
      {
       "p": "Reuters",
@@ -33,7 +33,7 @@
      "KOSPI"
     ],
     "flag": "",
-    "text": "Foreign investors bought chipmakers on Monday as a market stabilisation fund began calling its capital; Friday's fall, which ended a six-session rise, followed the report on OpenAI's revenue.",
+    "text": "Foreign investors were heavy net buyers on Monday as chipmakers led the rise and a market stabilisation fund began calling its capital; Friday's fall, which ended a six-session rise, followed the report on OpenAI's revenue.",
     "sources": [
      {
       "p": "Seoul Economic Daily",
@@ -62,8 +62,13 @@
      "REAL10Y"
     ],
     "flag": "",
-    "text": "Yields jumped on Tuesday as job openings hit a two-year high and oil rose, then fell on Friday after payrolls unexpectedly declined; a quarter-point Fed rise stayed priced for 9 December, reports said.",
+    "text": "Yields jumped on Tuesday as job openings hit their highest in over two years, a factory survey beat forecasts and oil rose; they fell on Friday after payrolls unexpectedly declined, with a quarter-point Fed rise still priced for 9 December.",
     "sources": [
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-01",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-01/us-10-year-yield-rises-past-5-as-risk-assets-recover-oil-gains"
+     },
      {
       "p": "Babypips",
       "d": "2026-12-02",
@@ -85,22 +90,17 @@
      "EURUSD"
     ],
     "flag": "",
-    "text": "The dollar firmed as job openings beat forecasts and futures priced a Fed rate rise for 9 December, reports said; a Danske Bank note tied the euro's slide, to a 20-month low, to the stronger US labour data.",
+    "text": "The dollar index rose to its highest since March 2025 on Tuesday as job openings beat forecasts; the euro, already at its lowest since April 2025 on Monday, eased again as euro-zone inflation cooled, reports said.",
     "sources": [
      {
-      "p": "FinScans",
-      "d": "2026-12-02",
-      "u": "https://finscans.com/news/2026/12/02/us-dollar-index-hits-10481-as-markets-price-in-further-fed"
+      "p": "Reuters",
+      "d": "2026-12-01",
+      "u": "https://www.staradvertiser.com/2026/12/01/breaking-news/dollar-hits-160-yen-as-intervention-concerns-grow/"
      },
      {
-      "p": "TMGM (Danske Bank note)",
-      "d": "2026-12-02",
-      "u": "https://www.tmgm.com/eng/analysis/market-news/article/euro-falls-against-us-dollar-as-us-labour-demand-strengthens-danske-bank-202612020723"
-     },
-     {
-      "p": "CNBC",
-      "d": "2026-12-04",
-      "u": "https://www.cnbc.com/2026/12/04/treasury-yields-bonds-fed.html"
+      "p": "Reuters",
+      "d": "2026-12-01",
+      "u": "https://www.devdiscourse.com/article/international/4014604-forex-dollar-retreats-from-20-month-high-before-us-labour-data"
      }
     ]
    }
@@ -113,7 +113,7 @@
      "GOLD"
     ],
     "flag": "one report puts fund outflows first",
-    "text": "Bitcoin fell to its lowest since early 2024 on Thursday and Friday on fears that advances in computing could weaken its encryption; the money leaving it lifted gold, most of all on Thursday, reports said.",
+    "text": "Bitcoin fell to its lowest since August 2024 on Thursday on fears that advances in computing could weaken its encryption, and to its lowest since early 2024 on Friday; the money leaving it lifted gold, most of all on Thursday, reports said.",
     "sources": [
      {
       "p": "Forbes",
@@ -122,13 +122,13 @@
      },
      {
       "p": "The Nation (Thailand)",
-      "d": "2026-12-03",
+      "d": "2026-12-04",
       "u": "https://www.nationthailand.com/business/trading-investment/40074245"
      },
      {
-      "p": "Goldstock Canada",
-      "d": "2026-12-03",
-      "u": "https://goldstockcanada.com/news/post-market-summary-for-precious-metals-december-3-2026-3466"
+      "p": "Bloomberg",
+      "d": "2026-12-04",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-03/stock-market-today-dow-s-p-live-updates"
      }
     ]
    },
@@ -137,17 +137,17 @@
     "rows": [
      "BRENT"
     ],
-    "flag": "",
-    "text": "It ended a little higher: it jumped on Tuesday after Iran said tankers had struck mines in the Strait of Hormuz, then fell on record US output on Thursday and weak US jobs data on Friday, reports said.",
+    "flag": "reports' weekly fall is front month: see the note",
+    "text": "It jumped on Tuesday after Iran said tankers had struck mines in the Strait of Hormuz, then fell on Thursday on record US output and rising US crude stocks, and on Friday after weak US jobs data and a build in inventories, reports said.",
     "sources": [
      {
       "p": "The Nation (Thailand)",
-      "d": "2026-12-01",
+      "d": "2026-12-02",
       "u": "https://www.nationthailand.com/news/world/40074157"
      },
      {
       "p": "The Nation (Thailand)",
-      "d": "2026-12-03",
+      "d": "2026-12-04",
       "u": "https://www.nationthailand.com/news/world/40074244"
      },
      {
@@ -165,7 +165,7 @@
      "KLCI"
     ],
     "flag": "",
-    "text": "A late rally in bank and utility shares lifted it on Monday; it then fell for four days, ending the week lower with regional markets as sentiment stayed cautious, local reports said.",
+    "text": "A late rally in bank and utility shares lifted it on Monday, which an analyst tied to the regional rally in chip shares; it ended the week lower, falling on Friday with regional markets as sentiment stayed cautious, local reports said.",
     "sources": [
      {
       "p": "Malay Mail",
@@ -189,8 +189,8 @@
     "rows": [
      "USDMYR"
     ],
-    "flag": "",
-    "text": "Weaker every day: local reports cited caution before the Fed's meeting, where a rate rise was priced, and on Thursday firmer US private payrolls data.",
+    "flag": "another report called the hiring figure a miss",
+    "text": "It weakened on Thursday as US private hiring picked up from October, lifting the dollar, and on Friday on caution before the Fed's meeting, where a rate rise was priced, local reports said.",
     "sources": [
      {
       "p": "Malay Mail",
@@ -201,6 +201,11 @@
       "p": "The Star",
       "d": "2026-12-04",
       "u": "https://www.thestar.com.my/business/business-news/2026/12/04/ringgit-ends-lower-against-us-dollar-as-cautious-sentiment-persists-ahead-of-fomc-meeting"
+     },
+     {
+      "p": "The Nation (Thailand)",
+      "d": "2026-12-04",
+      "u": "https://www.nationthailand.com/business/trading-investment/40074245"
      }
     ]
    },
@@ -210,7 +215,7 @@
      "AS51"
     ],
     "flag": "",
-    "text": "Higher every day; on Wednesday weaker-than-expected growth figures added to bets that the RBA has finished raising rates, and a stake purchase lifted Santos and energy shares, reports said.",
+    "text": "Wednesday's rise was its fifth in a row: weaker-than-expected growth figures lifted bets that the RBA would hold rates, and a stake purchase lifted Santos and energy shares, reports said.",
     "sources": [
      {
       "p": "ABC News (Australia)",
@@ -218,7 +223,7 @@
       "u": "https://www.abc.net.au/news/2026-12-02/asx-markets-business-live-news/107449496"
      },
      {
-      "p": "Business Recorder",
+      "p": "Reuters",
       "d": "2026-12-02",
       "u": "https://www.brecorder.com/news/40451717/australian-shares-hit-over-two-week-high-as-weak-gdp-boosts-rate-hold-bets-santos-jumps"
      }
@@ -228,6 +233,6 @@
  },
  "none": [],
  "notes": [
-  "Brent and gold changed to their February contracts in the week. Their 1W figures are on that one contract (the roll tag gives the front-month figure as quoted, which news reports often use)."
+  "Brent and gold changed to their February contracts in the week; their 1W figures are on that one contract. Reports giving Brent a weekly fall of about 4% compare front month with front month."
  ]
 }
