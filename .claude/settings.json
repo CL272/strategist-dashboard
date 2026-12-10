@@ -5,6 +5,7 @@
       "Bash(git status)",
       "Bash(node tools/brief-facts.js)",
       "Bash(node tools/brief-facts.js:*)",
+      "Bash(gh workflow run \"Update data & publish dashboard\" --repo CL272/strategist-dashboard --ref main)",
       "Bash(node tools/brief-check.js)",
       "Bash(node tools/brief-check.js:*)",
       "Bash(git add docs/brief)",

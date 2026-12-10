@@ -10,8 +10,8 @@ Yahoo's currency value for a date was the price at the start of that day: each v
 Negara's 5pm rate. Its rules are in "Commodity futures" and "Currencies" in the list below. **Follow-up of 10 Dec 2026** (its
 last "As built" entry): GitHub fires the scheduled refresh only 2 to 4 times a day, so a day's currency close is now kept from
 Yahoo's timed last quote by any later run (a weekend run keeps Friday's), and 25 Dec and 1 Jan are stepped over. **Still to do, by Fable**: check the
-briefs of 12 and 19 Dec 2026 against Bank Negara's rates and the dated contracts, and on the first weekend that Friday's
-currency closes are on the site on Saturday.
+briefs written on 13 and 20 Dec 2026 (the weeks to 11 and 18 Dec) against Bank Negara's rates and the dated contracts, and on
+the first weekend that Friday's currency closes were kept.
 
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
@@ -19,6 +19,7 @@ currency closes are on the site on Saturday.
 KLIBOR chart on Malaysia → Rates & bonds, and three repairs from Fable's review of Design plan 11. Its decisions (defaults): a
 3-month average uses the months published, at least two of three; two sub-tabs, each one A4 page; a scheduled Claude task writes
 the "why" each Saturday 09:07 Malaysia time, on Opus, with a phone notification; no Monday run; web search only for sources.
+Since then the owner chose Fable for the writer (9 Dec 2026) and moved the run to Sunday about 3pm (10 Dec 2026).
 
 **Design plan 11** (`DESIGN_PLAN_11.md`, approved 7 Dec 2026 with the defaults; built 7–8 Dec 2026, one commit each): the owner's
 twelve charts (three already existed and were skipped: recession probability, financial conditions, profits) and the rest of
@@ -127,16 +128,17 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   file: the local copy or the live-news branch; at most 150 a feed). `.claude/settings.json` pre-approves only the procedure's
   commands. The publish workflow's first step ("Weekly brief guard") stops the deploy and opens a `brief-guard` issue while a commit
   titled "Weekly brief:" from the last 21 days touches anything outside `docs/brief/` and is not reverted.
-  **The scheduled task** "Weekly brief" (the owner's account, Claude app → scheduled tasks): Saturday 09:07 Malaysia time, a fresh
+  **The scheduled task** "Weekly brief" (the owner's account, Claude app → scheduled tasks): **Sunday 14:48 Malaysia time** (the
+  owner's choice of 10 Dec 2026, "around 3pm"; it was Saturday 09:07, and the page says "written on Sunday afternoon"), a fresh
   session in the "Strategist dashboard (market data)" environment, **Fable** (the owner's choice after the review of 9 Dec 2026: the
   first brief, written by Opus, was not good enough), a phone notification (no email), no connectors; its prompt
-  only points to `WRITER.md` for the week that ended the day before. **When Friday's closes are not on the site** (exit 2) the
-  writer stops and writes nothing. That can happen: GitHub fires the site's scheduled refresh only 2 to 4 times a day at irregular
-  times (on Fri 4 Dec 2026 the first run after the US close came at 01:39 UTC on Saturday, after the task's 01:07 start). A step
-  letting the writer start one refresh itself (`gh workflow run "Update data & publish dashboard" --repo CL272/strategist-dashboard
-  --ref main`, then `node tools/brief-facts.js --wait 9`) was drafted on 10 Dec 2026 and **not shipped: it widens what the
-  unattended writer may do, so it waits for the owner's yes** (the drafted text is in `DESIGN_PLAN_13.md`, follow-up of 10 Dec).
-  Until then a session with the owner's go-ahead starts the refresh (Fable's Saturday check-ins do it before the task runs). **It needs the repository attached** (claude.ai/code/routines →
+  only points to `WRITER.md` for the week that ended on the most recent Friday. **When Friday's closes are not on the site**
+  (exit 2; GitHub fires the site's scheduled refresh only 2 to 4 times a day at irregular times) the writer starts one refresh
+  itself (`gh workflow run "Update data & publish dashboard" --repo CL272/strategist-dashboard --ref main`, exactly that, once) and
+  waits with `node tools/brief-facts.js --wait 9`; still not ready, it stops and writes nothing. That is the one thing it may do
+  besides writing `docs/brief/`, and the command is pre-approved in `.claude/settings.json` **because the owner said yes to it on
+  10 Dec 2026** (the session's automatic check had declined the pre-approval without that yes: never widen what the unattended
+  writer may do without asking the owner). **It needs the repository attached** (claude.ai/code/routines →
   the task → Edit → Repository): the tool that creates tasks cannot attach one, and without it the run writes and checks the brief
   but its push is refused (the first test of 9 Dec 2026). The owner attached it the same day and the second test passed: an
   unattended run wrote the brief for the week to 27 Nov and pushed it to `main` (commit `96de7d2`, only `docs/brief/`), with no

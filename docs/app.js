@@ -6111,7 +6111,7 @@ function buildWeekly() {
     el('article', { class: 'wb wb2', id: 'wkWhy' }), el('article', { class: 'wb', id: 'wkPage' }));
 }
 // Design plan 12, Step 3: "What moved and why". The figures are the dashboard's own; the summary and the "what drove it" lines come
-// from the week's file, docs/brief/YYYY-MM-DD.json (the Friday), written by a scheduled Claude task each Saturday from dated public
+// from the week's file, docs/brief/YYYY-MM-DD.json (the Friday), written by a scheduled Claude task each Sunday from dated public
 // reports, each line with its sources (tools/brief/WRITER.md). A file is shown only for its own week. Text is always set as text.
 const WK_BLOCKS = [['Equities', 'equities', 'SPX'], ['Rates & credit', 'rates', 'UST10Y'], ['FX', 'fx', 'DXY'], ['Commodities & vol', 'commodities', 'BRENT']];
 const BRIEF = { index: undefined, weeks: {}, busy: false };
@@ -6166,7 +6166,7 @@ function renderWhy(end) {
     page.append(el('p', { class: 'wb2-by', text: by }));
     for (const n of (B.b.notes || []).slice(0, 2)) page.append(el('p', { class: 'wb2-by', text: 'Note: ' + String(n) }));
     txt.push(String(B.b.summary || ''), by, ...(B.b.notes || []).map(n => 'Note: ' + n), '');
-  } else page.append(el('p', { class: 'wb2-by', text: B.st === 'loading' ? 'Loading the week’s drivers…' : B.st === 'pending' ? 'The summary and the “what drove it” lines for this week are written on Saturday morning, Malaysia time, from dated public reports; the figures below are already final.' : 'No summary or drivers were written for this week; the figures below are the dashboard’s own.' }));
+  } else page.append(el('p', { class: 'wb2-by', text: B.st === 'loading' ? 'Loading the week’s drivers…' : B.st === 'pending' ? 'The summary and the “what drove it” lines for this week are written on Sunday afternoon, Malaysia time, from dated public reports; the figures below are already final.' : 'No summary or drivers were written for this week; the figures below are the dashboard’s own.' }));
   // two columns: the tables down the left, the drivers down the right under their group's name (the page is as tall as the longer)
   const left = el('div', { class: 'wb2-tables' }), right = el('div', { class: 'wb2-why' }, el('div', { class: 'wb2-whyh', text: 'What drove it' }));
   page.append(el('div', { class: 'wb2-cols' }, left, right));
@@ -6189,7 +6189,7 @@ function renderWhy(end) {
     txt.push('ASIA FOCUS', ...asia.map(r => `  ${r.m}: ${r.fx ? r.fx.txt : '–'}, ${r.eq ? r.eq.txt : '–'}`));
     left.append(at); const d = wkDrivers(B, 'asia', WK_ASIA_IDS, txt, 'Asia'); if (d) right.append(d); txt.push('');
   }
-  if (B.st !== 'ok') right.append(el('p', { class: 'wb2-wait', text: B.st === 'loading' ? 'Loading…' : B.st === 'pending' ? 'Drivers for this week are written on Saturday morning, Malaysia time, from dated public reports.' : 'No drivers were written for this week.' }));
+  if (B.st !== 'ok') right.append(el('p', { class: 'wb2-wait', text: B.st === 'loading' ? 'Loading…' : B.st === 'pending' ? 'Drivers for this week are written on Sunday afternoon, Malaysia time, from dated public reports.' : 'No drivers were written for this week.' }));
   else if (right.children.length === 1) right.append(el('p', { class: 'wb2-wait', text: 'No move this week needed explaining.' }));
   page.append(el('p', { class: 'muted small wb-note', text: 'Each table: the main market and the week’s four largest moves against their own five-year history (all 25 on the Scoreboard). Yields and spreads in bp; 1W = Fri to Fri; tint = 2σ; a day tag = that day’s figure.' }));
   // data out this week (from the calendar: high-importance releases with their actual figure), beside the week ahead
@@ -6216,7 +6216,7 @@ function renderWhy(end) {
   page.append(el('div', { class: 'wb2-bot' },
     el('div', {}, el('h3', { text: 'Data out this week' }), out.length ? rel : el('p', { class: 'muted small', text: 'No high-importance release with a figure this week.' })),
     el('div', {}, el('h3', { text: 'Week ahead (SGT)' }), ah.length ? cal : el('p', { class: 'muted small', text: 'No calendar loaded.' }), more)));
-  page.append(el('footer', { class: 'wb-foot', text: 'Figures: Yahoo Finance, FRED, the US Treasury, Bank Negara Malaysia, SingStat, DOSM, the RBA, the Bank of Japan, the OECD, the dashboard’s calendar. “What drove it”: drafted each Saturday by Claude from the dated public reports linked (two reports, or one first-hand source, that agree with these figures). Facts and attributed reports, not investment advice.' }));
+  page.append(el('footer', { class: 'wb-foot', text: 'Figures: Yahoo Finance, FRED, the US Treasury, Bank Negara Malaysia, SingStat, DOSM, the RBA, the Bank of Japan, the OECD, the dashboard’s calendar. “What drove it”: drafted each Sunday by Claude from the dated public reports linked (two reports, or one first-hand source, that agree with these figures). Facts and attributed reports, not investment advice.' }));
   txt.push('Figures from the Strategist Dashboard’s data; “why” lines drafted by Claude from the reports linked. Facts and attributed reports, not investment advice.');
   state.whyText = txt.join('\n');
 }

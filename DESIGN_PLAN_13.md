@@ -793,3 +793,18 @@ session before the brief task starts (a check-in at 08:35 Malaysia time runs the
 refresh takes about fifteen minutes), and the 11:00 check-in writes the brief itself if the task still found the site stale.
 The owner is asked two things: whether the writer may start the refresh itself, and whether to add a regular trigger for the
 daily refreshes.
+
+*The owner's decisions (10 Dec 2026).* Asked whether the Weekly brief task may start the site's data refresh by itself when
+it finds the site stale: **yes**. Asked nothing about the day, the owner also moved the brief: **Sunday afternoon, around 3pm
+Malaysia time**, instead of Saturday 09:07.
+- The writer's refresh is shipped as drafted above: `WRITER.md` step 2 and its scope line, and the one command pre-approved in
+  `.claude/settings.json`. A refresh takes fifteen to twenty-five minutes (14.5 and 23.5 on 10 Dec), so the wait is `--wait 9`
+  up to five times.
+- The scheduled task "Weekly brief" runs each Sunday at 14:48 Malaysia time (`CRON_TZ=Asia/Kuala_Lumpur 48 14 * * 0`; twelve
+  minutes before the hour, where scheduled runs queue) and its prompt now says "the week that ended on the most recent Friday"
+  (it said "yesterday"). By Sunday afternoon GitHub's own runs have nearly always refreshed the site, so the writer's refresh
+  is a fallback. The page says the lines are written on Sunday afternoon.
+- The check-in set for Saturday 08:00 (a refresh before the task) is cancelled; the review of the brief moves to Sunday 13 Dec,
+  17:00 Malaysia time, and the last one to Sunday 20 Dec.
+- Source dates stay as they were: a report from the week or the Saturday after it. A Sunday report is not cited.
+
