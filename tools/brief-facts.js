@@ -2,16 +2,21 @@
 // the one the brief shows. The writer (tools/brief/WRITER.md) reads this before searching for drivers and cross-checks every
 // report against it. Nothing here is typed by hand.
 // Usage: node tools/brief-facts.js [--url https://cl272.github.io/strategist-dashboard/] [--week YYYY-MM-DD] [--out tools/brief/facts.json]
-//        [--allow-holiday]
+//        [--allow-holiday] [--wait N]
 // --week is the Friday (default: the latest completed week). Exit 0 with the facts written; exit 2 when Friday's closes are not on
 // the site yet (nothing is written; try again later); exit 1 on any other failure. --allow-holiday accepts a Friday on which the US
-// market was closed (the writer confirms the holiday first and says so in the brief's note).
+// market was closed (the writer confirms the holiday first and says so in the brief's note). --wait N (Design plan 13 follow-up,
+// 10 Dec 2026): when the site is not ready, look again every 60 seconds until N minutes have passed since the command started
+// (N is a wall-clock budget, 0 to 9; default 0; a look that cannot finish inside it is not started), exit 0 as soon as it is ready,
+// else exit 2 as above. Run it with a 10-minute time limit; --wait 1 fits a 2-minute one.
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const URL = arg('--url', 'https://cl272.github.io/strategist-dashboard/');
 const WEEK = arg('--week', null), OUT = arg('--out', path.join(__dirname, 'brief', 'facts.json'));
 const HOLIDAY = process.argv.includes('--allow-holiday');
+const WAIT = Math.max(0, Math.min(9, parseInt(arg('--wait', '0'), 10) || 0)), T0 = Date.now();   // a foreground command may run 10 minutes
+const mins = () => ((Date.now() - T0) / 60000).toFixed(1);
 if (WEEK && !/^\d{4}-\d\d-\d\d$/.test(WEEK)) { console.error('--week takes a Friday as YYYY-MM-DD'); process.exit(1); }
 
 // Front-month futures rows (Brent, gold, copper ...) change contract from time to time. Since Design plan 13, Step 4 the page shows a
@@ -20,13 +25,16 @@ if (WEEK && !/^\d{4}-\d\d-\d\d$/.test(WEEK)) { console.error('--week takes a Fri
 // `rolls` below lists those rows for the writer; nothing is read from Yahoo here.
 
 (async () => {
-  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const browser = await chromium.launch(); let page, errors = [], F;
   try {
-    await page.goto(URL + '#tab=weekly', { waitUntil: 'domcontentloaded', timeout: 90000 });
-    await page.waitForFunction(() => typeof S !== 'undefined' && S.SPX && S.SPX.t.length && state.latest && typeof CAL !== 'undefined' && CAL && document.querySelector('#wkWhy .wb-head'), null, { timeout: 120000 });
-    await page.waitForFunction(() => typeof NEWS !== 'undefined' && NEWS, null, { timeout: 20000 }).catch(() => {});
-    const F = await page.evaluate(([week, holiday]) => {
+    for (let tries = 0, look = 0; ; tries++) {   // --wait: look again every 60 seconds while the site is not ready, within N minutes
+      const t1 = Date.now();
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); page = await ctx.newPage();   // a new context: no cached data files
+      errors = []; page.on('pageerror', e => errors.push(e.message));
+      await page.goto(URL + '#tab=weekly', { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.waitForFunction(() => typeof S !== 'undefined' && S.SPX && S.SPX.t.length && state.latest && typeof CAL !== 'undefined' && CAL && document.querySelector('#wkWhy .wb-head'), null, { timeout: 120000 });
+      await page.waitForFunction(() => typeof NEWS !== 'undefined' && NEWS, null, { timeout: 20000 }).catch(() => {});
+      F = await page.evaluate(([week, holiday]) => {
       const R = (v, d = 2) => v == null || !isFinite(v) ? null : +v.toFixed(d);
       const latestFri = lastFriday(state.latest), end = week ? Date.parse(week + 'T00:00:00Z') : latestFri;
       if (new Date(end).getUTCDay() !== 5) return { error: `${week} is not a Friday` };
@@ -76,18 +84,23 @@ if (WEEK && !/^\d{4}-\d\d-\d\d$/.test(WEEK)) { console.error('--week takes a Fri
       const late = rows.filter(r => !r.missing && r.not_friday).map(r => `${r.id} (${r.day} ${r.date})`);
       let complete = true, why = '';
       if (!spx || spx.missing) { complete = false; why = 'the S&P 500 is missing from the site'; }
-      else if (spx.date !== friday && !holiday) { complete = false; why = `the S&P 500's latest close on the site is ${spx.day} ${spx.date}, not Friday ${friday}`; }
-      else if (upd && upd < end + 22 * 3600e3 && end === latestFri) { complete = false; why = `the site's data were last refreshed ${META.updated_utc}, before Friday's US close was in`; }
+      else if (spx.date !== friday && !holiday) { complete = false; why = `the S&P 500's latest close on the site is ${spx.day} ${spx.date}, not Friday's (${friday}): the site has not been refreshed since Friday's close, or the US market was shut on Friday`; }
+      else if (upd && upd < end + 22 * 3600e3 && end === latestFri) { complete = false; why = `the site is stale: its data were last refreshed ${META.updated_utc}, before Friday's US close was in`; }
       return { v: 1, site: location.origin + location.pathname, read_utc: new Date().toISOString().slice(0, 16) + 'Z', data_refreshed: META.updated_utc || null,
         week_end: friday, week_from: iso(end - 4 * DAY), latest_week: iso(latestFri), complete, why, holiday_allowed: holiday,
         week_line: (weekLine(end) || {}).text || null, rows, blocks, late_rows: late, unusual, asia, releases, fed, headlines: news, headlines_since: oldest };
     }, [WEEK, HOLIDAY]);
+      look = Math.max(look, Date.now() - t1);   // the longest look so far
+      if (F.error || F.complete || Date.now() - T0 + 60000 + look > WAIT * 60000) break;   // another wait and look would not finish in time
+      console.log(`Not ready yet after ${mins()} minutes: ${F.why}. Looking again in 60 seconds.`);
+      await ctx.close(); await new Promise(r => setTimeout(r, 60000));
+    }
     if (F.error) throw new Error(F.error);
     // the rows whose week the page shows like for like, differing from the quoted front-month figure (the page tags them "roll")
     F.rolls = F.rows.filter(r => !r.missing && r.roll && r.w != null && r.w_quoted != null && Math.abs(r.w - r.w_quoted) > 0.1)
       .map(r => ({ id: r.id, contract: r.roll.contract, delivery: r.roll.delivery, like_for_like_pct: r.roll.like_for_like_pct, quoted_pct: r.roll.quoted_pct, changes: r.roll.changes }));
     if (errors.length) console.warn('Page errors (the figures may still be fine):\n  ' + errors.slice(0, 5).join('\n  '));
-    if (!F.complete) { console.log(`Not ready: ${F.why}. Nothing written; run again once the site has Friday's closes.`); await browser.close(); process.exit(2); }
+    if (!F.complete) { console.log(`Not ready${WAIT ? ` after ${mins()} minutes` : ''}: ${F.why}. Nothing written; run again once the site has Friday's closes.`); await browser.close(); process.exit(2); }
     fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(F, null, 1));
     // a short reading for the writer
     const L = [];

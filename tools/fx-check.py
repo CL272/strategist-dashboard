@@ -23,7 +23,8 @@ uses its mirror. The thresholds are set from the data of 9 Dec 2026 (see "As bui
 same ÷ smaller other 1.26 to 2.64 (local) and day-before ÷ larger other 0.48 to 0.62 (round the clock); values moved to the
 day before give 0.38 to 0.79 and 1.66 to 1.77.
 
-Also: no date twice, no Saturday or Sunday, the last value not older than Data health allows; and, once USD/MYR is read from
+Also: no date twice, no Saturday or Sunday, the last value not older than Data health allows; from 2025 (when Yahoo stopped
+quoting them) no Yahoo pair has a value on 25 Dec or 1 Jan, and each has one on the FX day before (Design plan 13 follow-up); and, once USD/MYR is read from
 Bank Negara (Design plan 13, Step 2; skipped until its source says so), its median gap to Bank Negara's USD/MYR reference rate
 on the same day under 0.1%. Exit 1 on any failure.
 """
@@ -41,6 +42,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 from config import YAHOO  # noqa: E402
+from fetch import FX_HOLIDAYS, fx_prev  # noqa: E402
 
 DATA = ROOT / "docs" / "data"
 EPOCH = pd.Timestamp("1970-01-01")
@@ -59,6 +61,7 @@ BNM_REF = "https://api.bnm.gov.my/public/kl-usd-reference-rate/year/{y}/month/{m
 # the same rates a day apart give 0.13% (5pm against the next day's reference) to 0.20% (the day before's), and Yahoo's
 # round-the-clock ringgit gives 0.101%: 0.1% passes the right series and fails one a day out or taken from Yahoo
 BNM_MAX = 0.1
+HOL_FROM = "2025-01-01"   # from this date Yahoo has no currency bar on 25 Dec and 1 Jan (it had one each year from 2012 to 2024)
 
 
 def ccy_of(sid: str) -> tuple[str, bool]:
@@ -152,6 +155,14 @@ def main() -> int:
         age = (today - s.index[-1]).days
         if age > MAX_AGE:
             probs.append(f"last value {age} days old")
+        if sym.endswith("=X"):   # Design plan 13 follow-up: no value on an FX holiday Yahoo has no bar for, and one on the day before
+            for d in pd.date_range(HOL_FROM, s.index[-1]):
+                if (d.month, d.day) in FX_HOLIDAYS and d.dayofweek < 5:
+                    p = fx_prev(d)
+                    if d in s.index:
+                        probs.append(f"a value on the holiday {d.date()}")
+                    if p not in s.index:
+                        probs.append(f"no value on {p.date()}, the FX day before the holiday {d.date()}")
         cls = "local" if sid in LOCAL else "rtc"
         line = f"{sid:<8} {cls:<6}"
         ref = reference(sid, start, usd)

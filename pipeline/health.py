@@ -48,6 +48,7 @@ SLOW["INDEED"] = 21   # Indeed's daily postings index reaches FRED once a week, 
 # series that are expected to be old or irregular: reports, monthly-lagged reference data
 IGNORE_PREFIX = ("LEIC_", "REG_Q_", "RZG_", "RZI_")
 IGNORE = {"USREC", "SH_FWD10"}     # recession flag only changes at NBER announcements; forward returns end 10 years back
+FX_KEPT_FROM = "2026-12-11"   # Design plan 13 follow-up: the first Friday whose currency closes the quote-time rule keeps (FX_KEPT)
 MYR_GAP = 0.6   # %: Design plan 13, Step 2, Bank Negara's USD/MYR against Yahoo's (USDMYR_CHECK below)
 
 
@@ -142,6 +143,26 @@ def build_health(status: dict) -> dict:
                 rows.append({"id": f"{sid}_CLOSES", "label": f"{s.get('label', sid)}: the front contract's closes were not archived for its last completed day ({s.get('front')}{'; ' + s['closes_error'] if s.get('closes_error') else ''})",
                              "source": "archive/futures_closes.csv", "file": "yahoo.json", "freq": "daily", "last": "", "age_days": None,
                              "allowed_days": None, "state": "stale"})
+    except Exception:
+        pass
+    # Design plan 13 follow-up (10 Dec 2026): from the Monday after a week's last FX day (Friday, or the day before a holiday
+    # Friday), every Yahoo currency pair should have that day's close kept for good (archive/fx_close.csv); a run on Saturday or
+    # Sunday keeps it. A missing one means no run read the pair between its close and the Monday
+    try:
+        from config import YAHOO
+        from fetch import FX_KEPT, FX_KEPT_AS, fx_prev
+        t0 = pd.Timestamp(today)
+        fri = t0 - pd.Timedelta(days=t0.dayofweek + 3)   # the Friday before this week's Monday
+        last = fri if (fri.month, fri.day) not in {(12, 25), (1, 1)} else fx_prev(fri)
+        if t0.dayofweek < 5 and last >= pd.Timestamp(FX_KEPT_FROM):   # weekdays only; nothing before the rule existed
+            k = pd.read_csv(FX_KEPT, parse_dates=["date"]) if FX_KEPT.exists() else pd.DataFrame(columns=["id", "date"])
+            have = set(k.id[k.date == last])
+            ids = [sid for sid, sym, *_ in YAHOO if sym.endswith("=X")]
+            miss = [sid for sid in ids if sid not in have and FX_KEPT_AS.get(sid) not in have]
+            if miss:
+                rows.append({"id": "FX_KEPT", "label": f"Currency closes of {last:%a %-d %b} not kept for {len(miss)} of {len(ids)} pairs ({', '.join(miss[:4])}{f' and {len(miss) - 4} more' if len(miss) > 4 else ''}): no run read them after their close",
+                             "source": "archive/fx_close.csv", "file": "yahoo.json", "freq": "weekly", "last": last.strftime("%Y-%m-%d"),
+                             "age_days": (t0 - last).days, "allowed_days": 3, "state": "stale"})
     except Exception:
         pass
     # the RBA Statement figures kept by hand in config.RBA_SMP (NAIRU, forecasts): refresh after each quarterly Statement

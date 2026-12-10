@@ -7,7 +7,9 @@ Opus, Steps 0 to 5, each reviewed by Fable before its push): the two data faults
 (A) Commodity rows followed Yahoo's front-month symbols across each change of contract: the pipeline now follows the dated
 contract, records every change, and the page works out changes of up to three months on one contract, with a "roll" tag. (B)
 Yahoo's currency value for a date was the price at the start of that day: each value is now on its own day, and USD/MYR is Bank
-Negara's 5pm rate. Its rules are in "Commodity futures" and "Currencies" in the list below. **Still to do, by Fable**: check the
+Negara's 5pm rate. Its rules are in "Commodity futures" and "Currencies" in the list below. **Follow-up of 10 Dec 2026** (its
+last "As built" entry): GitHub fires the scheduled refresh only 2 to 4 times a day, so a day's currency close is now kept from
+Yahoo's timed last quote by any later run (a weekend run keeps Friday's), and 25 Dec and 1 Jan are stepped over. **Still to do, by Fable**: check the
 briefs of 12 and 19 Dec 2026 against Bank Negara's rates and the dated contracts, and on the first weekend that Friday's
 currency closes are on the site on Saturday.
 
@@ -128,7 +130,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   **The scheduled task** "Weekly brief" (the owner's account, Claude app → scheduled tasks): Saturday 09:07 Malaysia time, a fresh
   session in the "Strategist dashboard (market data)" environment, **Fable** (the owner's choice after the review of 9 Dec 2026: the
   first brief, written by Opus, was not good enough), a phone notification (no email), no connectors; its prompt
-  only points to `WRITER.md` for the week that ended the day before. **It needs the repository attached** (claude.ai/code/routines →
+  only points to `WRITER.md` for the week that ended the day before. **When Friday's closes are not on the site** (exit 2) the
+  writer stops and writes nothing. That can happen: GitHub fires the site's scheduled refresh only 2 to 4 times a day at irregular
+  times (on Fri 4 Dec 2026 the first run after the US close came at 01:39 UTC on Saturday, after the task's 01:07 start). A step
+  letting the writer start one refresh itself (`gh workflow run "Update data & publish dashboard" --repo CL272/strategist-dashboard
+  --ref main`, then `node tools/brief-facts.js --wait 9`) was drafted on 10 Dec 2026 and **not shipped: it widens what the
+  unattended writer may do, so it waits for the owner's yes** (the drafted text is in `DESIGN_PLAN_13.md`, follow-up of 10 Dec).
+  Until then a session with the owner's go-ahead starts the refresh (Fable's Saturday check-ins do it before the task runs). **It needs the repository attached** (claude.ai/code/routines →
   the task → Edit → Repository): the tool that creates tasks cannot attach one, and without it the run writes and checks the brief
   but its push is refused (the first test of 9 Dec 2026). The owner attached it the same day and the second test passed: an
   unattended run wrote the brief for the week to 27 Nov and pushed it to `main` (commit `96de7d2`, only `docs/brief/`), with no
@@ -178,10 +186,18 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   bar for a currency pair (`EURUSD=X`, `MYR=X` …) holds the price at the start of its date (USD/MYR "Friday 4 Dec" 4.1672 was
   Thursday's close). `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from each pair's break (`FX_BREAKS` in `config.py`:
   early August 2010 for most, 14 May 2018 for the ringgit; found against the ECB's reference rates by `tools/fx-breaks.py`, never
-  recomputed on a run) a completed bar is dated the weekday before; the live bar's close is today's, provisional; a close read at
-  or after 22:00 UTC (the 22:30 UTC full run) is kept for good in `archive/fx_close.csv`, so Friday's close is on the site on
-  Saturday. **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the reference rate
-  of the same day, the day before and the day after; 16 pass; `--file` checks a published `yahoo.json`). **USD/MYR is Bank
+  recomputed on a run) a completed bar is dated the FX day before (`fx_prev`: the weekday before, skipping 25 Dec and 1 Jan when
+  Yahoo has no bar for them, which is so since 1 Jan 2025; until 2024 it had one and nothing is skipped). The live day is the
+  London date of the last quote's time (`regularMarketTime` in the chart's meta, carried by `fx_bars` as `attrs["quote"]`), not
+  the calendar: on a weekend it is Friday. Its value is the live bar's close, or the quote's price when the two differ by more than
+  Yahoo's rounding (0.02%: the bar was collapsed after its day). That value is kept for good in `archive/fx_close.csv` once it is
+  final (London's date is past it, or a read at or after 22:00 UTC that day), unless it is more than 10% from the day before; a
+  kept close is never overwritten. Without a usable quote the old rule applies and nothing is kept. **Scheduled runs are rare**:
+  GitHub fires the workflow's cron 2 to 4 times a day at irregular times (gaps of about 8 hours, up to 26), so a weekend run is
+  what keeps Friday's close; Data health shows `FX_KEPT` from the Monday when a week's last FX day (from Fri 11 Dec 2026 on) has no kept close for a pair.
+  **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the reference rate
+  of the same day, the day before and the day after; no value on 25 Dec or 1 Jan from 2025; 16 pass; `--file` checks a published
+  `yahoo.json`), and `python3 tools/fx-days-check.py` after any change to `fx_series` (twelve synthetic cases, no network). **USD/MYR is Bank
   Negara's 5pm interbank middle rate** (`pipeline/bnm_fx.py`): the history from 3 Jan 2005 is `archive/usdmyr_bnm.csv` (read once;
   each run reads the previous and current month and appends new dates), the Kuala Lumpur close the local press reports, and the
   one ringgit rate for every conversion and cross on the page. Yahoo's quote is kept as `USDMYR_YH` (marked `aux`: never listed as
@@ -629,8 +645,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `ALLOW` lists the deliberate ones): run it for the pages a change touches, and in full (about 35 minutes) before a plan's
   last push. Model checks run beside them when their code changes:
   `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`; and after any change to `pipeline/`:
-  `tools/yoy-check.py`, `tools/fx-check.py`, `tools/roll-check.py` (the last two read Yahoo and the reference rates: about four
-  minutes together).
+  `tools/yoy-check.py`, `tools/fx-check.py`, `tools/fx-days-check.py`, `tools/roll-check.py` (fx-check and roll-check read
+  Yahoo and the reference rates: four to fifteen minutes, so give them a long time limit or run them in the background).
 - Theme: navy + red tokens in `docs/style.css` (inspired by UOB colours; never use UOB's name or logo; the site is
   public). Chart palette was validated with the dataviz palette checker; keep series colours from the tokens.
 - Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`). The axis numbers carry each series'

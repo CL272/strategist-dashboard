@@ -147,10 +147,25 @@ def fetch_yahoo(symbol: str, start: str = START_DATE) -> pd.Series | None:
 FX_KEPT = ARCHIVE_DIR / "fx_close.csv"   # Design plan 13: currency closes read after 22:00 UTC (id, date, value, read_utc)
 FX_KEEP_HOUR = 22                         # after New York's close, summer or winter (the daily run is at 22:30 UTC)
 FX_KEPT_AS = {"USDMYR_YH": "USDMYR"}      # Design plan 13, Step 2: Yahoo's ringgit was kept as USDMYR before it was renamed
+# Design plan 13 follow-up (10 Dec 2026): since 1 Jan 2025 Yahoo has no currency bar on these days (the only weekdays without one
+# for EUR, JPY, MYR, KRW; from 2012 to 2024 it had one each year): when the day has no bar, the day before a bar stamped after it
+# is the weekday before the holiday
+FX_HOLIDAYS = {(12, 25), (1, 1)}
+FX_QUOTE_TOL = 2e-4                       # Yahoo rounds the last quote (EURUSD 1.0868 against the bar's 1.0868384): within 0.02% the bar's close is used
+FX_KEEP_JUMP = 0.10                       # a kept value is never overwritten: never keep one more than 10% from the day before
+
+
+def fx_prev(d: pd.Timestamp, stamps=None) -> pd.Timestamp:
+    """The FX day before d: the previous weekday, skipping an FX holiday that has no bar (all of them when `stamps` is None)."""
+    d = d - pd.offsets.BDay(1)
+    while (d.month, d.day) in FX_HOLIDAYS and (stamps is None or d not in stamps):
+        d = d - pd.offsets.BDay(1)
+    return d
 
 
 def fx_bars(symbol: str, start: str = START_DATE) -> pd.DataFrame | None:
-    """A currency pair's daily bars from Yahoo: open and close, indexed by the stamped London date."""
+    """A currency pair's daily bars from Yahoo: open and close, indexed by the stamped London date. The last quote rides along as
+    `df.attrs["quote"]` = (price, UTC time), from the chart's meta (regularMarketPrice, regularMarketTime), or None."""
     r = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol)}",
             {"period1": int(pd.Timestamp(start).timestamp()), "period2": int(time.time()), "interval": "1d"})
     if r is None:
@@ -164,7 +179,11 @@ def fx_bars(symbol: str, start: str = START_DATE) -> pd.DataFrame | None:
     idx = pd.to_datetime(res["timestamp"], unit="s", utc=True).tz_convert(tz).tz_localize(None).normalize()
     df = pd.DataFrame({"o": q.get("open"), "c": q.get("close")}, index=idx, dtype="float64")
     df = df[~df.index.duplicated(keep="last")].sort_index()
-    return df[df.c > 0]
+    df = df[df.c > 0]
+    m = res.get("meta") or {}
+    px, tm = m.get("regularMarketPrice"), m.get("regularMarketTime")
+    df.attrs["quote"] = (float(px), pd.Timestamp(int(tm), unit="s", tz="UTC")) if px and tm else None
+    return df
 
 
 def fx_kept() -> pd.DataFrame:
@@ -173,41 +192,66 @@ def fx_kept() -> pd.DataFrame:
     return pd.DataFrame(columns=["id", "date", "value", "read_utc"])
 
 
-def fx_series(sid: str, bars: pd.DataFrame, now: pd.Timestamp, kept: pd.DataFrame) -> tuple[pd.Series, dict, tuple | None]:
+def fx_series(sid: str, bars: pd.DataFrame, now: pd.Timestamp, kept: pd.DataFrame,
+              quote: tuple | None = None) -> tuple[pd.Series, dict, tuple | None]:
     """Design plan 13, Step 1: each value on the day it belongs to. Returns (series, meta, close to keep or None).
-    From the pair's break (FX_BREAKS) a completed bar stamped D holds the price at the start of D, i.e. the close of the
-    weekday before, and is dated there (Monday's becomes Friday's); before it nothing moves. The live bar (stamped with
-    the latest weekday, London) is the only one dated right: its close is that day's value, provisional, and its open the
-    weekday before's close. Order of precedence for a date: a kept close, the live close, a completed bar, the live open.
-    At the seam the first re-dated bar falls on the break day itself, which keeps its own end-of-day bar."""
+    From the pair's break (FX_BREAKS) a completed bar stamped D holds the price at the start of D, i.e. the close of the FX day
+    before (fx_prev: Monday's becomes Friday's; the bar of 26 Dec the 24th's when 25 Dec has no bar); before it nothing moves. At the seam the first
+    re-dated bar falls on the break day itself, which keeps its own end-of-day bar.
+    The live day (follow-up of 10 Dec 2026) is L, the London date of the last quote's time (`quote`, else bars.attrs["quote"]):
+    the bar stamped L is the live bar, L's value is its close (the quote's price when the two differ by more than Yahoo's
+    rounding, 0.02%: the bar was collapsed after its day) and the live bar's open gives the FX day before L. L's
+    value is final once London's date is past L (a weekend read gives Friday's), or read at or after 22:00 UTC on L: then it
+    is kept for good (unless not positive or more than 10% from the day before). Without a usable quote (no time, a weekend
+    L, the last bar not stamped L) the live bar is the one stamped with the latest weekday and nothing is kept.
+    Order of precedence for a date: a kept close, the live quote, a completed bar, the live open."""
     brk = pd.Timestamp(FX_BREAKS[sid]) if sid in FX_BREAKS else None
     now = now.tz_convert("UTC") if now.tzinfo else now.tz_localize("UTC")
     today = now.tz_convert("Europe/London").tz_localize(None).normalize()
     if brk is None:   # no break found for this pair: the bars as Yahoo dates them
         return bars.c.dropna(), {}, None
-    wd = today if today.dayofweek < 5 else today - pd.offsets.BDay(1)   # the latest weekday, London
+    quote = quote if quote is not None else bars.attrs.get("quote")
+    L = px = None
+    if quote and quote[0] and quote[1] is not None:
+        L = quote[1].tz_convert("Europe/London").tz_localize(None).normalize()
+        if L.dayofweek >= 5 or not len(bars) or bars.index[-1] != L or L > today:
+            L = None   # inconsistent: fall back
+        else:
+            px = float(quote[0])
+    if L is not None:
+        wd = L
+    else:
+        wd = today if today.dayofweek < 5 else today - pd.offsets.BDay(1)   # the latest weekday, London
     b = bars[bars.index <= wd]
     live = b.iloc[-1] if len(b) and b.index[-1] == wd else None
     done = b.iloc[:-1] if live is not None else b
     old, new = done.c[done.index <= brk], done.c[done.index > brk].copy()
-    new.index = new.index - pd.offsets.BDay(1)
+    stamps = set(bars.index)
+    new.index = pd.DatetimeIndex([fx_prev(d, stamps) for d in new.index])
     s = pd.concat([new[new.index > brk], old]).sort_index()   # the seam: the break day keeps its own bar
     s = s[~s.index.duplicated(keep="first")]
     meta, keep = {"fx_break": brk.strftime("%Y-%m-%d")}, None
     if live is not None:
-        prev = wd - pd.offsets.BDay(1)
+        prev = fx_prev(wd, stamps)
         if prev not in s.index and pd.notna(live.o) and live.o > 0:
             s.loc[prev] = live.o
-        if pd.notna(live.c):
-            s.loc[wd] = live.c
-            meta["fx_live"] = wd.strftime("%Y-%m-%d")   # provisional until it is kept or the next bar replaces it
-            if now.dayofweek < 5 and now.hour >= FX_KEEP_HOUR and now.normalize().tz_localize(None) == wd:
-                keep = (sid, wd, float(live.c), now.strftime("%Y-%m-%d %H:%M"))
+        c = float(live.c) if pd.notna(live.c) else None   # the bar's close, unless the quote differs by more than Yahoo's rounding
+        v = px if px is not None and (c is None or abs(px / c - 1) > FX_QUOTE_TOL) else c   # (the bar collapsed after its day)
+        if v is not None:
+            s.loc[wd] = v
+            meta["fx_live"] = wd.strftime("%Y-%m-%d")   # provisional until it is kept
+            final = today > wd or (now.dayofweek < 5 and now.hour >= FX_KEEP_HOUR and now.normalize().tz_localize(None) == wd)
+            before = s[s.index < wd]
+            sane = v > 0 and (not len(before) or abs(v / before.iloc[-1] - 1) <= FX_KEEP_JUMP)
+            if L is not None and final and sane:
+                keep = (sid, wd, v, now.strftime("%Y-%m-%d %H:%M"))
     k = kept[kept.id.isin([sid, FX_KEPT_AS.get(sid)])] if len(kept) else kept
     for d, v in zip(pd.to_datetime(k.date), k.value):   # a kept close is never overwritten
         s.loc[d] = float(v)
         if meta.get("fx_live") == d.strftime("%Y-%m-%d"):
             meta.pop("fx_live")
+        if keep and keep[1] == d:
+            keep = None   # already kept
     if keep:
         s.loc[keep[1]] = keep[2]
         meta.pop("fx_live", None)

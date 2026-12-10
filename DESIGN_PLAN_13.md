@@ -723,3 +723,73 @@ briefs. Checked against the live site for the week to 4 Dec; `brief-check.js` pa
 presses), 4,614 date-range, menu and focus presses, no script errors, every control does something**; `brief-check.js` passed;
 `roll-check.py` and `fx-check.py` on the published data as above. This step changes no page code, so the design and search
 checks of Step 4 stand (passed; 105 of 105).
+
+**Follow-up, 10 Dec 2026: the currency days, and a refresh for the brief writer.**
+*What was found* (Fable, 10 Dec): GitHub fires the workflow's cron 2 to 4 times a day at irregular times (93 scheduled runs in
+32 days, median gap 7.7 hours, longest 26), so a run at or after 22:00 UTC came on 7 of 24 weekdays and `archive/fx_close.csv`
+was never written; Yahoo's chart meta carries the last quote and its time (`regularMarketPrice`, `regularMarketTime`); and
+Yahoo has no currency bar on 25 Dec 2025 and 1 Jan 2026, so the re-dating put the 24th's close on the 25th and the 31st's on 1
+Jan (every currency's YTD ran from 30 Dec). Measured here: the gap is newer than thought. From 2012 to 2024 Yahoo had a bar on
+every weekday 25 Dec and 1 Jan; the first holiday without one is 1 Jan 2025. So a holiday is skipped only when it has no bar.
+*What changed.*
+- `pipeline/fetch.py`: `fx_bars` carries the last quote as `attrs["quote"]` (price, UTC time; `fx-breaks.py` unaffected).
+  `FX_HOLIDAYS` (25 Dec, 1 Jan) and `fx_prev(d, stamps)`: the weekday before, skipping a holiday that has no bar; used for the
+  re-dating and for the live open. The live day is the London date of the quote's time (`fx_series(..., quote)`): its value is
+  the live bar's close, or the quote's price when the two differ by more than 0.02% (Yahoo rounds the quote; a larger gap means
+  the bar was collapsed after its day). It is kept once final (London's date past it, or a read at or after 22:00 UTC that day),
+  unless it is not positive or more than 10% from the day before. Without a usable quote (no time, a weekend time, the last bar
+  not stamped that day) the old rule applies and nothing is kept.
+- `pipeline/health.py`: `FX_KEPT`, from the Monday after a week's last FX day (Friday, or the day before a holiday Friday),
+  when that day has no kept close for a pair; it checks Fridays from 11 Dec 2026 on (`FX_KEPT_FROM`).
+- `tools/fx-days-check.py` (new, no network): twelve cases through `fx_series`: a weekday read; Saturday with Friday's bar
+  still holding its last price, and with it collapsed (Friday = the quote, kept; Thursday = the bar's open); the Monday after
+  (Friday stays kept); Sat 26 Dec 2026 (24 Dec = the quote, kept; 23 Dec = the bar's open; nothing on 25 Dec); history over 25
+  Dec 2025 and 1 Jan 2026 (24 Dec and 31 Dec); history over 25 Dec 2024, when Yahoo had a bar (nothing skipped); no quote, and a
+  weekend quote time (old rule, nothing kept); the 10% guard; the 22:00 UTC rule; a thin pair's quote hours old. 12 of 12 pass.
+- `tools/fx-check.py`: from 2025, no Yahoo pair has a value on 25 Dec or 1 Jan and each has one on the FX day before (on the
+  file built before this change every pair fails it on 1 Jan 2025, 25 Dec 2025 and 1 Jan 2026).
+- `tools/brief-facts.js --wait N`: when the site is not ready, look again every 60 seconds until N minutes (0 to 9) have passed
+  since the command started; it says which case it is (the site's data refreshed before Friday's close, or the S&P 500's last
+  close not Friday's). `.github/workflows/update.yml`: the cron comment says what GitHub does.
+- **Built and not shipped: the writer's own refresh.** Drafted for `WRITER.md` step 2: on exit 2, one `gh workflow run "Update
+  data & publish dashboard" --repo CL272/strategist-dashboard --ref main` (exactly that, once), then `node tools/brief-facts.js
+  --wait 9` up to five times with a ten-minute time limit (`--wait 2`, up to twenty times, if that limit is refused); still not
+  ready, or the command refused: stop and report as now; and a line in the scope saying this is the one thing the writer may do
+  besides writing `docs/brief/`. It needs that command pre-approved in `.claude/settings.json` to run unattended. The session's
+  automatic check declined the commit that added the pre-approval (it widens what an unattended agent may do without the owner
+  having said so), so both the step and the pre-approval were taken out again: **the owner decides**. `WRITER.md` and
+  `.claude/settings.json` are unchanged.
+*Regression* (the old `fx_series` against the new on the same real bars and `now`, 10 Dec 11:43 UTC, no kept file): for each of
+the 15 pairs exactly three values moved, 1 Jan 2025, 25 Dec 2025 and 1 Jan 2026, each to the FX day before (same number); nothing
+else differs, the live day included (the quote agreed with the bar's close to rounding for every pair). EUR/USD's YTD base is now
+31 Dec 2025, 1.17505 (it was 30 Dec, 1.17473).
+*Signals* (the engine on two copies, the 15 pairs from the old and the new reader): one rule differs, `rba_cuts_priced` (target
+AUD/USD; Not enough history either way), in one statistic: the second-half edge at 12 months, 17.186 → 17.170. No tier, state or
+event changed; 18 ideas either way. (Only December 2024 and 2025 month-ends moved, not every year since 2010, because Yahoo had
+holiday bars until 2024.)
+*Checks*: `fx-days-check.py` 12 of 12; `fx-check.py` 16 pass; `fx-breaks.py` 0 problems; `yoy-check.py` passed; `roll-check.py`
+6 rows clean; `port-check.js` passed (sample portfolio 5.006%, 6.29% in ringgit, unchanged); `design-check.js` passed (35 pages);
+`search-check.js` 105 of 105; `click-check.js weekly,overview,markets` passed (100 controls, no script errors); `brief-check.js`
+passed; `brief-facts.js --wait 2` on a week not yet on the site looked twice and exited 2 after one minute.
+
+*The check-in of 10 Dec itself* (what it was set to look at): no row has changed contract yet. Yahoo's continuous symbols read
+March for Brent, silver and copper during 9 Dec but closed the day on the same contracts as before (BZG27, SIZ26, HGZ26), so
+`futures_rolls.csv` has no new row, each front's close of 9 Dec was added to `futures_closes.csv` (426 closes) and the page is
+unchanged. The first real change of contract is still to come. Data health showed 8 rows, the 4 of yesterday and 4 Malaysian
+index series (leading, coincident, lagging, diffusion) one day past their limit: the statistics office's own portal still
+stops at August 2026, so nothing is wrong on this side.
+
+*Two things tried and set aside.* Yahoo's hourly bars as the source of a New York close: for USD/IDR the hourly 5pm New York
+price is a median 0.54% from the daily value (up to 3.7%) and USD/PHP has a late bar on half the days, so they are not used.
+Changing the cron: it cannot make GitHub fire more often. A manual run started from this session at 11:34 UTC
+(`gh workflow run`) finished in 14.5 minutes and refreshed the site at 11:48 UTC, which is what the writer's new step relies on.
+
+*Reviewed by Fable before the push*: `fx_series` and the health row read in full; the twelve cases run (12 of 12); the
+old-against-new comparison run again on a fresh read at 12:05 UTC (three holiday values moved for each of the 15 pairs, nothing
+else); `brief-facts.js --wait` tried on the week to 11 Dec. One correction: a one-minute budget never looks twice, so the
+writer's fallback is `--wait 2`. **Still unseen until the weekend**: what Yahoo's Friday bar holds on a Saturday (the rule is
+right either way: Friday's value is the last quote, timed on Friday). **For Saturday 12 Dec** the site is refreshed from this
+session before the brief task starts (a check-in at 08:35 Malaysia time runs the refresh; the brief task starts at 09:07 and a
+refresh takes about fifteen minutes), and the 11:00 check-in writes the brief itself if the task still found the site stale.
+The owner is asked two things: whether the writer may start the refresh itself, and whether to add a regular trigger for the
+daily refreshes.
