@@ -14,6 +14,8 @@ const KEYS = ['equities', 'rates', 'fx', 'commodities', 'asia'];
 const TOP = ['v', 'week_end', 'written', 'writer', 'summary', 'blocks', 'none', 'notes'];
 const DRV = ['about', 'rows', 'text', 'flag', 'sources'], SRC = ['p', 'd', 'u'];
 const ADVICE = /\b(buy|buying|sell(?!-off)|selling|overweight|underweight|recommend\w*|should|ought to|must buy|time to)\b/gi;
+// a claim about several days: fine only when a cited report covers every one of them (rule 7, the source checks of 10 Dec 2026)
+const SPAN = /\b(every day|each day|all week|daily|(?:for|in) (?:two|three|four|five|\d) (?:straight |consecutive )?(?:days|sessions))\b/i;
 const MARKUP = /[<>]|\]\(|\*\*|`|https?:\/\/|www\./i;
 const LICENSED = /\b(S&P Global|HCOB|RatingDog|au Jibun|Jibun Bank|Markit|Conference Board|Redbook|TrendForce|DRAMeXchange|Wind Information|CRIC|CREIS|Vanda|Robinhood)\b/i;
 const NEVER = /\b(Bravos)\b/i;   // the video channel reviewed in Design plan 10: never named or used
@@ -61,6 +63,7 @@ function check(file, opts = {}) {
     if (MARKUP.test(s)) F(`${where}: markup or a link in the text ("${(MARKUP.exec(s) || [''])[0]}"); links go in sources`);
     const adv = [...new Set((s.match(ADVICE) || []).map(x => x.toLowerCase()))];
     if (adv.length) F(`${where}: advice or forecast words (${adv.join(', ')}); attribute what reports say, never advise (rule 4)`);
+    if (!/\.p$/.test(where) && SPAN.test(s)) W(`${where}: "${SPAN.exec(s)[0]}": a line speaks only for the days its reports cover; keep it only if a cited report says so (rule 7)`);
     if (NEVER.test(s)) F(`${where}: names a source the dashboard never uses`);
     for (const sen of sentences(s)) {
       if (LICENSED.test(sen) && /\d/.test(sen)) F(`${where}: a figure beside a licensed source (${LICENSED.exec(sen)[0]}); name the release, never its number (rule 6)`);

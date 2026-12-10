@@ -72,8 +72,8 @@ drafted by Claude and links each one to its reports.
    - `about`: at most 24 characters, the market(s) the line is about ("US Treasuries", "Ringgit", "Gold and silver").
    - `rows`: the row ids the line explains, from that block's `rows` in `facts.json`.
    - `text`: at most 240 characters, one or two sentences, attributed (rule 4). The page prints it after `about` in bold, so
-     do not repeat `about`: write it so the label reads as the subject (about "Ringgit", text "Local reports tied each day's
-     slip against the dollar to …").
+     do not repeat `about`: write it so the label reads as the subject (about "Ringgit", text "It weakened on Thursday as …,
+     local reports said").
    - `flag`: empty, or at most 60 characters when reports differ ("reports differ on the cause").
    - `sources`: one to three, each `{ "p": publisher, "d": the report's own date (YYYY-MM-DD), "u": its https link }`. Use
      the publisher's name as `tools/brief/publishers.json` spells it. **Copy each link exactly as the search returned it;
@@ -128,6 +128,23 @@ drafted by Claude and links each one to its reports.
 7. **Nothing found means "no driver found"** (the `none` list): never a guess, never a general remark about sentiment,
    and never a cause of your own joined to a reported fact ("inflation eased, weighing on the euro" when no report tied the
    two). Every clause of a line must be something a cited report says.
+   **What the two source checks of 10 Dec 2026 found** (every cited article of the first two briefs was opened and read in
+   the owner's browser); each is now part of this rule:
+   - *Days.* A line speaks only for the days its reports cover. "Every day", "for four days", "all week" need a report
+     that says so (a weekly wrap) or a report for each day. `days` tells you which days to look for; it is not a source.
+   - *Names and details.* Who chaired a meeting, a bank's view, a ranking: only when a cited report prints it ("chaired by
+     Premier Li Qiang" was in none of the three reports cited).
+   - *The time of the report.* An opening or midday report supports only what had happened by then (Europe's "recovery" of
+     23 Nov rested on a report written six hours before the news it was tied to). For a close, or a cause that came later,
+     cite the closing report.
+   - *"Since when".* A "lowest since" belongs to the day its report is about (bitcoin: since August 2024 on the Thursday,
+     since early 2024 on the Friday).
+   - *How wide.* Say what the report says and no wider ("a weak French survey", not "soft euro-area surveys", when
+     Germany's was strong; "the S&P 500 gave up its gain", not "shares", when the Nasdaq kept some).
+   - *The page itself.* A source is a page that says it today: not a broker's or aggregator's digest of an unnamed
+     article, not a machine-written data page, not a link that may lead to a home page (a broker's copy of a bank's note
+     did). Prefer the wire's own story; a re-hosted copy is fine. `d` is the date printed on the article, not the day of
+     the move.
 8. **Short and in its own words**: no sentence copied from a report; the link shows the publisher and the date.
 9. **Data caveats are news too**: a contract roll, a holiday-shortened week, a series late on the site (`late_rows` in
    `facts.json`). **Contract rolls**: the commodity rows are front-month futures; the page shows a week's change on one
