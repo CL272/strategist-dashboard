@@ -64,5 +64,6 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2026-12-31,cli_kor_dn_kospi,KOSPI,-1,ret,Context only,12,5264.17,2026-12-08
 2026-12-31,cli_kor_dn_twse,TWSE,-1,ret,Context only,6,38988.9,2026-12-08
 2026-12-31,cu_au_dn,UST10Y,-1,chg,Tested edge,3,4.94,2026-12-01
+2026-12-31,fg_fear,SPX,1,ret,Context only,6,7046.57,2026-12-11
 2026-12-31,r_klci_aaxj_up,R_KLCI_AAXJ,1,ret,Context only,12,3.7627532402457735,2026-12-07
 2026-12-31,vix_inverted,SPX,1,ret,Context only,12,7405.98,2026-12-04
