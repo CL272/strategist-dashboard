@@ -261,8 +261,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Grouped sub-tabs**: a third element in a `SUBTABS` entry is its group label (see `cbwatch`, `us`, `regime`). A page
   with more than eight sub-tabs, all grouped, gets a row of group pills above the bar and shows only the open group's
   sub-tabs (`twoLevel`; US: Markets · Economy, Regime: Regime · Leading · Surveys); no bar may hide tabs off-screen on a
-  desktop (design check `bar-hidden`). US merges (`SUB_MERGES`): Rates & dollar, Growth & recession, Inflation (with the
-  pipeline); old labels work through `SUB_ALIAS`.
+  desktop (design check `bar-hidden`). US merges (`SUB_MERGES`): Rates & dollar, Growth & recession; old labels work through `SUB_ALIAS`. Inflation and
+  Inflation pipeline were merged too until 11 Dec 2026, when "Inflation by component" took the merged sub-tab over the height
+  budget: they are two sub-tabs again, **Inflation** (`infl_parts`, `infl`, `inf_core`) and **Inflation pipeline** (`inf_pipe`,
+  `inf_rents`, `inf_paid`), each with its own `TILE_SETS` entry. Links made before then carry `v=5` (or `v=4`) and are read
+  through the old US order (`SUB_V5`).
 - **Region and country pages hold everything about one place, split by asset class.** Sub-tabs in this order, leaving
   out any with no data: **Equities · Rates & bonds · Currency · Economy** (a page may split one in two to stay within the
   height budget, e.g. Malaysia "Sectors", US "Sectors & styles", the US Economy group). On the smaller pages (owner's
@@ -270,8 +273,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   first three merge into one **Markets** sub-tab (Singapore: "Rates & currency"), keeping that order; `mergeMarkets`
   (`MARKETS_MERGE`) does it at start-up, each card there shows its asset class above the title (`CARD_CLASS`,
   `labelAssetCards`), the "See also" rows join (`mergeSeeAlso`), and old labels still work in `goSub` and in links
-  (`SUB_ALIAS`, `subIndexOf`; URLs carry `v=5`, older ones are mapped: `SUB_V3`, and `SUB_V4` for the five pages Design plan 8
-  tidied). Keep writing new cards into the asset-class
+  (`SUB_ALIAS`, `subIndexOf`; URLs carry `v=6`, older ones are mapped: `SUB_V3`, `SUB_V4` for the five pages Design plan 8
+  tidied, and `SUB_V5` for the US page before its Inflation split of 11 Dec 2026). Keep writing new cards into the asset-class
   lists in `SUBTABS`; the merge places them. A sub-tab should hold at least three cards.
 - **Markets-group pages (Markets, Fixed Income, Valuation, Positioning & Vol, Correlation) are cross-market tools**:
   tables and charts that compare places or asset classes. Anything about a single place lives on that place's page.
@@ -390,6 +393,24 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   the basis trade: the filings do not split it. "Reserve scarcity" draws thin rules at 10% and 8% of GDP on the reserves line
   (`RES_GDP_LINES`, owner's request) beside the 10–11% band. The Liquidity page renders a fixed list of its cards: add new
   ones to it (`renderLiquidity`).
+- **Inflation by component** (owner's request, 11 Dec 2026, from an outside chart idea under "Cards from outside chart ideas": never
+  the source's name, title, wording or figures; `infl_parts`, first card of US → Economy → Inflation, wide, a table with no date range; it moves there through `REGION_MOVES.us`
+  and sits above "US inflation" and "Underlying inflation"; the pipeline cards are on Inflation pipeline next to it): the
+  latest CPI or PCE release line by line. Toggles CPI · PCE and Core · Food & energy · All items, and a "Month" choice (the latest
+  by default, back 24 months). Each row: a bar for the month-on-month change of the month shown, a diamond for the month before (one
+  scale for the whole view; rises in `--s1`, falls in `--s2`, numbers in ink), then the two month-on-month figures and the 12-month
+  change. The view's aggregate is the first row; the rest sort by the latest change. Series: 79 FRED ids in `pipeline/config.py`
+  (the block after `CPI_GOODS`, start 2010; `CPI`, `CORE_CPI`, `CPI_SHELTER`, `CPI_GOODS`, `CORE_PCE` reused), the page's registry
+  `IP_LINES` and `IP_VIEWS` in `docs/app.js`. **CPI month-on-month is from the seasonally adjusted index and the 12-month change from
+  the unadjusted one** (`_NSA`, FRED code `CUSR` → `CUUR`, or the `…NS` codes), as the BLS publishes them; PCE both from BEA's
+  adjusted index. Every change matches months by date (`ipChg`): CPI for October 2025 was never published (all items and most
+  lines; new vehicles, used cars and trucks and gasoline do have a reading on FRED, and keep their changes), so a change against
+  a month with no reading is "–" with the reason on hover, never a 2-month or 13-month change. **Main sets**: each view shows a fixed set at rest (at most
+  16 rows with the aggregate, chosen so the fallers stay in view, not the top of a ranking); "Show all" adds the other lines of the
+  view and re-sorts. Not on FRED, so not shown and named in the note: motor vehicle insurance, prescription drugs, physicians'
+  services, dental services, hospital services at item level, fuel oil at item level; BEA's detailed PCE categories. No stand-ins:
+  "Transportation services", "Professional services (medical)" and "Hospital and related services" are their own BLS lines. "Data
+  to" is the month shown (the render sets `c.lastRange` to it); the sub line names both releases and the next one from `CAL`.
 - **Wages vs prices** (Design plan 11, chart 4; `us_realwage`, US → Growth & recession, wide, after "Real retail sales"): average
   hourly earnings of all private employees (`AHE` = FRED `CES0500000003`, from Mar 2006, so % on a year from Mar 2007: the card's
   `earliest`) against CPI, both % on a year (`yoyOf`), with NBER recession bands. The gap is three stacked, unlabelled series added

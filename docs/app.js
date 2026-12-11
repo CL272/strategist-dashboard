@@ -2445,6 +2445,16 @@ function buildRegime() {
           + 'Breakevens are the gap between ordinary and inflation-protected Treasury yields: the market’s own forecast, priced every day, though a small liquidity premium can pull them down in sell-offs. Households’ expectations usually run above both and swing with petrol prices. '
           + 'The 10-year breakeven and the 5y5y forward (long-run expectations) are on US → Rates & bonds.');
       } else setNote(c, ''); } });
+  // owner's request, 11 Dec 2026, from an outside chart idea (rebuilt on public data under the rules for those): a release by component
+  makeCard(g, { key: 'infl_parts', title: 'Inflation by component', wide: true, range: false, source: 'BLS (CPI) and BEA (PCE price index), via FRED',
+    seg: { key: 'ipSrc', options: [['cpi', 'CPI'], ['pce', 'PCE']] }, seg2: { key: 'ipView', options: [['core', 'Core'], ['fe', 'Food & energy'], ['all', 'All items']] },
+    kw: ['cpi components', 'pce components', 'inflation breakdown', 'cpi breakdown', 'core cpi components', 'what rose', 'what fell', 'month on month', 'supercore', 'used cars', 'airline fares', 'lodging'],
+    render: renderInflParts });
+  { const c = cards.infl_parts;   // the month shown: the latest release by default, back 24 months
+    c.monthSel = el('select', { class: 'mini-select', 'aria-label': 'Month shown' });
+    c.monthSel.addEventListener('change', () => { state.ipMonth = +c.monthSel.value; c.render(); });
+    c.root.querySelector('.card-head').after(el('div', { class: 'pairsel' }, el('span', { class: 'muted small', text: 'Month' }), c.monthSel));
+    c.root.querySelector('[title^="Focus"]').hidden = true; c.root.querySelector('[title^="Download chart as"]').hidden = true; }
   makeCard(g, { key: 'gdpnow', title: 'GDPNow vs reported GDP', source: 'FRED (GDPNOW, A191RL1Q225SBEA); Atlanta Fed',
     sub: 'Real GDP growth, quarter on quarter annualised, %. GDPNow is the Atlanta Fed’s running model estimate for the quarter, before the official number.',
     render: c => { if (!has('GDPNOW') && !has('RGDP_SAAR')) return setEmpty(c, NO_FRED);
@@ -2457,6 +2467,158 @@ function buildRegime() {
     render: c => { if (!has('CLAIMS_4WK')) return setEmpty(c, NO_FRED);
       drawLines(c, [{ name: 'Initial claims, 4-week avg', data: pts(S.CLAIMS_4WK, state.from, state.to) }],
         { fmt: v => fmtNum(v, 0) + 'k', axisFmt: v => fmtNum(v, 0) + 'k', areas: recessionAreas(state.from, state.to) }); } });
+}
+// ---- Inflation by component (US → Inflation; card infl_parts, Dec 2026). One registry of lines: [label, index id, 12-month id].
+// CPI: month-on-month from the seasonally adjusted index, 12 months from the unadjusted one (_NSA), as the BLS publishes them;
+// PCE: both from BEA's seasonally adjusted index. Every change matches months by date, so a month never published (CPI, October
+// 2025) leaves a gap, never a 2-month or 13-month change. The series ids and FRED codes are in pipeline/config.py.
+const IP_LINES = {
+  cpi: {
+    CPI: ['All items', 'CPI_NSA'], CORE_CPI: ['All items less food and energy', 'CORE_CPI_NSA'],
+    CPI_SHELTER: ['Shelter', 'CPI_SHELTER_NSA'], CPIX_OER: ['Owners’ equivalent rent', 'CPIX_OER_NSA'], CPIX_RENT: ['Rent of primary residence', 'CPIX_RENT_NSA'],
+    CPIX_LODGING: ['Lodging away from home', 'CPIX_LODGING_NSA'], CPIX_FURN: ['Household furnishings and operations', 'CPIX_FURN_NSA'],
+    CPIX_APPAREL: ['Apparel', 'CPIX_APPAREL_NSA'], CPIX_NEWVEH: ['New vehicles', 'CPIX_NEWVEH_NSA'], CPIX_USEDVEH: ['Used cars and trucks', 'CPIX_USEDVEH_NSA'],
+    CPIX_VEHREP: ['Motor vehicle maintenance and repair', 'CPIX_VEHREP_NSA'], CPIX_TRANSSVC: ['Transportation services', 'CPIX_TRANSSVC_NSA'],
+    CPIX_AIRFARE: ['Airline fares', 'CPIX_AIRFARE_NSA'], CPIX_MEDICAL: ['Medical care', 'CPIX_MEDICAL_NSA'], CPIX_MEDSVC: ['Medical care services', 'CPIX_MEDSVC_NSA'],
+    CPIX_MEDCOM: ['Medical care commodities', 'CPIX_MEDCOM_NSA'], CPIX_PROFSVC: ['Professional services (medical)', 'CPIX_PROFSVC_NSA'],
+    CPIX_HOSP: ['Hospital and related services', 'CPIX_HOSP_NSA'], CPIX_RECR: ['Recreation', 'CPIX_RECR_NSA'], CPIX_EDUC: ['Education', 'CPIX_EDUC_NSA'],
+    CPIX_COMM: ['Communication', 'CPIX_COMM_NSA'], CPIX_PERSCARE: ['Personal care', 'CPIX_PERSCARE_NSA'], CPIX_TOBACCO: ['Tobacco and smoking products', 'CPIX_TOBACCO_NSA'],
+    CPIX_ALCOHOL: ['Alcoholic beverages', 'CPIX_ALCOHOL_NSA'], CPI_GOODS: ['Core goods (commodities less food and energy)', 'CPI_GOODS_NSA'],
+    CPIX_CORESVC: ['Core services (services less energy services)', 'CPIX_CORESVC_NSA'],
+    CPIX_FOOD: ['Food', 'CPIX_FOOD_NSA'], CPIX_FOODHOME: ['Food at home', 'CPIX_FOODHOME_NSA'], CPIX_FOODAWAY: ['Food away from home', 'CPIX_FOODAWAY_NSA'],
+    CPIX_ENERGY: ['Energy', 'CPIX_ENERGY_NSA'], CPIX_MOTORFUEL: ['Motor fuel', 'CPIX_MOTORFUEL_NSA'], CPIX_GASOLINE: ['Gasoline (all types)', 'CPIX_GASOLINE_NSA'],
+    CPIX_FUELOIL: ['Fuel oil and other fuels', 'CPIX_FUELOIL_NSA'], CPIX_ENERGYSVC: ['Energy services', 'CPIX_ENERGYSVC_NSA'], CPIX_ELEC: ['Electricity', 'CPIX_ELEC_NSA'],
+    CPIX_GAS: ['Utility (piped) gas service', 'CPIX_GAS_NSA'],
+  },
+  pce: {
+    PCE: ['PCE price index', 'PCE'], CORE_PCE: ['PCE less food and energy', 'CORE_PCE'], PCEX_GOODS: ['Goods', 'PCEX_GOODS'], PCEX_DUR: ['Durable goods', 'PCEX_DUR'],
+    PCEX_NONDUR: ['Nondurable goods', 'PCEX_NONDUR'], PCEX_SVC: ['Services', 'PCEX_SVC'], PCEX_FOOD: ['Food', 'PCEX_FOOD'], PCEX_ENERGY: ['Energy goods and services', 'PCEX_ENERGY'],
+    PCEX_SUPERCORE: ['Services excluding energy and housing', 'PCEX_SUPERCORE'], PCEX_XFEH: ['PCE excluding food, energy and housing', 'PCEX_XFEH'],
+    PCEX_MKT: ['Market-based PCE', 'PCEX_MKT'], PCEX_MKTCORE: ['Market-based PCE excluding food and energy', 'PCEX_MKTCORE'],
+  },
+};
+const IP_CPI_CORE = ['CPI_SHELTER', 'CPIX_OER', 'CPIX_RENT', 'CPIX_LODGING', 'CPIX_FURN', 'CPIX_APPAREL', 'CPIX_NEWVEH', 'CPIX_USEDVEH', 'CPIX_VEHREP', 'CPIX_TRANSSVC', 'CPIX_AIRFARE',
+  'CPIX_MEDICAL', 'CPIX_MEDSVC', 'CPIX_MEDCOM', 'CPIX_PROFSVC', 'CPIX_HOSP', 'CPIX_RECR', 'CPIX_EDUC', 'CPIX_COMM', 'CPIX_PERSCARE', 'CPIX_TOBACCO', 'CPIX_ALCOHOL', 'CPI_GOODS', 'CPIX_CORESVC'];
+const IP_CPI_FE = ['CPIX_FOOD', 'CPIX_FOODHOME', 'CPIX_FOODAWAY', 'CPIX_ENERGY', 'CPIX_MOTORFUEL', 'CPIX_GASOLINE', 'CPIX_FUELOIL', 'CPIX_ENERGYSVC', 'CPIX_ELEC', 'CPIX_GAS'];
+// each view: the aggregate (first row, bold), the main lines shown at rest (at most 15, so 16 rows with the aggregate; fallers stay in
+// view because the set is fixed, not the top of a ranking) and every line "Show all" adds
+const IP_VIEWS = {
+  cpi: {
+    core: { agg: 'CORE_CPI', name: 'Core CPI', main: ['CPI_SHELTER', 'CPIX_OER', 'CPIX_RENT', 'CPIX_LODGING', 'CPIX_FURN', 'CPIX_APPAREL', 'CPIX_NEWVEH', 'CPIX_USEDVEH', 'CPIX_TRANSSVC',
+      'CPIX_AIRFARE', 'CPIX_MEDSVC', 'CPIX_MEDCOM', 'CPIX_RECR', 'CPIX_EDUC', 'CPIX_COMM'], all: IP_CPI_CORE },
+    fe: { agg: 'CPI', name: 'CPI', main: IP_CPI_FE, all: IP_CPI_FE },
+    all: { agg: 'CPI', name: 'CPI', main: ['CORE_CPI', 'CPIX_FOOD', 'CPIX_FOODHOME', 'CPIX_FOODAWAY', 'CPIX_ENERGY', 'CPIX_GASOLINE', 'CPIX_ENERGYSVC', 'CPI_SHELTER', 'CPIX_OER', 'CPIX_RENT',
+      'CPIX_NEWVEH', 'CPIX_USEDVEH', 'CPIX_TRANSSVC', 'CPIX_MEDSVC', 'CPIX_APPAREL'], all: ['CORE_CPI', ...IP_CPI_CORE, ...IP_CPI_FE] },
+  },
+  pce: {
+    core: { agg: 'CORE_PCE', name: 'Core PCE prices', main: ['PCEX_DUR', 'PCEX_SUPERCORE', 'PCEX_XFEH', 'PCEX_MKTCORE'] },
+    fe: { agg: 'PCE', name: 'PCE prices', main: ['PCEX_FOOD', 'PCEX_ENERGY'] },
+    all: { agg: 'PCE', name: 'PCE prices', main: ['CORE_PCE', 'PCEX_GOODS', 'PCEX_DUR', 'PCEX_NONDUR', 'PCEX_SVC', 'PCEX_FOOD', 'PCEX_ENERGY', 'PCEX_SUPERCORE', 'PCEX_XFEH', 'PCEX_MKT', 'PCEX_MKTCORE'] },
+  },
+};
+const IP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ipLong = t => { const d = new Date(t); return `${IP_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const ipMon = (t, k) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1); };
+const ipPc = (v, d = 2) => { if (v == null) return '–'; const x = Math.round(Math.abs(v) * 10 ** d) / 10 ** d; return (x ? sign(v) : '') + fmtNum(x, d) + '%'; };
+const ipSg = v => v == null ? 0 : Math.sign(Math.round(v * 100));   // rose, fell or unchanged, as the figure shown (two decimals)
+state.ipSrc = 'cpi'; state.ipView = 'core'; state.ipMonth = 0;   // ipMonth: months back from the view's latest reading (the "Month" choice)
+const ipOpen = new Set();   // views whose "Show all" is open, for this visit
+function ipVal(id, t) {   // the index for the month starting t, or null when that month has no reading
+  const s = S[id]; if (!s || !s.t.length) return null;
+  const i = idxLE(s, t); return i >= 0 && s.t[i] === t ? s.v[i] : null;
+}
+function ipWhy(id, t) {   // why a month has no reading
+  const s = S_RAW[id]; if (!s || !s.t.length) return 'This series has not arrived yet';
+  return t > s.t[s.t.length - 1] ? `${ipLong(t)} is not out yet` : t < s.t[0] ? `No reading before ${ipLong(s.t[0])} on this card` : `No reading for ${ipLong(t)}: the month was never published`;
+}
+function ipChg(a, b, ta, tb) {   // % change from month tb to month ta of series a (ta) and b (tb), with the reason when it cannot be worked out
+  const x = ipVal(a, ta), y = ipVal(b, tb);
+  if (x == null) return { v: null, why: ipWhy(a, ta) };
+  if (y == null) return { v: null, why: ipWhy(b, tb) + ', so there is no change from it' };
+  return { v: (x / y - 1) * 100 };
+}
+function ipNext(src) {   // the next release in the dashboard's calendar, or null
+  if (!CAL || !CAL.events) return null;
+  const re = src === 'cpi' ? /^(Core )?CPI\b/ : /\bPCE\b/, today = sgToday();
+  const e = CAL.events.filter(e => e.region === 'US' && re.test(e.name) && !e.actual && calSpan(e)[1] >= today).sort((p, q) => calSpan(p)[0] - calSpan(q)[0])[0];
+  if (!e) return null;
+  const [a, b] = calSpan(e), A = new Date(a), B = new Date(b);
+  return a === b ? nice(a) : A.getUTCMonth() === B.getUTCMonth() ? `due ${A.getUTCDate()}–${nice(b)}` : `due ${nice(a)} – ${nice(b)}`;
+}
+function renderInflParts(c) {
+  const src = state.ipSrc, V = IP_VIEWS[src][state.ipView], L = IP_LINES[src], aggS = S[V.agg];
+  if (!aggS || !aggS.t.length) return setEmpty(c, NO_FRED);
+  const b = htmlBody(c);
+  // the "Month" choice: the aggregate's own readings over the last 24 months
+  const last = aggS.t[aggS.t.length - 1], months = [];
+  for (let k = 0; k <= 24; k++) { const t = ipMon(last, -k); if (ipVal(V.agg, t) != null) months.push([k, t]); }
+  if (!months.some(([k]) => k === state.ipMonth)) state.ipMonth = 0;
+  c.monthSel.replaceChildren(...months.map(([k, t]) => el('option', { value: String(k), text: monthLab(t) + (k ? '' : ' (latest)') })));
+  c.monthSel.value = String(state.ipMonth);
+  const M = ipMon(last, -state.ipMonth), P = ipMon(M, -1), P2 = ipMon(M, -2), Y = ipMon(M, -12);
+  const nsa = id => src === 'cpi' ? L[id][1] : id;
+  const row = id => ({ id, label: L[id][0], now: ipChg(id, id, M, P), prev: ipChg(id, id, P, P2), yr: ipChg(nsa(id), nsa(id), M, Y) });
+  const open = ipOpen.has(src + state.ipView), extra = (V.all || V.main).filter(id => !V.main.includes(id));
+  const agg = row(V.agg), lines = (open ? [...V.main, ...extra] : V.main).filter(id => S_RAW[id]).map(row);
+  const scaleRows = [agg, ...(V.all || V.main).filter(id => S_RAW[id]).map(row)];   // one scale for the whole view, so "Show all" does not rescale
+  const byNow = (p, q) => (q.now.v == null ? -Infinity : q.now.v) - (p.now.v == null ? -Infinity : p.now.v);
+  lines.sort(byNow);
+  let lo = 0, hi = 0; for (const r of scaleRows) for (const v of [r.now.v, r.prev.v]) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const span = hi - lo || 1, pos = v => (v - lo) / span * 100, z = pos(0);
+  const mShort = t => MONTHS[new Date(t).getUTCMonth()];
+  const bar = r => {
+    const cell = el('div', { class: 'ip-bar' }, el('span', { class: 'ip-z', style: `left:${z}%` }));
+    if (r.now.v != null) cell.append(el('span', { class: 'ip-b ' + (ipSg(r.now.v) >= 0 ? 'up' : 'dn'), style: `left:${Math.min(z, pos(r.now.v))}%;width:${Math.abs(pos(r.now.v) - z)}%` }));
+    if (r.prev.v != null) cell.append(el('span', { class: 'ip-p', style: `left:${pos(r.prev.v)}%` }));
+    cell.title = `${monthLab(M)}: ${r.now.v == null ? r.now.why : ipPc(r.now.v)} (bar) · ${monthLab(P)}: ${r.prev.v == null ? r.prev.why : ipPc(r.prev.v)} (diamond)`;
+    return cell;
+  };
+  const num = (x, d) => el('td', { text: ipPc(x.v, d), title: x.v == null ? x.why : '' });
+  const tr = (r, cls) => el('tr', { class: 'row' + (cls ? ' ' + cls : '') },
+    el('td', { class: 'l', text: r.label, title: `Month-on-month from ${S_RAW[r.id].source}` + (src === 'cpi' ? `, seasonally adjusted; 12 months from ${(S_RAW[nsa(r.id)] || {}).source || 'the unadjusted index'}, not seasonally adjusted` : ', seasonally adjusted') }),
+    el('td', { class: 'ip-barc' }, bar(r)), num(r.now, 2), num(r.prev, 2), num(r.yr, 1));
+  const tbl = el('table', { class: 'perf ip-tbl' }), tb = el('tbody');
+  tbl.append(el('thead', {}, el('tr', {}, el('th', { class: 'l', text: 'Component' }),
+    el('th', { class: 'ip-barh', title: `Bar: ${monthLab(M)} month on month. Diamond: ${monthLab(P)}. One scale for the whole view.` }, el('span', { class: 'ip-key up' }), ` ${mShort(M)} `, el('span', { class: 'ip-key p' }), ` ${mShort(P)}`),
+    el('th', { text: `${mShort(M)} m/m`, title: `${monthLab(M)} against ${monthLab(P)}, %` + (src === 'cpi' ? ', seasonally adjusted' : '') }),
+    el('th', { text: `${mShort(P)} m/m`, title: `${monthLab(P)} against ${monthLab(P2)}, %` + (src === 'cpi' ? ', seasonally adjusted' : '') }),
+    el('th', { text: '12 months', title: `${monthLab(M)} against ${monthLab(Y)}, %` + (src === 'cpi' ? ', not seasonally adjusted' : '') }))));
+  tb.append(tr(agg, 'ip-agg')); lines.forEach(r => tb.append(tr(r)));
+  if (extra.length) tb.append(el('tr', { class: 'grp cap-row' }, el('td', { colspan: 5 }, el('button', { type: 'button', class: 'ghost more-btn',
+    text: open ? `Show the main ${V.main.length + 1}` : `Show all ${V.main.length + extra.length + 1}`,
+    onclick: () => { if (open) ipOpen.delete(src + state.ipView); else ipOpen.add(src + state.ipView); c.render(); } }))));
+  tbl.append(tb); b.append(el('div', { class: 'table-wrap' }, tbl));
+  // the takeaway, worked out from the rows shown
+  const up = lines.filter(r => ipSg(r.now.v) > 0), dn = lines.filter(r => ipSg(r.now.v) < 0), none = lines.filter(r => r.now.v == null).length, flat = lines.length - up.length - dn.length - none, lc = s => /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  const top = up[0], bot = dn[dn.length - 1], mon = t => IP_MONTHS[new Date(t).getUTCMonth()];
+  const verb = v => ipSg(v) > 0 ? `rose ${ipPc(v).slice(1)}` : ipSg(v) < 0 ? `fell ${ipPc(v).slice(1)}` : 'was unchanged';
+  let lead = agg.now.v == null ? `${V.name}: no month-on-month change for ${ipLong(M)} (${lc(agg.now.why)}).`
+    : `${V.name} ${verb(agg.now.v)} in ${mon(M)}` + (agg.prev.v != null ? ` after ${ipPc(agg.prev.v)} in ${mon(P)}` : '') + (agg.yr.v != null ? ` (${ipPc(agg.yr.v, 1)} on a year)` : '') + '.';
+  const nOf = n => n || 'none';
+  if (lines.length > none) lead = lead.slice(0, -1) + `; of the ${lines.length - none} lines shown${none ? ' with a figure' : ''} ${nOf(up.length)} rose` + (flat ? `, ${nOf(dn.length)} fell and ${flat} ${flat === 1 ? 'was' : 'were'} unchanged` : ` and ${nOf(dn.length)} fell`)
+    + (top ? `, the largest rise ${lc(top.label)} at ${ipPc(top.now.v)}` : '') + (bot ? `, the largest fall ${lc(bot.label)} at ${ipPc(bot.now.v)}` : '') + '.';
+  const gaps = [], gapT = []; for (let t = ipMon(last, -36); t < last; t = ipMon(t, 1)) if (ipVal(V.agg, t) == null) { gaps.push(ipLong(t)); gapT.push(t); }
+  const gapHave = (V.all || V.main).filter(id => S_RAW[id] && gapT.some(t => ipVal(id, t) != null)).map(id => lc(L[id][0]));   // lines the BLS did publish for such a month
+  const how = src === 'cpi'
+    ? 'Bars show each line’s change on the month shown and the diamond the month before, on one scale for the whole view; rises and falls are drawn in two colours, and neither is good or bad in itself. '
+      + 'Month-on-month changes are from the seasonally adjusted index and the 12-month change from the unadjusted index, as the BLS publishes them. '
+      + 'Lines overlap (shelter holds rent and owners’ equivalent rent, energy holds motor fuel and energy services, medical care holds its services and commodities), so they do not add up to the total. '
+      + (gaps.length ? `All-items CPI for ${gaps.join(', ')} was never published${gapHave.length ? ` (a few lines have a reading for it: ${gapHave.join(', ')})` : ''}: a change against a month with no reading is left blank, never taken over two months or thirteen. ` : '')
+      + 'Not on FRED, so not shown: motor vehicle insurance, prescription drugs, physicians’ services, dental services, hospital services at item level and fuel oil at item level. '
+      + 'The main lines show at rest; “Show all” adds the rest. Each change is worked out from the published index to two decimals; the BLS rounds its own to one.'
+    : 'Bars show each line’s change on the month shown and the diamond the month before, on one scale for the whole view; rises and falls are drawn in two colours, and neither is good or bad in itself. '
+      + 'BEA publishes the PCE price indexes seasonally adjusted only, so both the month-on-month and the 12-month change are from the adjusted index. '
+      + 'Lines overlap (goods holds durable and nondurable goods, food and part of energy), so they do not add up to the total. Market-based PCE leaves out prices BEA imputes. '
+      + 'BEA’s detailed categories (housing, health care, motor vehicles and others) are not on FRED, so they are not shown. PCE usually comes out a few weeks after CPI for the same month.';
+  setNote(c, lead + ' ' + how);
+  const other = src === 'cpi' ? 'pce' : 'cpi', oS = S_RAW[IP_VIEWS[other].all.agg], oLast = oS && oS.t.length ? oS.t[oS.t.length - 1] : null, nx = ipNext(src);
+  const part = (s, t) => `${s.toUpperCase()} for ${ipLong(t)}`;
+  c.subEl.textContent = (src === 'cpi' ? [part('cpi', M), oLast && part('pce', oLast)] : [oLast && part('cpi', oLast), part('pce', M)]).filter(Boolean).join(' · ') + (nx ? ` · next ${src.toUpperCase()} ${nx}` : '')
+    + '. Month on month, %; the diamond is the month before.';
+  c.csv = [['Component', `${monthLab(M)} m/m %`, `${monthLab(P)} m/m %`, `12 months to ${monthLab(M)} %`],
+    ...[agg, ...lines].map(r => [r.label, r.now.v == null ? '' : +r.now.v.toFixed(2), r.prev.v == null ? '' : +r.prev.v.toFixed(2), r.yr.v == null ? '' : +r.yr.v.toFixed(1)]),
+    [], [src === 'cpi' ? 'Month on month from the seasonally adjusted index; 12 months from the unadjusted index (BLS).' : 'Both from the seasonally adjusted index (BEA).']];
+  c.lastRange = [state.from, M];   // "Data to" is the month shown: every series is dated up to it
 }
 // ---- contributions to regime momentum: each input's share of the 6-month change in its composite
 // composite = average of input z-scores, so input k adds (3m avg z_k now − 3m avg z_k 6 months ago) / number of inputs
@@ -6955,7 +7117,7 @@ const SUBTABS = {
   regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],
     ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['gl_cycle', 'bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
   us: [['Equities', ['#sig_us', 'us_eq', 'br_hl_US', 'br_trend_US', 'br_table_US', 'us_margin']], ['Sectors & styles', ['sty_ratio', 'sty_sect', 'sty_style']], ['Rates & bonds', ['#sa_us_rates', 'us_rates', 'us_be', 'us_fed']], ['Currency', ['#sa_us_fx', 'us_usd_drv']],
-    ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
+    ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl_parts', 'infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
     ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
   europe: [['Equities', ['#sig_europe', 'eu_eq']], ['Rates & bonds', ['#sa_europe_rates', 'eu_yields', 'eu_spread', 'eu_hy', 'eu_ecb']], ['Currency', ['#sa_europe_fx', 'eu_fx']], ['Economy', ['eu_infl', 'eu_unemp', 'eu_gdp', 'eu_bci', 'eu_m3']], ['Countries compared', ['#sa_eu_cmp', 'eu_cmp']]],
   de: [['Equities', ['#sig_de', 'eq_de', 'lead_de']], ['Rates & bonds', ['#sa_de_rates', 'y10_de', 'de_ecb']], ['Economy', ['infl_de', 'jobs_de', 'gdp_de', 'act_de', 'conf_de']]],
@@ -7028,7 +7190,9 @@ function buildSeeAlso() {
 const MARKETS_MERGE = { de: 'Markets', fr: 'Markets', it: 'Markets', es: 'Markets', uk: 'Markets', cn: 'Markets', kr: 'Markets', tw: 'Markets', in: 'Markets',
   japan: 'Markets', europe: 'Markets', australia: 'Markets', sg: 'Rates & currency' };
 // Design plan 2, Step 5: thin US sub-tabs join a neighbour (12 → 9). [new name, [labels merged, in order]]
-const SUB_MERGES = { us: [['Rates & dollar', ['Rates & bonds', 'Currency']], ['Growth & recession', ['Growth & jobs', 'Recession watch']], ['Inflation', ['Inflation', 'Inflation pipeline']]] };
+const SUB_MERGES = { us: [['Rates & dollar', ['Rates & bonds', 'Currency']], ['Growth & recession', ['Growth & jobs', 'Recession watch']]] };   // Inflation and Inflation pipeline were one sub-tab until 11 Dec 2026 (split for the height budget when "Inflation by component" came in)
+// links made with v=5 carry the US order from before that split: read their numeric sub through it (new links carry v=6)
+const SUB_V5 = { us: ['Equities', 'Sectors & styles', 'Rates & dollar', 'Growth & recession', 'Cycle sequence', 'Labour leads', 'Inflation', 'ISM', 'Housing & consumer', 'Profits', 'Public finances'] };
 const SUB_ALIAS = {}, SUB_V3 = {}, CARD_CLASS = {}, MERGED = {};
 // Design plan 8, Step 3: seven small sections folded into their neighbours. Old labels still work (goSub, "See also", links);
 // links made before carry v=4 (or v=3) and a numeric sub, read through the orders they were made with (SUB_V4)
@@ -7173,7 +7337,7 @@ function filterKpis(boxSel, groupOf) {   // show only the KPI tiles that belong 
 // Same shape on each page: tiles, then economy, rates & markets and a short policy summary that links to Central banks.
 // Existing cards are moved here (REGION_MOVES), not copied.
 const REGION_MOVES = {
-  us: ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule', 'gdpnow', 'sahm', 'recprob', 'infl', 'claims'],
+  us: ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule', 'gdpnow', 'sahm', 'recprob', 'infl_parts', 'infl', 'claims'],
   japan: ['jp_infl', 'jp_policy', 'jp_tankan', 'jp_act', 'jp_boj'],
   australia: ['aurates', 'auinfl', 'audiff', 'augrowth', 'autot'],
   my: ['my_sec_table', 'my_sec_rs', 'my_sec_drv', 'myrates', 'mylend', 'myrfx', 'myrtbl', 'mylead', 'mygrowth', 'mytrade', 'myprices', 'mymoney'],
@@ -7926,7 +8090,7 @@ function syncFilterUI() {
     cb.textContent = on ? `${sh(state.from)} – ${sh(state.to)} ▾` : 'Custom ▾'; cb.classList.toggle('on', on); }
   $('#fromDate').max = $('#toDate').max = iso(state.latest);
   $('#fromDate').min = $('#toDate').min = iso(state.earliest);
-  const h = new URLSearchParams({ tab: state.tab, ...(state.sub[state.tab] ? { sub: state.sub[state.tab], v: 5 } : {}), ...(state.preset === 'custom' ? { from: iso(state.from), to: iso(state.to) } : { range: state.preset }) });
+  const h = new URLSearchParams({ tab: state.tab, ...(state.sub[state.tab] ? { sub: state.sub[state.tab], v: 6 } : {}), ...(state.preset === 'custom' ? { from: iso(state.from), to: iso(state.to) } : { range: state.preset }) });
   history.replaceState(null, '', '#' + h.toString());
 }
 // sub-tab order before 12 Nov 2026 (WP32/33), so old bookmarks land in the right place: index -> [page, sub-tab label]
@@ -7964,7 +8128,8 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     'Sectors & styles': ['S&P 500', 'US: above 200-day', 'UST 10Y', 'US dollar', 'GDPNow'],
     'Rates & dollar': ['UST 2Y', 'UST 10Y', '10Y breakeven', 'Core PCE', 'US dollar'],
     'Growth & recession': ['Unemployment rate', 'Payrolls', 'GDPNow', 'Initial claims', 'S&P 500'],
-    'Inflation': ['CPI', 'Core PCE', '10Y breakeven', 'Prices paid', 'Asking rents'],
+    'Inflation': ['CPI', 'Core PCE', '10Y breakeven', 'UMich 1Y expectations', 'Wage tracker'],
+    'Inflation pipeline': ['Prices paid', 'Asking rents', 'Wage tracker', 'CPI', 'Core PCE'],
     'ISM': ['ISM manufacturing', 'Manufacturing output', 'Services payrolls'],
     'Housing & consumer': ['Housing starts', 'Home prices', 'Mortgage rate', 'Consumer sentiment'],
     'Public finances': ['Interest bill (% GDP)', 'Interest ÷ revenue', 'Debt held by public', 'Deficit, 12M', 'Foreign-held share'],
@@ -8239,6 +8404,9 @@ async function init() {
     const s = h.get('tab') === 'ideas' ? +h.get('sub') || 0 : -1, to = s === 1 ? ['markets', 'Watchlist'] : s === 5 ? ['alloc', 'Model portfolio'] : ['overview', ''];
     h.set('tab', to[0]); h.set('sub', String(to[1] ? Math.max(0, subIndexOf(to[0], to[1])) : 0)); h.set('v', '5');
   }
+  if (['4', '5'].includes(h.get('v')) && SUB_V5[h.get('tab')] && +h.get('sub') > 0) {   // links made before the US Inflation split (11 Dec 2026; the US page kept its v=4 order in v=5)
+    const lab = SUB_V5[h.get('tab')][+h.get('sub')]; if (lab) h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab))));
+  }
   if (['3', '4'].includes(h.get('v')) && SUB_V4[h.get('tab')] && +h.get('sub') > 0) {   // Design plan 8, Step 3: links made before the tidy
     const lab = SUB_V4[h.get('tab')][+h.get('sub')]; if (lab) h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
   }
@@ -8248,7 +8416,7 @@ async function init() {
     const [t, lab] = OLD_SUBS[h.get('tab')][+h.get('sub')] || [h.get('tab')];
     h.set('tab', t); h.set('sub', String(Math.max(0, subIndexOf(t, lab)))); h.set('v', '5');
   }
-  if (typeof SUB_PREV !== 'undefined' && SUB_PREV[h.get('tab')] && +h.get('sub') > 0 && !['3', '4', '5'].includes(h.get('v'))) {   // links made before WP52 inserted sub-tabs
+  if (typeof SUB_PREV !== 'undefined' && SUB_PREV[h.get('tab')] && +h.get('sub') > 0 && !['3', '4', '5', '6'].includes(h.get('v'))) {   // links made before WP52 inserted sub-tabs
     const lab = SUB_PREV[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
   }
   if (h.get('v') === '3' && SUB_V3[h.get('tab')] && +h.get('sub') > 0) {   // links made before the Markets merge (25 Nov 2026)

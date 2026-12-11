@@ -1367,3 +1367,19 @@ table th.l.la, table td.l.la { white-space: nowrap; min-width: 0; max-width: non
   .wb2-bot { gap: 0 14px; }
   .wb .rows.rel > li { grid-template-columns: 46px minmax(0, 1fr) auto; }
 }
+
+/* ===== Inflation by component (US → Inflation, infl_parts): a bar for the month shown, a diamond for the month before, one scale per view ===== */
+table.ip-tbl td.ip-barc { width: 34%; min-width: 120px; padding-left: 12px; padding-right: 12px; }
+table.ip-tbl th.ip-barh { text-align: center; font-weight: 500; color: var(--muted); }
+.ip-bar { position: relative; height: 14px; }
+.ip-bar .ip-z { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--axis); }
+.ip-bar .ip-b { position: absolute; top: 2px; height: 10px; min-width: 1px; border-radius: 1px; }
+.ip-b.up, .ip-key.up { background: var(--s1); }
+.ip-b.dn { background: var(--s2); }
+.ip-bar .ip-p { position: absolute; top: 3px; width: 7px; height: 7px; margin-left: -3.5px; background: var(--ink); border: 1px solid var(--surface); transform: rotate(45deg); }
+.ip-key { display: inline-block; width: 10px; height: 8px; border-radius: 1px; vertical-align: baseline; }
+.ip-key.p { width: 6px; height: 6px; background: var(--ink); transform: rotate(45deg); margin-left: 6px; }
+table.ip-tbl tr.ip-agg td { font-weight: 650; color: var(--ink); border-bottom: 1.5px solid var(--ink-2); }
+@media print { .ip-bar *, .ip-key { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+table.ip-tbl td.l:first-child { overflow-wrap: normal; }   /* a whole word per line, never "Communicatio n" */
+@media (max-width: 640px) { table.ip-tbl td.ip-barc { min-width: 90px; padding-left: 8px; padding-right: 8px; } }
