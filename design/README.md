@@ -27,3 +27,8 @@ Design plan 12 (`DESIGN_PLAN_12.md`, 8 Dec 2026) adds `design/brief2.html` and `
 "What moved and why". The tables are the live page's own, for the week to 4 Dec 2026. The "What drove it" lines are a dry run,
 drafted from web-search results to test the method and not checked article by article; they are not on the site. The mock's
 classes (`wb2-*`) are in the page's own `<style>`.
+
+Design plan 14 (`DESIGN_PLAN_14.md`, 11 Dec 2026, awaiting approval) adds `design/stepdown.html`: the client view of a step-down
+note on a worst-of basket (the proposed "Step-down note" sub-tab of Structured Products). It is a static page with its own
+styles and no script, so it opens on its own. The terms are the owner's example; the three shares, their paths and the
+history-test figures are made up for the mock-up.

@@ -2,6 +2,15 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **awaiting the owner's approval: nothing built**;
+mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
+their treasury team quoted for an autocallable on a worst-of basket whose call level steps down each month (the example: 95%
+less 4 points a month, 15% a year, knock-in 50.74%, strike at the knock-in or above it) and the page draws them for a client:
+the three outcomes, the year on one chart, the payoff at maturity, each share with the levels in price, a history test.
+Generic names only (the owner's two house names for the versions never go on the page or in the repository); the quote is
+the owner's, kept in the vault, and the client view shows no dashboard price. Eight decisions with defaults; Steps 0 to 5
+for Opus, with one stop after Step 1 for the owner to check the figures against a term sheet.
+
 **Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, approved with the defaults and built the same day by
 Opus, Steps 0 to 5, each reviewed by Fable before its push): the two data faults found in the review of the first Weekly brief.
 (A) Commodity rows followed Yahoo's front-month symbols across each change of contract: the pipeline now follows the dated

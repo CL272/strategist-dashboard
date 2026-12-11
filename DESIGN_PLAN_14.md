@@ -1,0 +1,181 @@
+# Design plan 14: a step-down note on a worst-of basket, drawn for a client
+
+**Status (11 Dec 2026): written by Fable, awaiting the owner's approval.** Mock-up: `design/stepdown.html` (not published; its
+shares, paths and history figures are made up). Nothing is built yet. `CLAUDE.md` rules still apply, above all: generic
+structure names only, every figure "not a quote", the owner's entries in the private vault, no advice.
+
+## What the owner asked (11 Dec 2026)
+
+"Let's enhance the structured product. I would want to have a product with step down / step in optionality and able to show
+the payout structure for client to visualise. I can get pricing from my treasury team but I need your help to add it." The
+example: a worst-of basket, 95% knock-out stepping down 4%, 15% a year, with the strike and knock-in together at 50.74% in one
+version, and a knock-in near 50.74% with the strike around 70% in another. "Let me put the price in to let client visual on
+the stocks as well."
+
+## Short answers
+
+- **What is new.** A sub-tab on Structured Products, "Step-down note", where the owner types the terms the treasury team
+  quoted and the page draws them for a client: what the client gets in each outcome, the whole year on one chart, the payoff
+  at maturity, every share of the basket with the note's levels in price, and how the same note would have ended if issued
+  every week since 2006.
+- **What exists already.** The Pricer works out the dashboard's own indicative coupon for an autocallable on up to three
+  shares, but with one flat call level, and it shows nothing on the shares themselves. It cannot take a quoted coupon.
+- **The quote is the owner's, not the dashboard's.** The client view never shows a dashboard price. It says "as quoted to
+  you" on every card and keeps the terms in the private vault on the owner's device.
+- **Names.** The two names in the request look like house names for the two versions. The site is public and uses generic
+  names only, so the page says "strike at the knock-in" and "strike above the knock-in". The owner can type any label of
+  their own; it stays private.
+
+## How the product is read (to be confirmed by the owner: decision 1)
+
+| Term | The example | Meaning on the page |
+|---|---|---|
+| Basket | three shares | Two to four shares. Only the worst one, measured from its own start level, decides. |
+| Tenor and dates | 12 months | Checked once a month, from month 1 (a later first date can be set). |
+| Call level ("knock-out") | 95%, stepping down 4% | 95% at month 1 and 4 points lower each month: 95, 91, 87 … 51 at month 12. If every share is at or above the month's level on that date, the note ends: capital back, with the coupons so far. |
+| Coupon | 15% a year | Fixed, paid monthly (1.25 per 100) until the note ends. |
+| Knock-in ("step in") | 50.74% | Checked at maturity only (an "every day" setting is offered). If the worst share is below it, the client receives that share instead of cash. |
+| Strike | 50.74%, or about 70% | The price at which the shares are delivered, as a percentage of the start level. The shares are then worth (final level ÷ strike) of the capital. |
+
+Worked on the example, per 100 invested:
+
+- Called at month 3 (worst share at 92%, level 87%): **103.75**.
+- Never called, worst share ends at 58%: **115**.
+- Worst share ends at 42%, strike at the knock-in: shares worth 42 ÷ 50.74 = **82.8**, plus 15 of coupons = 97.8.
+- The same ending with the strike at 70%: shares worth 42 ÷ 70 = **60**, plus 15 = 75.
+- Break-even with the strike at the knock-in: the worst share at 50.74% × (1 − 0.15) = **43.1%** of its start.
+- With the strike at 70% there is a cliff: just under the knock-in the shares are worth 72.5, so the client is down 12.5
+  after coupons the moment the knock-in happens.
+
+Two things the arithmetic shows, both worth saying to a client:
+
+- Twelve monthly steps of 4 points take the call level from 95% to **51%**, just above the 50.74% knock-in. The odd number
+  suggests the treasury team solves the knock-in for a chosen coupon, so the "price" the owner types is that level.
+- With the strike at the knock-in it makes no difference whether the knock-in is watched every day or only at maturity: a
+  share that ends above 50.74% returns the capital either way. With the strike above the knock-in it matters a great deal.
+
+## What the checks found (11 Dec 2026)
+
+- `docs/sp-model.js`, `mcNote`: worst-of on one to three underlyings, one autocall level for all dates, a coupon barrier, a
+  knock-in watched daily or at maturity, a strike for the loss. A step-down schedule needs one level per date.
+- `docs/sp.js`: the Pricer (seven structure kinds, the dashboard's own coupon from estimated volatility), a payoff chart
+  against the worst underlying, a back-test "if issued every week since 2006" on weekly closes, and "My notes", a tracker of
+  live notes kept in the vault (`sd-notes-v1`) with a status against the knock-in and one flat autocall level.
+- Data: 175 underlyings (50 US shares, 48 Malaysian, 30 Singapore, 33 Hong Kong and other Asia, 14 indices), each with 20
+  years of weekly closes (`structured_hist.json`), daily closes for the indices and the ticker list.
+- Cboe still refuses automated readers, so the dashboard's own coupons rest on estimated volatility. One more reason the
+  client view shows the quoted coupon only.
+
+## The design
+
+### A. The sub-tab "Step-down note" (after Pricer; mock-up `design/stepdown.html`)
+
+Six cards, about 2,060px at 1440 in the mock-up (budget 2,300):
+
+1. **Terms, as quoted** (half). The owner types: the shares (two to four, from the page's list), tenor, the first call level,
+   the step per date, how often it is checked and from which month, the coupon, the knock-in and how it is watched, the
+   strike (a two-way switch: at the knock-in · above the knock-in), the amount and currency, and the start levels (latest
+   close, or typed from the term sheet). Under the form: four figures (coupon, how far the knock-in is below today,
+   break-even, the most the client can make) and one sentence in plain words built from the terms.
+2. **What the client gets** (half). Three outcomes with equal weight: called early · full term with capital back · knock-in.
+   The loss box says what is delivered, what it is worth at an example level, the break-even, and that most of the capital
+   can be lost. A table of the call dates: level, coupons so far, total back.
+3. **The year on one chart** (wide). The stepping-down call level as a staircase, the knock-in and strike lines, the zone
+   where the note ends early and the zone where shares are delivered. Over it, three real past years of this basket: the
+   most recent start dates that ended each of the three ways, each named with its date. When history has no such year, the
+   card says so. Never a forecast.
+4. **At maturity, if never called** (half). Total back per 100, coupons included, against the worst share's final level,
+   beside simply holding the worst share. With a knock-in watched every day and a strike above it: two lines (knock-in
+   happened · did not).
+5. **If issued every week since 2006** (half). With the quoted terms: the share of notes called at each month, the share
+   that returned capital at maturity, the share that ended with a loss, the average and the worst loss, and the years the
+   losses fell in. From the youngest share's first week when a share is newer than 2006.
+6. **On each share** (wide). One small chart per share: two years of price and the note's life ahead, with lines at the
+   start level, the first and last call levels, the strike and the knock-in, **each in the share's own price**. Under each:
+   the two-year low against the knock-in price, how often in 20 years the share fell that far within the tenor, and how many
+   shares the amount buys at the strike.
+
+**Two quotes side by side.** A "compare" switch adds a second quote on the same basket and dates that may differ in coupon,
+knock-in, strike and how the knock-in is watched. The outcomes, the payoff chart and the history test then show both; the
+year chart draws the second strike as one more line.
+
+**Print for the client**: one A4 sheet (terms, the three outcomes, the year chart, the payoff, a table of the shares' levels
+in price) with the disclaimer, no menu. **Save to My notes**: once traded, the terms go to the tracker with the trade date and
+start levels.
+
+### B. The model, the Pricer and the tracker
+
+- `SPM.mcNote`: `ac` may be a list, one level per date (a single number keeps today's behaviour, to the cent), with the
+  first date that can call. The Pricer's two autocallable kinds get "steps down each date by" (0 by default), so the owner
+  can see the dashboard's own indicative coupon for the same shape, in the Pricer only.
+- One pure function for "how does this note end on this path" (call date, capital back, knock-in, value), shared by the
+  year chart, the history test and the tracker, and tested with the worked figures above.
+- `spBacktest`: a level per date and the strike for the loss.
+- My notes: a step per date and a first call month; the status, "To autocall" and the chart use the level of the next date.
+  Notes already saved keep working (the new fields are optional).
+
+### C. Words and privacy
+
+- Generic names only, in the page, the code and the repository. The owner's label is free text and private.
+- Every card says the terms are "as quoted to you; not a price from this dashboard". The foot of the page and of the print:
+  an illustration for discussion, not an offer or advice; the client takes the issuer's credit risk; coupons do not protect
+  capital; one share decides; past paths are history.
+- The loss outcome gets the same space and weight as the others. No advice or forecast words: the design check's word scan
+  covers the sub-tab and the print.
+- What the owner types is kept through `pstore()` under a new vault item (`sd-sdn-v1`: the terms on screen and up to 20
+  saved quotes), listed in `VAULT_ITEMS`. Nothing goes in the link. The form carries the same warning as My notes: no client
+  names.
+
+## Steps for Opus (one commit each; Fable reviews each before it is pushed)
+
+- **Step 0. Model and checks.** `mcNote` with a level per date; the shared outcome function; `tools/sp-check.js` gains: a
+  step of 0 equals the flat case exactly, a stepping-down note is called no later than the flat one on every path, and the
+  worked figures above (103.75, 115, 97.8, 75, 43.1%). No page change.
+- **Step 1. The sub-tab, calculated cards.** Terms (with the vault item), What the client gets, At maturity. **Stop here for
+  the owner** to check the figures against a real term sheet.
+- **Step 2. History.** The year chart with real past years; the history test.
+- **Step 3. On each share.**
+- **Step 4. Two quotes side by side; Print for the client; Save to My notes; the tracker and the Pricer field.**
+- **Step 5. Notes and guardrails.** `CLAUDE.md`; search names ("step-down", "autocall", "worst of", "knock-in",
+  "knock-out"); the design check (word scan on the sub-tab, one A4 print, height); the full click check.
+
+## Checks before every push
+
+`node tools/sp-check.js`, `node tools/design-check.js`, `node tools/search-check.js`, `node tools/click-check.js sp`; from
+Step 1 `node tools/vault-check.js` and `node tools/vault-sync-check.js` (a new vault item). After each push: the page loads
+without errors and the sub-tab's figures match the worked example.
+
+## Decisions for the owner (defaults in brackets)
+
+1. **The product as read above**: coupon fixed and paid monthly; knock-in checked at maturity only, with "every day" as a
+   setting; shares delivered at the strike; monthly dates from month 1; "step in" meaning the knock-in. [As read]
+2. **Names on the page**: generic ("strike at the knock-in", "strike above the knock-in"), the owner's own names only in
+   the private label. [Generic]
+3. **Where the quote lives**: the private vault on the owner's device; not in the link; no client names. [Vault]
+4. **Shares**: any of the 175 the page follows, up to four in a basket; a share outside the list is added to the list on
+   request. [Up to four, from the list]
+5. **The dashboard's own indicative coupon**: never on the client view; in the Pricer for the owner's own cross-check.
+   [Not on the client view]
+6. **Two quotes side by side** on the same basket (the two versions in the request). [Yes]
+7. **Print**: one A4 sheet for the client. [Yes]
+8. **Who builds**: Opus, with Fable's review of each step and one stop after Step 1 for the owner to check the figures
+   against a real term sheet. [Yes]
+
+## What this plan does not do
+
+- It does not price the note on the client view, and never says whether a quote is good value.
+- No issuer names, product brand names or client names anywhere.
+- No coupon that depends on a barrier and no memory coupon in this view (the Pricer keeps both); no notes the issuer may
+  call at will.
+- No forecast. The history test and the past years are history, and the page says so.
+
+## Do not change
+
+- The Pricer's figures for the structures it already has: `sp-check.js` must pass unchanged, and a step of 0 must give
+  today's numbers.
+- The vault rules. `sd-notes-v1` stays readable by the notes already saved.
+- The wording rules: indicative, not a quote; never buy, sell or recommend.
+
+## As built
+
+(Nothing yet.)
