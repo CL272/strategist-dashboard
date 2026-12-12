@@ -2,8 +2,8 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **awaiting the owner's approval: nothing built**;
-mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
+**Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **approved with the defaults on 12 Dec 2026; being
+built by Opus step by step, see its "As built"**; mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
 their treasury team quoted for an autocallable on a worst-of basket whose call level steps down each month (the example: 95%
 less 4 points a month, 15% a year, knock-in 50.74%, strike at the knock-in or above it) and the page draws them for a client:
 the three outcomes, the year on one chart, the payoff at maturity, each share with the levels in price, a history test.

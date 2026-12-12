@@ -24,6 +24,93 @@ ok(M.downInPut(100, 100, 70, 1, 0.05, 0.02, 0.3) < M.bs('P', 100, 100, 1, 0.05, 
   const mcw = M.mcNote({ vols: [vv], q: [qq], r: rr, corr: [[1]], T: TT, nObs: 12, ac: Infinity, cb: 0, memory: false, ki: bb, kiType: 'daily', k: kk, paths: 40000, seed: 3, stepsPerYear: 52 });
   ok(close(mcw.A, cf, 0.006), `weekly steps with barrier shift ${mcw.A.toFixed(4)} vs closed form ${cf.toFixed(4)}`);
 }
+// 1b. Design plan 14: a call level per date (step-down), and how one note ends on one path
+{
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const pick = r => ({ A: r.A, Bc: r.Bc, called: r.called, ki: r.ki, loss: r.loss, avgLoss: r.avgLoss, life: r.life });
+  // today's Pricer cases: outputs of mcNote recorded on 12 Dec 2026 before the change (same seed), must stay identical
+  const REF = {
+    'index autocall': [{ vols: [0.18], q: [0.015], r: 0.04, corr: [[1]], T: 2, nObs: 8, ac: 1, cb: 0.7, memory: true, ki: 0.6, kiType: 'daily', k: 1, paths: 6000, seed: 7, stepsPerYear: 52 },
+      { A: 0.9604842131949952, Bc: 0.6924001800806379, called: [0.5208333333333334, 0.1285, 0.0585, 0.03866666666666667, 0.027666666666666666, 0.021833333333333333, 0.0195, 0], ki: 0.028666666666666667, loss: 0.028666666666666667, avgLoss: 0.3937513652015456, life: 0.7474583333333333 }],
+    'three-share worst-of autocall, memory coupon': [{ vols: [0.5, 0.48, 0.38], q: [0, 0.01, 0.012], r: 0.04, corr: [[1, 0.6, 0.5], [0.6, 1, 0.55], [0.5, 0.55, 1]], T: 1, nObs: 12, ac: 1, cb: 0.65, memory: true, ki: 0.6, kiType: 'maturity', k: 1, paths: 6000, seed: 7, stepsPerYear: 52 },
+      { A: 0.8550026506849425, Bc: 0.4251998291799181, called: [0.25116666666666665, 0.10316666666666667, 0.056, 0.03983333333333333, 0.03283333333333333, 0.023, 0.016833333333333332, 0.0175, 0.011833333333333333, 0.011833333333333333, 0.0105, 0], ki: 0.23516666666666666, loss: 0.23516666666666666, avgLoss: 0.5434249678128488, life: 0.5649326923076813 }],
+    'worst-of fixed-coupon note, no call': [{ vols: [0.3, 0.25], q: [0.02, 0.03], r: 0.035, corr: [[1, 0.55], [0.55, 1]], T: 1, nObs: 12, ac: Infinity, cb: 0, memory: false, ki: 0.7, kiType: 'daily', k: 0.9, paths: 6000, seed: 7, stepsPerYear: 52 },
+      { A: 0.8890051167758776, Bc: 0.9812702124764461, called: new Array(12).fill(0), ki: 0.3285, loss: 0.31583333333333335, avgLoss: 0.25117291770933947, life: 1 }],
+    'worst-of autocall, call level below the strike, daily knock-in': [{ vols: [0.45, 0.5, 0.4], q: [0, 0, 0.01], r: 0.04, corr: [[1, 0.6, 0.5], [0.6, 1, 0.55], [0.5, 0.55, 1]], T: 1, nObs: 12, ac: 0.9, cb: 0.65, memory: true, ki: 0.7, kiType: 'daily', k: 1, paths: 6000, seed: 7, stepsPerYear: 52 },
+      { A: 0.9097867988677504, Bc: 0.22729184642334319, called: [0.6105, 0.08283333333333333, 0.03933333333333333, 0.023833333333333335, 0.0165, 0.012166666666666666, 0.008333333333333333, 0.0075, 0.006666666666666667, 0.005166666666666667, 0.0055, 0], ki: 0.18116666666666667, loss: 0.18066666666666667, avgLoss: 0.45206278568151814, life: 0.297858974358982 }],
+  };
+  for (const [name, [p, want]] of Object.entries(REF)) {
+    const got = M.mcNote(p);
+    ok(same(pick(got), want), `${name}: identical to the outputs recorded before the step-down change (A ${got.A.toFixed(6)}, life ${(got.life * 12).toFixed(3)} months)`);
+    const list = M.mcNote({ ...p, ac: new Array(p.nObs).fill(p.ac) });
+    ok(same(list, got), `${name}: a list of one flat level repeated equals the single number exactly`);
+  }
+  // acLast (the last date's call level checked before the knock-in) is off unless asked for; switched on, it changes only a
+  // note that knocked in and ends between the last call level and the strike: fewer losses, the same calls before the last date
+  {
+    const p = REF['worst-of autocall, call level below the strike, daily knock-in'][0], off = M.mcNote(p), on = M.mcNote({ ...p, acLast: true });
+    ok(on.loss < off.loss && on.A > off.A && same(on.called, off.called) && on.ki === off.ki && on.Bc === off.Bc, `acLast on, call level 90% below the strike with a daily knock-in: losses ${(off.loss * 100).toFixed(2)}% to ${(on.loss * 100).toFixed(2)}%, calls before the last date and the knock-in count unchanged`);
+    const q = REF['index autocall'][0];
+    ok(same(pick(M.mcNote({ ...q, acLast: true })), pick(M.mcNote(q))), 'acLast on with the call level at the strike changes nothing');
+  }
+  // the first date that can call: acFrom = 3 is the same as a list that cannot call on dates 1 and 2
+  {
+    const p = REF['three-share worst-of autocall, memory coupon'][0], a = M.mcNote({ ...p, acFrom: 3 }), b = M.mcNote({ ...p, ac: [null, null, ...new Array(10).fill(1)] });
+    ok(same(a, b) && a.called[0] === 0 && a.called[1] === 0, 'acFrom = 3 equals a list with no call level on dates 1 and 2 (none called there)');
+  }
+  // the schedule of the example
+  const sch = M.koSchedule({ first: 0.95, step: 0.04, nObs: 12, from: 1 });
+  ok(same(sch, [0.95, 0.91, 0.87, 0.83, 0.79, 0.75, 0.71, 0.67, 0.63, 0.59, 0.55, 0.51]), `koSchedule 0.95 / 0.04 / 12 dates = ${sch.join(', ')}`);
+  ok(same(M.koSchedule({ first: 0.95, step: 0.04, nObs: 4, from: 3 }), [null, null, 0.95, 0.91]), 'koSchedule from date 3: nothing on dates 1 and 2, 0.95 on date 3');
+  ok(Math.min(...M.koSchedule({ first: 0.3, step: 0.1, nObs: 6 })) === 0, 'koSchedule never goes below 0');
+  // a stepping-down schedule ends no later than the flat one: on average (same seed) and on every path
+  {
+    const p = { vols: [0.32, 0.28, 0.35], q: [0.01, 0.02, 0.01], r: 0.04, corr: [[1, 0.5, 0.45], [0.5, 1, 0.5], [0.45, 0.5, 1]], T: 1, nObs: 12, cb: 0, memory: false, ki: 0.5074, kiType: 'maturity', k: 0.5074, paths: 6000, seed: 7, stepsPerYear: 52 };
+    const flat = M.mcNote({ ...p, ac: 0.95 }), down = M.mcNote({ ...p, ac: sch }), sum = a => a.reduce((s, x) => s + x, 0);
+    ok(down.life <= flat.life, `step-down ends no later on average: expected life ${(down.life * 12).toFixed(2)} months against ${(flat.life * 12).toFixed(2)} flat at 95%`);
+    ok(sum(down.called) >= sum(flat.called), `step-down is called early no less often: ${(sum(down.called) * 100).toFixed(1)}% against ${(sum(flat.called) * 100).toFixed(1)}% flat`);
+  }
+  // the plan's worked figures, per 1 invested: coupon 0.15 a year paid monthly, knock-in 0.5074 at maturity
+  const obs12 = [...Array(13).keys()].slice(1), T0 = { ac: sch, acLast: true, obs: obs12, ki: 0.5074, kiType: 'maturity', k: 0.5074, cpn: 0.15 / 12 };
+  const r1 = M.noteOutcome(T0, [1, 0.93, 0.90, 0.92]);
+  ok(r1.called === 3 && close(r1.total, 1.0375, 1e-12) && !r1.loss, `called at month 3 (worst 0.92 against 0.87): total ${r1.total.toFixed(4)} = 1.0375`);
+  const never = end => [1, 0.90, 0.88, 0.80, 0.78, 0.70, 0.66, 0.64, 0.60, 0.58, 0.54, 0.50, end];
+  const r2 = M.noteOutcome(T0, never(0.58));
+  ok(r2.called === null && !r2.knocked && close(r2.total, 1.15, 1e-12), `never called, ends at 0.58: total ${r2.total.toFixed(4)} = 1.15 (at or above the last level 0.51: ${r2.calledLast})`);
+  const r3 = M.noteOutcome(T0, never(0.42));
+  ok(r3.knocked && r3.loss && close(r3.total, 0.42 / 0.5074 + 0.15, 1e-12) && close(r3.total, 0.9777, 1e-4), `ends at 0.42, strike at the knock-in: 0.42 / 0.5074 + 0.15 = ${r3.total.toFixed(4)}`);
+  const r4 = M.noteOutcome({ ...T0, k: 0.70 }, never(0.42));
+  ok(close(r4.total, 0.75, 1e-12) && close(r4.principal, 0.6, 1e-12), `ends at 0.42, strike at 0.70: 0.6 + 0.15 = ${r4.total.toFixed(4)}`);
+  const be = 0.5074 * 0.85, rb = M.noteOutcome(T0, never(be)), rbLo = M.noteOutcome(T0, never(be - 1e-6)), rbHi = M.noteOutcome(T0, never(be + 1e-6));
+  ok(close(be, 0.43129, 1e-9) && close(rb.total, 1, 1e-12) && rbLo.loss && !rbHi.loss, `break-even with the strike at the knock-in: 0.5074 x 0.85 = ${be.toFixed(4)} (total ${rb.total.toFixed(6)}; just below is a loss, just above is not)`);
+  ok(close(M.noteAtMaturity(T0, 0.42, false), 0.42 / 0.5074, 1e-12) && M.noteAtMaturity(T0, 0.52, false) === 1 && M.noteAtMaturity({ ...T0, k: 0.7 }, 0.5074 - 1e-9, false) < 0.725,
+    'noteAtMaturity: 0.42 gives 0.42 / 0.5074; 0.52 gives 1; just under the knock-in with the strike at 0.70 gives under 0.725 (the cliff)');
+  // daily or at-maturity knock-in: the same with the strike at the knock-in, different with the strike above it
+  {
+    const z = M.rng(21), D = 21, steps = 12 * D, obsD = obs12.map(m => m * D), vol = 0.45, dt = 1 / 252;
+    const paths = []; for (let i = 0; i < 4000; i++) { const pth = [1]; let x = 0; for (let s = 1; s <= steps; s++) { x += -vol * vol / 2 * dt + vol * Math.sqrt(dt) * z(); pth.push(Math.exp(x)); } paths.push(pth); }
+    const TD = { ...T0, obs: obsD }, diff = (k, ac) => paths.filter(pth => { const a = M.noteOutcome({ ...TD, k, ac, kiType: 'daily' }, pth), b = M.noteOutcome({ ...TD, k, ac, kiType: 'maturity' }, pth); return a.total !== b.total || a.life !== b.life; }).length;
+    const dAt = diff(0.5074, sch), dAbove = diff(0.70, sch), dAboveFlat = diff(0.70, 0.95);
+    ok(dAt === 0, `strike at the knock-in: daily and at-maturity knock-in give the same outcome on all ${paths.length} random daily paths`);
+    ok(dAboveFlat > 0, `strike at 0.70: the two differ on ${dAboveFlat} of ${paths.length} paths with a flat 95% call level, and on ${dAbove} with the step-down (only a final level between 0.5074 and the last level 0.51 can differ there)`);
+    let later = 0; for (const pth of paths) { const a = M.noteOutcome({ ...TD, ac: sch }, pth), b = M.noteOutcome({ ...TD, ac: 0.95 }, pth); if (a.life > b.life) later++; }
+    ok(later === 0, `step-down ends no later than flat 95% on every one of ${paths.length} paths`);
+  }
+  // a daily knock-in that happened, with the last date at or above the last call level, ends at par
+  {
+    const pth = [1, 0.90, 0.80, 0.70, 0.62, 0.48, 0.45, 0.50, 0.53, 0.55, 0.56, 0.54, 0.55];
+    const r = M.noteOutcome({ ...T0, kiType: 'daily', k: 0.70 }, pth);
+    ok(r.knocked && r.calledLast && r.principal === 1 && close(r.total, 1.15, 1e-12) && !r.loss, `daily knock-in at month 5 (0.48), last date 0.55 against the last level 0.51, strike 0.70: principal ${r.principal}, total ${r.total.toFixed(4)}`);
+    const rFlat = M.noteOutcome({ ...T0, ac: 1, kiType: 'daily', k: 0.70 }, pth);
+    ok(rFlat.knocked && close(rFlat.principal, 0.55 / 0.70, 1e-12), `the same path with a flat 100% call level: shares worth ${rFlat.principal.toFixed(4)} (0.55 / 0.70)`);
+    const rOff = M.noteOutcome({ ...T0, acLast: false, kiType: 'daily', k: 0.70 }, pth);
+    ok(rOff.knocked && rOff.calledLast && close(rOff.principal, 0.55 / 0.70, 1e-12), `the same path and schedule read without acLast: shares worth ${rOff.principal.toFixed(4)} (the other reading of the last date)`);
+    const p = { vols: [0.3], q: [0.01], r: 0.04, corr: [[1]], T: 1, nObs: 12, cb: 0, memory: false, ki: 0.9, kiType: 'daily', k: 1, paths: 4000, seed: 5, stepsPerYear: 52 };
+    const m0 = M.mcNote({ ...p, acLast: true, ac: [...new Array(11).fill(null), 0] }), m1 = M.mcNote({ ...p, ac: [...new Array(11).fill(null), 0] });
+    ok(m1.loss > 0 && m1.calledLast === 1, `mcNote, the same without acLast: ${(m1.loss * 100).toFixed(0)}% end with a loss (the Pricer's reading, unchanged)`);
+    ok(m0.loss === 0 && m0.calledLast === 1 && close(m0.A, Math.exp(-0.04), 1e-10) && m0.ki > 0, `mcNote, last call level 0 with a daily knock-in at 90%: knocked in ${(m0.ki * 100).toFixed(0)}%, losses 0, every note at par`);
+  }
+}
 // 2. listed prices
 const D = path.join(__dirname, '..', 'docs', 'data');
 const sd = JSON.parse(fs.readFileSync(path.join(D, 'structured.json')));

@@ -61,19 +61,31 @@
     }
     return L;
   }
+  // the call level on each observation date (0-based o): ac is one number for every date, or a list with one level per date
+  // (Design plan 14: a level that steps down); a missing or null entry, or a date before acFrom (1-based), cannot call
+  function acLevels(ac, nObs, acFrom) {
+    const from = acFrom || 1, out = new Array(nObs);
+    for (let o = 0; o < nObs; o++) { const a = Array.isArray(ac) ? ac[o] : ac; out[o] = o + 1 < from || a == null ? Infinity : a; }
+    return out;
+  }
   // ---- Monte Carlo for notes on one to three underlyings (worst-of): autocallable, or fixed-coupon note without calls
-  // p: { vols[], q[], r, corr, T (years), nObs, ac (autocall level, Infinity = never), cb (coupon barrier, 0 = always),
+  // p: { vols[], q[], r, corr, T (years), nObs, ac (autocall level, Infinity = never; or a list, one level per date),
+  //      acFrom (first date that can call, 1-based, default 1), acLast (true: on the last date the call level is checked
+  //      before the knock-in, so a note at or above it ends at par even after a daily knock-in: Design plan 14's reading of
+  //      a step-down note; off by default, which is how the Pricer has always read its notes), cb (coupon barrier, 0 = always),
   //      memory, ki (knock-in level), kiType 'daily' | 'maturity', k (strike for the loss), paths, seed, stepsPerYear }
-  // returns PV of the principal leg (A), PV of 1 unit of annual coupon (Bc), call probabilities, knock-in and loss odds
+  // returns PV of the principal leg (A), PV of 1 unit of annual coupon (Bc), call probabilities before the last date
+  // (called[]), knock-in and loss odds, and calledLast: the share of notes at or above the last date's call level
   function mcNote(p) {
     const n = p.vols.length, spy = p.stepsPerYear || 52, N = Math.max(p.nObs, Math.round(p.T * spy)), dt = p.T / N;
     const obs = []; for (let o = 1; o <= p.nObs; o++) obs.push(Math.round(o * N / p.nObs));
+    const acs = acLevels(p.ac, p.nObs, p.acFrom);
     const L = cholesky(p.corr || [[1]]), z = rng(p.seed || 7), paths = p.paths || 20000;
     const drift = p.vols.map((v, j) => (p.r - p.q[j] - v * v / 2) * dt), sd = p.vols.map(v => v * Math.sqrt(dt));
     // barrier shift: weekly steps stand in for daily monitoring (Broadie-Glasserman)
     const vmax = Math.max(...p.vols), kiAdj = p.kiType === 'daily' ? p.ki * Math.exp(0.5826 * vmax * (Math.sqrt(dt) - Math.sqrt(1 / 252))) : p.ki;
     const cpn = p.T / p.nObs;
-    let A = 0, Bc = 0, ki = 0, loss = 0, life = 0, lossSum = 0;
+    let A = 0, Bc = 0, ki = 0, loss = 0, life = 0, lossSum = 0, calledLast = 0;
     const called = new Array(p.nObs).fill(0), eps = new Array(n), x = new Array(n).fill(0);
     for (let path = 0; path < paths; path++) {
       x.fill(0); let hit = false, memo = 0, o = 0, done = false;
@@ -85,10 +97,11 @@
         if (s === obs[o]) {
           const t = s * dt, df = Math.exp(-p.r * t);
           if (w >= p.cb) { Bc += (memo + 1) * cpn * df; memo = 0; } else if (p.memory) memo++;
-          if (o < p.nObs - 1 && w >= p.ac) { A += df; called[o]++; life += t; done = true; break; }
+          if (o < p.nObs - 1 && w >= acs[o]) { A += df; called[o]++; life += t; done = true; break; }
           if (o === p.nObs - 1) {
             if (p.kiType === 'maturity' && w < p.ki) hit = true;
-            const red = hit && w < p.k ? w / p.k : 1;
+            const atCall = w >= acs[o]; if (atCall) calledLast++;
+            const red = !(p.acLast && atCall) && hit && w < p.k ? w / p.k : 1;
             A += red * df; life += t; if (hit) ki++; if (red < 1) { loss++; lossSum += 1 - red; }
             done = true; break;
           }
@@ -96,7 +109,49 @@
         }
       }
     }
-    return { A: A / paths, Bc: Bc / paths, called: called.map(c => c / paths), ki: ki / paths, loss: loss / paths, avgLoss: loss ? lossSum / loss : 0, life: life / paths };
+    return { A: A / paths, Bc: Bc / paths, called: called.map(c => c / paths), ki: ki / paths, loss: loss / paths, avgLoss: loss ? lossSum / loss : 0, life: life / paths, calledLast: calledLast / paths };
+  }
+  // ---- Design plan 14: a note whose call level steps down, on one path. Pure helpers shared by the page (the year chart,
+  // the history test, the tracker) and the check script (tools/sp-check.js); levels are fractions of the start level.
+  // The call level for each of nObs dates: none (null) before date `from` (1-based), `first` on date `from`, `step` lower
+  // on each later date, never below 0. Rounded to 10 decimals so 0.95 less 2 × 0.04 is 0.87, not 0.8699999….
+  function koSchedule({ first, step, nObs, from }) {
+    const f = from || 1, out = [];
+    for (let o = 1; o <= nObs; o++) out.push(o < f ? null : Math.max(0, Math.round((first - (o - f) * (step || 0)) * 1e10) / 1e10));
+    return out;
+  }
+  // principal back at maturity for the worst share's final level w (no coupons): with acLast, at or above the last call
+  // level the capital comes back in full; otherwise, after a knock-in (w below it, or a daily knock-in earlier: `knocked`)
+  // and below the strike, the client gets the shares, worth w ÷ strike
+  // terms: { ac (number or list per date), acLast (as in mcNote), ki, kiType 'daily' | 'maturity', k (strike) }
+  function noteAtMaturity(terms, w, knocked) {
+    const acs = Array.isArray(terms.ac) ? terms.ac : [terms.ac], last = acs[acs.length - 1];
+    if (terms.acLast && last != null && w >= last) return 1;
+    const hit = w < terms.ki || (terms.kiType === 'daily' && !!knocked);
+    return hit && w < terms.k ? w / terms.k : 1;
+  }
+  // how one note ends on one path. terms: { ac (list, one call level per date, null = cannot call; or one number),
+  // acLast (as in mcNote), obs (the path index of each date), ki, kiType ('daily' checks every point of the path up to the end, 'maturity' the
+  // last date only), k (strike), cpn (fixed coupon per date, paid on every date until the note ends) }.
+  // path: the worst share as a fraction of its start, index 0 = start. Returns { called (date number if called before
+  // the last date, else null), calledLast (at or above the last date's call level), life (dates), knocked, principal,
+  // coupons, total, loss (total below 1) }
+  function noteOutcome(terms, path) {
+    const obs = terms.obs, nObs = obs.length, acs = Array.isArray(terms.ac) ? terms.ac : obs.map(() => terms.ac);
+    let knocked = false, j = 1;
+    for (let o = 0; o < nObs; o++) {
+      const end = obs[o], w = path[end];
+      if (terms.kiType === 'daily') for (; j <= end; j++) if (path[j] < terms.ki) knocked = true;
+      const a = acs[o];
+      if (o < nObs - 1) {
+        if (a != null && w >= a) { const coupons = terms.cpn * (o + 1); return { called: o + 1, calledLast: false, life: o + 1, knocked, principal: 1, coupons, total: 1 + coupons, loss: false }; }
+        continue;
+      }
+      if (terms.kiType !== 'daily' && w < terms.ki) knocked = true;
+      const principal = noteAtMaturity({ ...terms, ac: acs }, w, knocked), coupons = terms.cpn * nObs, total = principal + coupons;
+      return { called: null, calledLast: a != null && w >= a, life: nObs, knocked, principal, coupons, total, loss: total < 1 };
+    }
+    return null;
   }
   // ---- accumulator (single underlying): buy 1 unit a week at strike k (2 below it), knocked out at ko; zero-cost strike
   function accumulator(p) {   // { vol, q, r, T, ko, gear, paths, seed, margin }
@@ -109,7 +164,7 @@
     const r = value(lo);
     return { strike: lo, units: r.units, koProb: r.ko, weeks: N };
   }
-  const api = { ncdf, bs, digitalPut, downInPut, volAt, rng, cholesky, mcNote, accumulator };
+  const api = { ncdf, bs, digitalPut, downInPut, volAt, rng, cholesky, mcNote, accumulator, acLevels, koSchedule, noteAtMaturity, noteOutcome };
   g.SPM = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

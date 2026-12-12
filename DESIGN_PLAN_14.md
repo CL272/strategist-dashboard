@@ -1,7 +1,9 @@
 # Design plan 14: a step-down note on a worst-of basket, drawn for a client
 
-**Status (11 Dec 2026): written by Fable, awaiting the owner's approval.** Mock-up: `design/stepdown.html` (not published; its
-shares, paths and history figures are made up). Nothing is built yet. `CLAUDE.md` rules still apply, above all: generic
+**Status (12 Dec 2026): approved by the owner ("Go with the defaults for the step-down note": all eight decisions as
+recommended). Opus builds one commit per step as a sub-agent of the planning session; Fable reviews each step before it is
+pushed; one stop after Step 1 for the owner to check the figures against a term sheet.** Mock-up: `design/stepdown.html` (not
+published; its shares, paths and history figures are made up). `CLAUDE.md` rules still apply, above all: generic
 structure names only, every figure "not a quote", the owner's entries in the private vault, no advice.
 
 ## What the owner asked (11 Dec 2026)
@@ -178,4 +180,41 @@ without errors and the sub-tab's figures match the worked example.
 
 ## As built
 
-(Nothing yet.)
+*The owner's decision (12 Dec 2026)*: "Go with the defaults for the step-down note". So: the product as read (coupon fixed and
+paid monthly; knock-in checked at maturity only, with "every day" as a setting; shares delivered at the strike; monthly dates
+from month 1), generic names, the quote in the vault, up to four shares from the page's list, no dashboard coupon on the client
+view, two quotes side by side, one A4 print, Opus builds with a stop after Step 1.
+
+*One reading added by the planner before Step 0, to be shown to the owner at the stop*: when the knock-in is watched every day
+and has happened, but on the last date the worst share is at or above the last call level, the note is taken to end at 100
+(the call is checked before the knock-in, as on the earlier dates). With the knock-in checked at maturity only, the question
+does not arise in the example (the last call level, 51%, is above the knock-in). And the first date that can call carries the
+first call level; each later date is one step lower.
+
+*Step 0 (12 Dec 2026, Opus): the model and its checks; no page change.* In `docs/sp-model.js`, `mcNote` takes `ac` as one
+number (as before) or a list with one call level per date, and `acFrom`, the first date that can call (1-based, default 1;
+a date before it, or a missing or null entry, cannot call; worked out once by the new `acLevels`). With `acLast: true` the
+last date's call level is checked before the knock-in: at or above it the principal comes back in full, even after a daily
+knock-in (the planner's reading above; the step-down view passes it); without it the last date is read as the Pricer always
+has. `called[]` still means "called before the last date" (the Pricer's "Called early" row); the new `calledLast` is the share of
+notes at or above the last date's call level. The knock-in count is unchanged (a knock-in that happened is still counted).
+Three new pure helpers, exported with the others and shared by the page and the check: `koSchedule({ first, step, nObs,
+from })` (null before `from`, then `first`, `step` lower each date, never below 0, rounded to 10 decimals so the example reads
+0.95, 0.91 … 0.51 exactly); `noteOutcome(terms, path)` (call date before the last date or none, `calledLast`, life in dates,
+knock-in, principal, coupons, total, loss); `noteAtMaturity(terms, w, knocked)` (principal at maturity; both take the same
+`acLast`). `tools/sp-check.js` gains 30 lines: four Pricer cases (an index autocall with a daily knock-in, a three-share worst-of
+autocall with memory coupon, a two-share worst-of fixed-coupon note with no call, a worst-of autocall with the call level below
+the strike and a daily knock-in) give exactly the outputs recorded before the change, and a list of one flat level repeated
+gives exactly the single number; `acLast` moves only a note that knocked in and ends between the last call level and the
+strike; `acFrom` = 3 equals a list with no level on dates 1 and 2; the schedule 0.95 / 0.04 / 12; a step-down ends no later than flat 95% on average (2.75 against 4.45 months,
+same seed) and on every one of 4,000 random paths; the worked figures 1.0375, 1.15, 0.9777, 0.75 and break-even 0.4313; with
+the strike at the knock-in, daily and at-maturity knock-in agree on all 4,000 paths; with the strike at 70% they differ (on
+120 paths with a flat 95% call level, and only on 3 with the step-down, since only a final level between 50.74% and the last
+call level of 51% can differ there); a daily knock-in with the last date at or above the last call level ends at par with
+`acLast`, and delivers the shares without it.
+
+*Fable's review of Step 0 (12 Dec 2026)*: as first built, the last-date reading applied to every note, which moved the Pricer
+in one setting (a call level typed below 100% with a knock-in watched every day: the coupon of a three-share example went from
+40.60% to 40.53%). The plan says the Pricer's figures do not change, so the reading became the switch `acLast`, off unless asked
+for. Checked on six parameter sets against the model before the change: every output identical. The fourth reference case in
+`sp-check.js` is that setting.
