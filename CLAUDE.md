@@ -2,8 +2,9 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
-**Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **approved with the defaults on 12 Dec 2026; being
-built by Opus step by step, see its "As built"**; mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
+**Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **approved with the defaults on 12 Dec 2026; Steps 0
+and 1 built that day by Opus and reviewed by Fable (the model, and the sub-tab with its three calculated cards); stopped there
+for the owner to check the figures against a term sheet; Steps 2 to 5 to come, see its "As built"**; mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
 their treasury team quoted for an autocallable on a worst-of basket whose call level steps down each month (the example: 95%
 less 4 points a month, 15% a year, knock-in 50.74%, strike at the knock-in or above it) and the page draws them for a client:
 the three outcomes, the year on one chart, the payoff at maturity, each share with the levels in price, a history test.
@@ -273,7 +274,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   first three merge into one **Markets** sub-tab (Singapore: "Rates & currency"), keeping that order; `mergeMarkets`
   (`MARKETS_MERGE`) does it at start-up, each card there shows its asset class above the title (`CARD_CLASS`,
   `labelAssetCards`), the "See also" rows join (`mergeSeeAlso`), and old labels still work in `goSub` and in links
-  (`SUB_ALIAS`, `subIndexOf`; URLs carry `v=6`, older ones are mapped: `SUB_V3`, `SUB_V4` for the five pages Design plan 8
+  (`SUB_ALIAS`, `subIndexOf`; URLs carry `v=7` since the "Step-down note" sub-tab was inserted on Structured products (`SUB_V6` holds that page's order before it), older ones are mapped: `SUB_V3`, `SUB_V4` for the five pages Design plan 8
   tidied, and `SUB_V5` for the US page before its Inflation split of 11 Dec 2026). Keep writing new cards into the asset-class
   lists in `SUBTABS`; the merge places them. A sub-tab should hold at least three cards.
 - **Markets-group pages (Markets, Fixed Income, Valuation, Positioning & Vol, Correlation) are cross-market tools**:

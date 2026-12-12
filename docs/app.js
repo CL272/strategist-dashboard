@@ -7193,6 +7193,9 @@ const MARKETS_MERGE = { de: 'Markets', fr: 'Markets', it: 'Markets', es: 'Market
 const SUB_MERGES = { us: [['Rates & dollar', ['Rates & bonds', 'Currency']], ['Growth & recession', ['Growth & jobs', 'Recession watch']]] };   // Inflation and Inflation pipeline were one sub-tab until 11 Dec 2026 (split for the height budget when "Inflation by component" came in)
 // links made with v=5 carry the US order from before that split: read their numeric sub through it (new links carry v=6)
 const SUB_V5 = { us: ['Equities', 'Sectors & styles', 'Rates & dollar', 'Growth & recession', 'Cycle sequence', 'Labour leads', 'Inflation', 'ISM', 'Housing & consumer', 'Profits', 'Public finances'] };
+// links made until 12 Dec 2026 (v=6 or older, or none) carry the Structured products order from before "Step-down note" came in after
+// "Pricer" (Design plan 14, Step 1): read their numeric sub through it (new links carry v=7)
+const SUB_V6 = { sp: ['What suits now', 'Underlyings', 'Pricer', 'FX & DCI', 'Protection & rates', 'My notes'] };
 const SUB_ALIAS = {}, SUB_V3 = {}, CARD_CLASS = {}, MERGED = {};
 // Design plan 8, Step 3: seven small sections folded into their neighbours. Old labels still work (goSub, "See also", links);
 // links made before carry v=4 (or v=3) and a numeric sub, read through the orders they were made with (SUB_V4)
@@ -8090,7 +8093,7 @@ function syncFilterUI() {
     cb.textContent = on ? `${sh(state.from)} – ${sh(state.to)} ▾` : 'Custom ▾'; cb.classList.toggle('on', on); }
   $('#fromDate').max = $('#toDate').max = iso(state.latest);
   $('#fromDate').min = $('#toDate').min = iso(state.earliest);
-  const h = new URLSearchParams({ tab: state.tab, ...(state.sub[state.tab] ? { sub: state.sub[state.tab], v: 6 } : {}), ...(state.preset === 'custom' ? { from: iso(state.from), to: iso(state.to) } : { range: state.preset }) });
+  const h = new URLSearchParams({ tab: state.tab, ...(state.sub[state.tab] ? { sub: state.sub[state.tab], v: 7 } : {}), ...(state.preset === 'custom' ? { from: iso(state.from), to: iso(state.to) } : { range: state.preset }) });
   history.replaceState(null, '', '#' + h.toString());
 }
 // sub-tab order before 12 Nov 2026 (WP32/33), so old bookmarks land in the right place: index -> [page, sub-tab label]
@@ -8416,11 +8419,14 @@ async function init() {
     const [t, lab] = OLD_SUBS[h.get('tab')][+h.get('sub')] || [h.get('tab')];
     h.set('tab', t); h.set('sub', String(Math.max(0, subIndexOf(t, lab)))); h.set('v', '5');
   }
-  if (typeof SUB_PREV !== 'undefined' && SUB_PREV[h.get('tab')] && +h.get('sub') > 0 && !['3', '4', '5', '6'].includes(h.get('v'))) {   // links made before WP52 inserted sub-tabs
+  if (typeof SUB_PREV !== 'undefined' && SUB_PREV[h.get('tab')] && +h.get('sub') > 0 && !['3', '4', '5', '6', '7'].includes(h.get('v'))) {   // links made before WP52 inserted sub-tabs
     const lab = SUB_PREV[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
   }
   if (h.get('v') === '3' && SUB_V3[h.get('tab')] && +h.get('sub') > 0) {   // links made before the Markets merge (25 Nov 2026)
     const lab = SUB_V3[h.get('tab')][+h.get('sub')]; h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '5');
+  }
+  if (SUB_V6[h.get('tab')] && +h.get('sub') > 0 && !(+h.get('v') >= 7)) {   // Design plan 14, Step 1: links made before "Step-down note" was inserted
+    const lab = SUB_V6[h.get('tab')][+h.get('sub')]; if (lab) h.set('sub', String(Math.max(0, subIndexOf(h.get('tab'), lab)))); h.set('v', '7');
   }
   if (h.get('tab') === 'fedpath') { h.set('tab', 'cbwatch'); h.set('sub', String(1 + (+h.get('sub') || 0))); }
   const nSub = t => (SUBTABS[t] || (t === 'calendar' ? CAL_VIEWS : [])).length;

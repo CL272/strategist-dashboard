@@ -218,3 +218,45 @@ in one setting (a call level typed below 100% with a knock-in watched every day:
 40.60% to 40.53%). The plan says the Pricer's figures do not change, so the reading became the switch `acLast`, off unless asked
 for. Checked on six parameter sets against the model before the change: every output identical. The fourth reference case in
 `sp-check.js` is that setting.
+
+*Step 1 (12 Dec 2026, Opus): the sub-tab "Step-down note" and its three calculated cards.* **Model**: `SPM.noteFigures(terms)` in
+`docs/sp-model.js` (terms as fractions: months, freq 1 or 3, from, first, step, cpnYear, ki, kiType, k) returns the schedule, one
+row per date (month, call level or none, coupons so far, total back if called there), the coupon per date, the most the client
+can make, the last call level, `pay(w, knocked)` (total back at maturity, coupons included, last call level first, `acLast`), the
+break-even (worked out from `noteAtMaturity` by halving, with a knock-in assumed when it is watched every day: the worst case)
+and the cliff (the total just under the knock-in, and how far below 1 it is when the payoff jumps there); terms that cannot be
+read give `{ err }`, one plain sentence. `tools/sp-check.js` gains 12 lines: 1.25 per date and 15 in all; month 3 gives 103.75
+at 87%, month 12 gives 115 at 51%; 0.58 at full term 1.15; 0.42 with the strike at the knock-in 0.8277 + 0.15 = 0.9777; with the
+strike at 70%, 0.60 + 0.15 = 0.75; break-even 0.43129 and no cliff; with the strike at 70% the break-even is the knock-in itself
+and the cliff 0.1251 (0.8749 just under); the same watched every day: after a knock-in the break-even is the last call level
+(51%); quarterly dates give four dates and 3.75 each; a first call date of 3; six kinds of bad terms. **Storage**: `sd-sdn-v1`
+in `VAULT_ITEMS`, through `pstore()` only: `{ v: 1, cur: { label, ids[4], init[4], months, first, step, freq, fromMonth, cpn, ki,
+kiType, strikeMode 'at' | 'above', strike, amount, ccy }, saved: [] }`, written on every change and read on every render; a
+locked vault shows the lock on all three cards; nothing in the link. **Page** (`docs/sp.js`, prefix `sdn`): the sub-tab after
+"Pricer" (`SUBTABS.sp`, its own `TILE_SETS` entry, the page's five tiles), cards `sdn_terms` "Terms, as quoted", `sdn_out`
+"What the client gets", `sdn_pay` "At maturity, if never called" (the third is widened by the `lone` rule). First visit: the
+plan's example on the Pricer's worst-of preset shares (NVDA, AMD, AVGO). Each card's sub line says "as quoted to you; not a
+price from this dashboard"; the sub-tab never calls `mcNote` or `spPrice`. **Old links**: links carry the sub-tab by number, so
+`SUB_V6` in `docs/app.js` holds the Structured products order before this step; a `tab=sp` link with v up to 6, or none, is read
+through it, and new links carry `v=7` (the `SUB_PREV` exclusion list takes 7). Checked headless against the tree before the
+change: `sp&sub=3&v=6` FX & DCI, `sp&sub=5&v=6` and `v=5` My notes, `sp&sub=4` Protection & rates, `sp&sub=3&v=7` Step-down note,
+`us&sub=6&v=5` Inflation, `us&sub=7&v=6` and `v=7` Inflation pipeline, `us&sub=6&v=3` Labour leads, `us&sub=2` ISM, and the
+page's own link to My notes (`sub=6&v=7`), each landing where it did before. **Checks**: `sp-check`, `design-check` (35 pages;
+the sub-tab 1,544px at 1440 and 1,580px at 1280), `search-check` (107 of 107), `click-check sp`, `vault-check`,
+`vault-sync-check`; a headless look shows 103.75, 115, 82.8 and 97.8 at 42%, break-even 43.1%, and with the strike at 70%, 60
+and 75 and the 12.5 cliff; the terms survive a reload; no console errors.
+
+*Fable's review of Step 1 (12 Dec 2026)*, changed before the push: (1) the wording of the outcomes now comes from the loss zone the
+model works out, not from the knock-in alone. `noteFigures` returns `top` (the top of the loss zone at maturity: the knock-in, or
+the strike once a knock-in has happened when it is watched every day, and never above the last call level), `lastDecides` (the
+last call level is below that, so the last-date reading changes an outcome) and the cliff at `top`. As first built, the
+"every day" sentence said a share that recovers to below the strike still delivers shares, which contradicts the reading the
+figures use (above the last call level, 51%, the capital comes back); and a step large enough to take the last call level
+below the knock-in (5 points: 40%) left the text and its example level describing a loss that the figures did not show. The
+page now says which reading it uses and what the other reading would give, wherever `lastDecides`. (2) The payoff chart: the
+"no knock-in during the life" line is drawn only from the knock-in up (a share that ends below it has knocked in) and in a
+colour that is not the red of the loss; the marks are named above the plot on two rows, so the labels no longer run through
+the line. (3) Small: "at the strike price" for "bought at the strike"; the storage line says "in this browser" while no vault
+is set up; a shorter placeholder that fits at 1280. Six more `sp-check` lines (the loss zone and the cliff in four cases).
+Old links: 34 cases land as expected, including `v=3` and `v=4` links to this page and the US, Allocation, AI and Malaysia
+pages.

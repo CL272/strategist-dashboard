@@ -14,7 +14,8 @@ const VAULT_KEY = 'sd-vault-v1', VAULT_CFG_KEY = 'sd-vault-cfg', VAULT_ITER = 60
 // sd-ideas-v1, sd-views-v1 and sd-notebook-v1 belong to pages removed in Design plan 3: no page reads them, but they stay
 // listed so what is stored keeps being encrypted, synced and exportable (vaultExportOld). Never drop them from this list.
 // sd-ports-v1: the saved portfolios of the allocator (Design plan 4); sd-model-v1 is the old model portfolio it started from
-const VAULT_ITEMS = ['sd-ideas-v1', 'sd-watch-v1', 'sd-views-v1', 'sd-model-v1', 'sd-signals-v1', 'sd-notes-v1', 'sd-notebook-v1', 'sd-sync-v1', 'sd-ports-v1'];
+// sd-sdn-v1: the step-down note terms quoted to the owner (Design plan 14: { v: 1, cur: the terms on screen, saved: up to 20 quotes })
+const VAULT_ITEMS = ['sd-ideas-v1', 'sd-watch-v1', 'sd-views-v1', 'sd-model-v1', 'sd-signals-v1', 'sd-notes-v1', 'sd-notebook-v1', 'sd-sync-v1', 'sd-ports-v1', 'sd-sdn-v1'];
 const VAULT_LOCAL_ONLY = ['sd-sync-v1'];   // per-device: never copied to the synced file
 const V = { key: null, salt: null, items: null, mtime: {}, rev: 0, lastAct: Date.now(), timer: null, syncTimer: null, sync: { state: '', at: 0, msg: '' } };
 

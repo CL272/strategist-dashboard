@@ -153,6 +153,40 @@
     }
     return null;
   }
+  // ---- Design plan 14, Step 1: the figures the "Step-down note" sub-tab shows for terms quoted to the owner (the page only
+  // formats them). terms, as fractions: { months, freq (months between dates: 1 or 3), from (first date that can call, 1-based),
+  // first (call level on that date), step (lower on each later date), cpnYear, ki, kiType 'daily' | 'maturity', k (strike) }.
+  // The last date's call level is checked before the knock-in (acLast: the plan's reading). Returns { err } for terms that
+  // cannot be read, else: nObs, cpn (per date), sched, rows (date, month, call level or null, coupons so far, total back if
+  // called there), maxGain (all coupons over the full term), lastAc, pay(w, knocked) (total back at maturity for the worst
+  // share's final level w, coupons included), be (the lowest final level from which the client gets at least 1 back, with a
+  // knock-in assumed to have happened when it is watched every day: the worst case), top (the top of the loss zone at
+  // maturity: below it the shares are delivered, after a knock-in when it is watched every day. It is the knock-in, or the
+  // strike when the knock-in is watched every day, and never above the last call level), lastDecides (true when the last
+  // call level is below that, so the acLast reading changes an outcome), cliff ({ at, jump, under, size }: the total just
+  // under `top`, how far the payoff jumps there and how far below 1 the total is)
+  function noteFigures(t) {
+    const num = x => typeof x === 'number' && isFinite(x);
+    if (![t.months, t.first, t.step, t.cpnYear, t.ki, t.k].every(num)) return { err: 'Fill in every term.' };
+    const freq = t.freq === 3 ? 3 : 1, nObs = Math.round(t.months / freq), from = Math.round(t.from || 1);
+    if (nObs < 1 || Math.abs(nObs * freq - t.months) > 1e-9) return { err: 'The tenor must be a whole number of observation dates.' };
+    if (from < 1 || from > nObs) return { err: 'The first date that can call must fall within the tenor.' };
+    if (t.ki <= 0 || t.ki >= 1) return { err: 'The knock-in must lie between 0% and 100% of the start level.' };
+    if (t.k < t.ki - 1e-12) return { err: 'The strike cannot be below the knock-in.' };
+    if (t.first <= t.ki) return { err: 'The first call level must be above the knock-in.' };
+    if (t.step < 0) return { err: 'The step down cannot be negative.' };
+    if (t.cpnYear < 0) return { err: 'The coupon cannot be negative.' };
+    const cpn = t.cpnYear * freq / 12, sched = koSchedule({ first: t.first, step: t.step, nObs, from }), lastAc = sched[nObs - 1];
+    const rows = sched.map((a, o) => ({ date: o + 1, month: (o + 1) * freq, ac: a, coupons: cpn * (o + 1), total: a == null ? null : 1 + cpn * (o + 1) }));
+    const maxGain = cpn * nObs, terms = { ac: sched, acLast: true, ki: t.ki, kiType: t.kiType === 'daily' ? 'daily' : 'maturity', k: t.k };
+    const pay = (w, knocked) => noteAtMaturity(terms, w, knocked) + maxGain;
+    let be;   // pay(·, true) never falls as w rises, so halve the interval down to the first level with at least 1 back
+    if (pay(0, true) >= 1) be = 0;
+    else { let lo = 0, hi = 2; for (let i = 0; i < 200 && hi - lo > 0; i++) { const mid = (lo + hi) / 2; if (mid === lo || mid === hi) break; if (pay(mid, true) >= 1) hi = mid; else lo = mid; } be = hi; }
+    const edge = terms.kiType === 'daily' ? t.k : t.ki, top = Math.min(lastAc, edge), under = pay(top * (1 - 1e-12), true), jump = 1 + maxGain - under;
+    return { nObs, freq, from, cpn, sched, rows, maxGain, lastAc, pay, be, top, lastDecides: lastAc < edge - 1e-12,
+      cliff: { at: top, jump: jump > 1e-6 ? jump : 0, under, size: jump > 1e-6 ? Math.max(0, 1 - under) : 0 } };
+  }
   // ---- accumulator (single underlying): buy 1 unit a week at strike k (2 below it), knocked out at ko; zero-cost strike
   function accumulator(p) {   // { vol, q, r, T, ko, gear, paths, seed, margin }
     const N = Math.round(p.T * 52), dt = p.T / N, z = rng(p.seed || 11), paths = p.paths || 8000, koAdj = p.ko * Math.exp(-0.5826 * p.vol * (Math.sqrt(dt) - Math.sqrt(1 / 252)));
@@ -164,7 +198,7 @@
     const r = value(lo);
     return { strike: lo, units: r.units, koProb: r.ko, weeks: N };
   }
-  const api = { ncdf, bs, digitalPut, downInPut, volAt, rng, cholesky, mcNote, accumulator, acLevels, koSchedule, noteAtMaturity, noteOutcome };
+  const api = { ncdf, bs, digitalPut, downInPut, volAt, rng, cholesky, mcNote, accumulator, acLevels, koSchedule, noteAtMaturity, noteOutcome, noteFigures };
   g.SPM = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

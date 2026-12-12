@@ -111,6 +111,37 @@ ok(M.downInPut(100, 100, 70, 1, 0.05, 0.02, 0.3) < M.bs('P', 100, 100, 1, 0.05, 
     ok(m0.loss === 0 && m0.calledLast === 1 && close(m0.A, Math.exp(-0.04), 1e-10) && m0.ki > 0, `mcNote, last call level 0 with a daily knock-in at 90%: knocked in ${(m0.ki * 100).toFixed(0)}%, losses 0, every note at par`);
   }
 }
+// 1c. Design plan 14, Step 1: the figures the "Step-down note" sub-tab shows (noteFigures), on the plan's worked example
+{
+  const EX = { months: 12, freq: 1, from: 1, first: 0.95, step: 0.04, cpnYear: 0.15, ki: 0.5074, kiType: 'maturity', k: 0.5074 };
+  const F = M.noteFigures(EX), F70 = M.noteFigures({ ...EX, k: 0.70 });
+  ok(!F.err && close(F.cpn, 0.0125, 1e-12) && F.nObs === 12 && close(F.maxGain, 0.15, 1e-12), `coupon per monthly date ${(F.cpn * 100).toFixed(2)} per 100, 12 dates, at most ${(F.maxGain * 100).toFixed(2)} over the full term`);
+  ok(close(F.rows[2].total, 1.0375, 1e-12) && close(F.rows[2].ac, 0.87, 1e-12) && close(F.rows[11].total, 1.15, 1e-12) && close(F.lastAc, 0.51, 1e-12), `table: month 3 at a call level of 87% gives ${(F.rows[2].total * 100).toFixed(2)}; month 12 (51%) gives ${(F.rows[11].total * 100).toFixed(2)}`);
+  ok(close(F.pay(0.58, false), 1.15, 1e-12), 'full term, worst share at 0.58: 1.15');
+  ok(close(F.pay(0.42, false) - F.maxGain, 0.42 / 0.5074, 1e-12) && close(F.pay(0.42, false), 0.9777, 1e-4), `at 0.42, strike at the knock-in: shares worth ${(0.42 / 0.5074).toFixed(4)} + 0.15 = ${F.pay(0.42, false).toFixed(4)}`);
+  ok(close(F70.pay(0.42, false), 0.75, 1e-12), `at 0.42, strike at 0.70: 0.60 + 0.15 = ${F70.pay(0.42, false).toFixed(4)}`);
+  ok(close(F.be, 0.5074 * 0.85, 1e-9) && F.cliff.jump === 0 && F.cliff.size === 0, `break-even with the strike at the knock-in ${F.be.toFixed(5)} (0.5074 x 0.85), no cliff`);
+  ok(F70.be === 0.5074 && close(F70.cliff.under, 0.5074 / 0.70 + 0.15, 1e-9) && close(F70.cliff.size, 0.125, 1e-3) && F70.cliff.jump > 0.27,
+    `strike at 0.70: break-even is the knock-in itself (${F70.be}), just under it the total is ${F70.cliff.under.toFixed(4)}: a cliff of ${F70.cliff.size.toFixed(4)}`);
+  const Fd = M.noteFigures({ ...EX, k: 0.70, kiType: 'daily' });
+  ok(close(Fd.be, 0.51, 1e-12) && Fd.pay(0.55, true) === 1.15 && close(Fd.pay(0.509, true), 0.509 / 0.70 + 0.15, 1e-12) && Fd.pay(0.509, false) === 1.15,
+    `strike at 0.70, knock-in every day: after a knock-in the break-even is the last call level (${Fd.be}); 0.55 still returns the capital; 0.509 after a knock-in gives the shares, without one 1.15`);
+  // the top of the loss zone at maturity, whether the last-date reading decides anything, and the cliff there
+  ok(F.top === 0.5074 && !F.lastDecides && F70.top === 0.5074 && !F70.lastDecides && F70.cliff.at === 0.5074, 'knock-in at maturity: the loss zone is below the knock-in (0.5074) and the last-date reading decides nothing (last call level 0.51)');
+  ok(Fd.top === 0.51 && Fd.lastDecides && Fd.cliff.at === 0.51 && close(Fd.cliff.under, 0.51 / 0.70 + 0.15, 1e-9) && close(Fd.cliff.size, 1 - 0.51 / 0.70 - 0.15, 1e-9),
+    `strike at 0.70, every day: after a knock-in the loss zone is below the last call level (${Fd.top}), and the reading decides it; just under it the total is ${Fd.cliff.under.toFixed(4)}, a cliff of ${Fd.cliff.size.toFixed(4)}`);
+  const Fdk = M.noteFigures({ ...EX, kiType: 'daily' });
+  ok(Fdk.top === 0.5074 && !Fdk.lastDecides && Fdk.cliff.size === 0 && close(Fdk.be, F.be, 1e-12), 'strike at the knock-in, every day: the same loss zone, break-even and no cliff as at maturity');
+  const Flow = M.noteFigures({ ...EX, step: 0.05 });
+  ok(close(Flow.lastAc, 0.40, 1e-12) && close(Flow.top, 0.40, 1e-12) && Flow.lastDecides && close(Flow.be, 0.40, 1e-9) && close(Flow.cliff.under, 0.40 / 0.5074 + 0.15, 1e-6) && close(Flow.cliff.size, 1 - 0.40 / 0.5074 - 0.15, 1e-6) && Flow.pay(0.45, true) === 1.15,
+    `a step of 5 points takes the last call level to ${Flow.lastAc}, below the knock-in: the loss zone is below ${Flow.top}, 0.45 returns the capital, and just under 0.40 the total is ${Flow.cliff.under.toFixed(4)} (a cliff of ${Flow.cliff.size.toFixed(4)} with the strike at the knock-in)`);
+  const Fq = M.noteFigures({ ...EX, freq: 3 });
+  ok(Fq.nObs === 4 && close(Fq.cpn, 0.0375, 1e-12) && Fq.rows.map(r => r.month).join() === '3,6,9,12' && close(Fq.sched[3], 0.83, 1e-12), `quarterly: 4 dates (months ${Fq.rows.map(r => r.month).join(', ')}), ${(Fq.cpn * 100).toFixed(2)} per date, call levels ${Fq.sched.map(a => Math.round(a * 100)).join(', ')}%`);
+  const Ff = M.noteFigures({ ...EX, from: 3 });
+  ok(Ff.rows[0].ac === null && Ff.rows[0].total === null && close(Ff.rows[2].ac, 0.95, 1e-12), 'first date that can call 3: no call level on dates 1 and 2, 95% on date 3');
+  const bad = [[{ k: 0.45 }, 'strike'], [{ first: 0.5 }, 'first call'], [{ step: -0.01 }, 'step'], [{ cpnYear: -0.1 }, 'coupon'], [{ ki: NaN }, 'every term'], [{ from: 13 }, 'first date']];
+  ok(bad.every(([x, w]) => { const r = M.noteFigures({ ...EX, ...x }); return r.err && r.err.includes(w); }), 'bad terms give one plain sentence: ' + bad.map(([x]) => M.noteFigures({ ...EX, ...x }).err).join(' / '));
+}
 // 2. listed prices
 const D = path.join(__dirname, '..', 'docs', 'data');
 const sd = JSON.parse(fs.readFileSync(path.join(D, 'structured.json')));

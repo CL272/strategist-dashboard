@@ -232,7 +232,7 @@ function buildSP() {
   makeCard(g, { key: 'sp_putwrite', title: 'Selling puts vs owning the index', defaultRange: 'MAX', earliest: Date.UTC(2007, 0, 1), render: renderSpPutwrite });
   makeCard(g, { key: 'sp_inputs', title: 'The inputs behind the terms', wide: true, defaultRange: '10Y', seg: { key: 'spInput', select: true, label: 'Input', options: SP_INPUTS.map(x => [x[0], x[1]]) }, render: renderSpInputs });
   for (const k of ['sp_matrix', 'sp_read']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
-  buildSPUnder(); buildSPPricer(); buildSPDci(); buildSPProt(); buildSPNotes();
+  buildSPUnder(); buildSPPricer(); buildSPSdn(); buildSPDci(); buildSPProt(); buildSPNotes();
 }
 function renderSP() {
   if (!SPD) { loadSP().then(() => { if (state.tab === 'sp') renderTab(); }); }
@@ -591,6 +591,191 @@ function buildSPPricer() {
   makeCard(g, { key: 'sp_payoff', title: 'Payoff at maturity', range: false, render: renderSpPayoff });
   makeCard(g, { key: 'sp_backtest', title: 'If issued every week since 2006', defaultRange: 'MAX', render: renderSpBacktest });
   for (const k of ['sp_form', 'sp_terms']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
+}
+
+// ------------------------------------------------------------------ Design plan 14. Step-down note: terms quoted to the owner, drawn for a client
+// An autocallable on a worst-of basket whose call level steps down on each date. The owner types the terms their treasury team
+// quoted; the page draws what they pay. It never prices the note (no mcNote, no spPrice): every figure comes from
+// SPM.noteFigures on the quoted terms. Generic names only. The terms are private: kept through pstore() under sd-sdn-v1
+// ({ v: 1, cur: the terms on screen, saved: up to 20 quotes }), never in the link.
+const SDN_KEY = 'sd-sdn-v1';
+const SDN_DEF = { label: '', ids: ['NVDA', 'AMD', 'AVGO', ''], init: ['', '', '', ''], months: 12, first: 95, step: 4, freq: 1, fromMonth: 1, cpn: 15, ki: 50.74,
+  kiType: 'maturity', strikeMode: 'at', strike: 70, amount: 100000, ccy: 'USD' };
+const SDN_SUB = 'As quoted to you; not a price from this dashboard.';
+const SDN_CCYS = ['USD', 'SGD', 'MYR', 'HKD', 'EUR', 'GBP', 'AUD', 'JPY'];
+let sdnMem = null;
+state.sdnAll = false;   // "Show all n dates" in the table of call dates: for this visit only
+function sdnNorm(x) {
+  const d = { ...SDN_DEF, ...(x && typeof x === 'object' ? x : {}) }, four = a => [...(Array.isArray(a) ? a : []), '', '', '', ''].slice(0, 4);
+  d.ids = four(d.ids).map(v => (typeof v === 'string' ? v : '')); d.init = four(d.init); return d;
+}
+function sdnStore() { try { const j = JSON.parse(pstore().getItem(SDN_KEY) || 'null'); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; } }
+function sdnGet() { const j = sdnStore(); return sdnNorm(j && j.cur ? j.cur : sdnMem); }
+function sdnSet(cur) {
+  sdnMem = cur; const j = sdnStore() || {};
+  try { pstore().setItem(SDN_KEY, JSON.stringify({ v: 1, cur, saved: Array.isArray(j.saved) ? j.saved.slice(0, 20) : [] })); } catch (e) { /* locked or no storage: kept for this visit */ }
+}
+function sdnRecalc() { ['sdn_terms', 'sdn_out', 'sdn_pay'].forEach(k => cards[k] && cards[k].render()); }
+const sdnFr = x => Math.round(x * 1e6) / 1e8;   // a percentage typed on the page as a fraction (50.74 → 0.5074 exactly)
+const sdnP = v => fmtNum(v * 100, 2).replace(/\.0+$/, '').replace(/(\.\d)0$/, '$1');   // a level as typed: 95, 50.74, 87.5
+const sdnM = v => fmtNum(v * 100, 2);   // money per 100: 103.75
+const sdnMt = v => sdnP(v);   // money per 100 in running text: 15, 1.25
+// the terms on screen, read: { T (as typed), ids, F (SPM.noteFigures) | err, k, nm (share names), px (start and today per share) }
+function sdnRead() {
+  const T = sdnGet(), ids = T.ids.filter(id => id && spU(id)), num = v => (v === '' || v == null ? NaN : +v);
+  if (ids.length < 2) return { T, ids, err: 'Pick at least two shares for the basket (up to four).' };
+  if (new Set(ids).size < ids.length) return { T, ids, err: 'The same share is picked twice: pick different shares.' };
+  const freq = +T.freq === 3 ? 3 : 1, fm = num(T.fromMonth);
+  if (!(fm >= 1)) return { T, ids, err: 'The first date that can call must be month 1 or later.' };
+  const k = T.strikeMode === 'above' ? num(T.strike) : num(T.ki);
+  const F = SPM.noteFigures({ months: num(T.months), freq, from: Math.ceil(fm / freq), first: sdnFr(num(T.first)), step: sdnFr(num(T.step)), cpnYear: sdnFr(num(T.cpn)),
+    ki: sdnFr(num(T.ki)), kiType: T.kiType, k: sdnFr(k) });
+  if (F.err) return { T, ids, err: F.err };
+  return { T, ids, F, ki: sdnFr(num(T.ki)), k: sdnFr(k), above: T.strikeMode === 'above' && sdnFr(k) > sdnFr(num(T.ki)) + 1e-12, daily: T.kiType === 'daily', n: ids.length };
+}
+// start level and today's close per share (start = typed from the term sheet, or the latest close)
+function sdnPrices(R) {
+  let missing = false; const out = R.ids.map(id => {
+    const s = nbSeries(id), a = s ? asOf(s, state.latest) : null; if (!a) missing = true;
+    const typed = +R.T.init[R.T.ids.indexOf(id)];
+    return { id, now: a ? a.v : null, t: a ? a.t : null, start: typed > 0 ? typed : a ? a.v : null, typed: typed > 0 };
+  });
+  return { list: out, missing };
+}
+const sdnBe = (R, F) => [R.ki, R.k, F.lastAc].some(x => x != null && Math.abs(x - F.be) < 1e-9) ? sdnP(F.be) : fmtNum(F.be * 100, 1).replace(/\.0$/, '');   // break-even, %
+const sdnNear = (a, b) => a != null && b != null && Math.abs(a - b) < 1e-9;
+// what the break-even is: a level worked out, or (when the payoff jumps over 100 there) the top of the loss zone itself
+function sdnBeSub(R, F) {
+  if (!sdnNear(F.be, F.top) || !F.cliff.size) return 'of its start level';
+  const what = sdnNear(F.top, R.ki) ? 'the knock-in itself' : sdnNear(F.top, F.lastAc) ? 'the last call level' : 'the strike';
+  return R.daily && F.top > R.ki + 1e-12 ? `${what}, after a knock-in` : `of its start: ${what}`;
+}
+const sdnUnit = R => (R.F.freq === 3 ? 'quarter' : 'month');
+function sdnSentence(R) {
+  const F = R.F, n = R.n, nm = { 2: 'two', 3: 'three', 4: 'four' }[n] || n, m = +R.T.months, tenor = m % 12 === 0 ? (m === 12 ? 'a year' : `${m / 12} years`) : `${m} months`;
+  const half = R.ki >= 0.45 && R.ki <= 0.55 ? 'has almost halved' : `is below ${sdnP(R.ki)}% of where it started`;
+  const risk = R.daily ? `falls below ${sdnP(R.ki)}% of where it started on any day in the next ${m} months` : `${half} ${tenor} from now`;
+  return `The client is paid ${sdnP(F.cpn * 12 / F.freq)}% a year for taking the risk that the weakest of the ${nm} shares ${risk}; ` +
+    `if it ${R.daily ? 'does' : 'has'}, the client gets that share${R.above ? `, valued at the strike of ${sdnP(R.k)}%,` : ''} instead of the money. If all ${nm} are at or above the call level on a ${sdnUnit(R)}ly date, the note ends early with the coupons so far.`;
+}
+function sdnField(lab, input, cls) { const f = spField(lab, input); if (cls) f.classList.add(cls); return f; }
+function renderSdnTerms(c) {
+  if (typeof vaultLockedCard === 'function' && vaultLockedCard(c)) return;
+  const b = htmlBody(c); if (!SPD || !SPD.under) { b.append(el('div', { class: 'empty', text: 'Loading…' })); return; }
+  const T = sdnGet(), U = spUnderOpts(), save = () => { sdnSet(T); sdnRecalc(); };
+  const numIn = (k, attrs = {}) => { const i = el('input', { type: 'number', class: 'sp-num', value: T[k] ?? '', step: 'any', ...attrs }); i.addEventListener('change', () => { T[k] = i.value === '' ? '' : +i.value; save(); }); return i; };
+  const selIn = (k, opts, asNum) => { const s = el('select', { class: 'mini-select' }); for (const [v, l] of opts) s.append(el('option', { value: v, text: l })); s.value = String(T[k]); s.addEventListener('change', () => { T[k] = asNum ? +s.value : s.value; save(); }); return s; };
+  const lab = el('input', { type: 'text', class: 'sp-num', value: T.label || '', placeholder: 'your own label', maxlength: 60 }); lab.addEventListener('change', () => { T.label = lab.value; save(); });
+  const shares = [0, 1, 2, 3].map(i => {
+    const s = el('select', { class: 'mini-select', 'aria-label': `Share ${i + 1}` }); for (const [v, l] of [['', '–'], ...U]) s.append(el('option', { value: v, text: l }));
+    s.value = T.ids[i] || ''; s.addEventListener('change', () => { T.ids[i] = s.value; T.init[i] = ''; save(); });
+    const x = el('input', { type: 'number', class: 'sp-num', value: T.init[i] || '', placeholder: 'latest', step: 'any', min: 0, title: 'Start level from the term sheet; blank = the latest close', 'aria-label': `Start level of share ${i + 1}` });
+    x.addEventListener('change', () => { T.init[i] = x.value === '' ? '' : +x.value; save(); });
+    return el('div', { class: 'sdn-share' }, s, x);
+  });
+  const strikeSw = el('div', { class: 'seg-chips', role: 'group', 'aria-label': 'Strike' }, ...[['at', 'At the knock-in'], ['above', 'Above the knock-in']].map(([v, l]) =>
+    el('button', { type: 'button', text: l, 'aria-selected': String(T.strikeMode === v), onclick: () => { T.strikeMode = v; save(); } })));
+  b.append(el('div', { class: 'sp-form sdn-form' },
+    sdnField('Label (private; no client names)', lab, 'sdn-span2'),
+    sdnField('Tenor', selIn('months', [3, 6, 9, 12, 18, 24].map(m => [m, `${m} months`]), true)),
+    sdnField('Shares (the worst one decides) · start level of each (blank = latest close)', el('div', { class: 'sdn-shares' }, ...shares), 'sdn-span3'),
+    sdnField('First call level, %', numIn('first', { min: 0, max: 200 })), sdnField('Step down per date, points', numIn('step', { min: 0, max: 50 })),
+    sdnField('Checked', selIn('freq', [[1, 'monthly'], [3, 'quarterly']], true)),
+    sdnField('First date that can call, month', numIn('fromMonth', { min: 1, max: 24, step: 1 })), sdnField('Coupon, % a year', numIn('cpn', { min: 0, max: 100 })),
+    sdnField('Knock-in, %', numIn('ki', { min: 0, max: 100 })), sdnField('Knock-in watched', selIn('kiType', [['maturity', 'at maturity only'], ['daily', 'every day']])),
+    sdnField('Strike', strikeSw, 'sdn-span2'),
+    ...(T.strikeMode === 'above' ? [sdnField('Strike, %', numIn('strike', { min: 0, max: 200 }))] : []),
+    sdnField('Amount', numIn('amount', { min: 0, step: 1000 })), sdnField('Currency', selIn('ccy', SDN_CCYS.map(x => [x, x])))));
+  setSource(c, 'Your quote; share prices: Yahoo Finance (daily closes where the dashboard has them, weekly otherwise)');
+  const R = sdnRead();
+  if (R.err) { b.append(el('p', { class: 'sdn-err', text: R.err })); setAsOf(c, null); setNote(c, ''); return; }
+  const P = sdnPrices(R); if (P.missing && !SPH) loadSPH().then(() => c.render());
+  const F = R.F, big = (l, v, s) => el('div', { class: 'sp-big' }, el('div', { class: 'muted small', text: l }), el('div', { class: 'sp-big-v sdn-big', text: v }), s ? el('div', { class: 'muted small', text: s }) : '');
+  const dist = P.list.filter(x => x.now && x.start).map(x => ({ ...x, d: 1 - R.ki * x.start / x.now })).sort((a, b2) => a.d - b2.d), near = dist[0], anyTyped = P.list.some(x => x.typed);
+  const amt = +R.T.amount > 0 ? +R.T.amount : 0, money = v => `${R.T.ccy} ${fmtNum(v, 0)}`;
+  b.append(el('div', { class: 'sp-bigs sdn-bigs' },
+    big('Coupon', `${sdnP(F.cpn * 12 / F.freq)}% a year`, `${sdnM(F.cpn)} per 100 each ${sdnUnit(R)}`),
+    big('Knock-in is below today by', near ? fmtNum(near.d * 100, 1) + '%' : '–', near ? (anyTyped ? `nearest: ${SP_TINY(near.id)}` : 'every share (start = latest close)') : 'no price yet'),
+    big('Break-even, worst share', sdnBe(R, F) + '%', sdnBeSub(R, F)),
+    big('Most the client can make', `${sdnMt(F.maxGain)} per 100`, amt ? money(amt * F.maxGain) + ' of coupons' : 'the coupons over the full term')),
+    el('p', { class: 'sdn-line' }, el('b', { text: 'In one sentence: ' }), sdnSentence(R)),
+    el('p', { class: 'muted small', text: `Quoted by the issuer to you; the dashboard does not price this note here. Kept on this device only (${typeof vaultOn === 'function' && vaultOn() ? 'encrypted in your private vault' : 'in this browser; set up the private vault to encrypt it'}): no client names.` }));
+  const ts = P.list.map(x => x.t).filter(Boolean); setAsOf(c, ts.length ? Math.min(...ts) : null);
+  setNote(c, `Levels are % of each share's start level${anyTyped ? ' (typed from the term sheet where given, the latest close otherwise)' : ' (the latest close until you type the term sheet’s levels)'}; the knock-in distance is for the share nearest its knock-in price.`);
+}
+function renderSdnOut(c) {
+  if (typeof vaultLockedCard === 'function' && vaultLockedCard(c)) return;
+  const b = htmlBody(c); if (!SPD || !SPD.under) { b.append(el('div', { class: 'empty', text: 'Loading…' })); return; }
+  const R = sdnRead(); if (R.err) { b.append(el('p', { class: 'sdn-err', text: R.err })); setNote(c, ''); return; }
+  const F = R.F, nm = { 2: 'both', 3: 'all three', 4: 'all four' }[R.n], u = sdnUnit(R), firstRow = F.rows.find(r => r.ac != null);
+  const ex = Math.round(F.top * 100 * 0.83) / 100, exVal = F.pay(ex, true) - F.maxGain;   // an example level about a sixth below the top of the loss zone
+  const levels = R.T.step > 0 ? `The level is ${sdnP(firstRow.ac)}% ${firstRow.date === 1 ? 'on the first date' : `in month ${firstRow.month}`} and falls ${sdnP(sdnFr(+R.T.step))} points each ${u}, to ${sdnP(F.lastAc)}% on the last date.` : `The level is ${sdnP(firstRow.ac)}% on every date.`;
+  const box = (cls, h, ...p) => el('div', { class: 'sdn-o ' + cls }, el('b', { class: 'sdn-oh', text: h }), el('p', {}, ...p));
+  // the loss zone at maturity (F.top): below the knock-in; watched every day, below the strike once a knock-in has happened;
+  // and never above the last call level, where the note is taken to be called (the reading to confirm: F.lastDecides)
+  const top = sdnP(F.top), kiP = sdnP(R.ki), after = R.daily && F.top > R.ki + 1e-12, num1 = v => fmtNum(v * 100, 1).replace(/\.0$/, '');
+  const lossIf = after ? `If the worst share was below ${kiP}% on any day of the life and ends below ${top}%` : `If the worst share ends below ${top}%`;
+  const fullIf = after ? `If it is never called and the worst share ends at or above ${top}% of its start, or was never below ${kiP}% on any day.` : `If it is never called and the worst share ends at or above ${top}% of its start.`;
+  const lossTail = F.cliff.size
+    ? `There is a cliff: just under ${top}% the shares are worth ${num1(F.cliff.under - F.maxGain)}, so the client is down ${num1(F.cliff.size)} after coupons.`
+    : `Break-even: the worst share at ${sdnBe(R, F)}%.`;
+  b.append(el('div', { class: 'sdn-out' },
+    box('sdn-g', `1. Called early: capital back, with the coupons so far`, `On any ${u}ly date${firstRow.date > 1 ? ` from month ${firstRow.month}` : ''}, if ${nm} shares are at or above that date’s call level, the note ends. ${levels}`),
+    box('sdn-k', `2. Runs the full term, capital back: 100 + ${sdnMt(F.maxGain)}`, fullIf),
+    box('sdn-r', `3. Knock-in: shares instead of cash`, `${lossIf}, the client receives that share at the strike price (${sdnP(R.k)}% of its start). At ${sdnP(ex)}% the shares are worth ${num1(exVal)}, plus the ${sdnMt(F.maxGain)} of coupons: ${num1(exVal + F.maxGain)} in all. `,
+      el('b', { text: lossTail }), ' Below that the client loses money, and can lose most of it.')));
+  if (F.lastDecides) b.append(el('p', { class: 'sdn-line', text: R.daily
+    ? `The knock-in is watched every day: once it has happened, the shares are delivered if the worst share ends below ${top}%. This takes a last date at or above the last call level (${sdnP(F.lastAc)}%) to return the capital; on the other reading, any ending below the strike (${sdnP(R.k)}%) after a knock-in delivers the shares. To be confirmed against the term sheet.`
+    : `The last call level (${sdnP(F.lastAc)}%) is below the knock-in (${kiP}%): the note is taken to be called on the last date at or above ${sdnP(F.lastAc)}%, so the shares are delivered only below that. To be confirmed against the term sheet.` }));
+  const show = r => state.sdnAll || r.date <= 3 || r.date % 3 === 0 || r.date === F.nObs, hidden = F.rows.filter(r => !show(r)).length, tb = el('tbody');
+  for (const r of F.rows.filter(show)) tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: `Month ${r.month}${r.date === F.nObs ? ' (last date)' : ''}` }),
+    el('td', { class: 'num', text: r.ac == null ? '–' : sdnP(r.ac) + '%', title: r.ac == null ? 'Cannot call on this date' : '' }), el('td', { class: 'num', text: sdnM(r.coupons) }),
+    el('td', { class: 'num' }, r.total == null ? '–' : el('b', { text: sdnM(r.total) }))));
+  if (hidden || state.sdnAll) tb.append(el('tr', { class: 'grp cap-row' }, el('td', { colspan: 4 }, el('button', { type: 'button', class: 'ghost more-btn', text: state.sdnAll ? 'Show fewer dates' : `Show all ${F.nObs} dates`, onclick: () => { state.sdnAll = !state.sdnAll; c.render(); } }))));
+  b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, el('th', { class: 'l', text: 'If called at' }), el('th', { text: 'Call level' }), el('th', { text: 'Coupons so far' }), el('th', { text: 'Total back' }))), tb)));
+  c.csv = [['Date', 'Month', 'Call level %', 'Coupons so far per 100', 'Total back per 100'], ...F.rows.map(r => [r.date, r.month, r.ac == null ? '' : +(r.ac * 100).toFixed(4), +(r.coupons * 100).toFixed(4), r.total == null ? '' : +(r.total * 100).toFixed(4)])];
+  setNote(c, `Per 100 invested, from the terms as quoted. Coupons are fixed and paid on every date until the note ends; one share, the weakest, decides each outcome.`);
+  setSource(c, 'Calculated from the terms as quoted');
+}
+function renderSdnPay(c) {
+  if (typeof vaultLockedCard === 'function' && vaultLockedCard(c)) return;
+  { const hb = c.root.querySelector('.html-body'); if (hb) hb.remove(); }
+  if (!SPD || !SPD.under) return setEmpty(c, 'Loading…');
+  const R = sdnRead(); if (R.err) return setEmpty(c, R.err);
+  const F = R.F, two = R.daily && F.top > R.ki + 1e-12, eps = 1e-6, marks = [R.ki, R.k, F.lastAc].filter(x => x != null && x > 0.2 && x < 1.3);   // two lines where a knock-in during the life changes the ending: between the knock-in and the top of the loss zone
+  const xs = []; for (let w = 0.2; w <= 1.30001; w += 0.005) xs.push(+w.toFixed(4));
+  for (const m of marks) xs.push(m - eps, m); xs.sort((a, b2) => a - b2);
+  const xsU = xs.filter((x, i) => i === 0 || x !== xs[i - 1]);
+  const s1 = two ? 'If a knock-in happened during the life' : 'Total back per 100, coupons included', s0 = 'If no knock-in happened during the life';
+  const o = baseOpt();
+  o.series = [line(s1, xsU.map(w => [w * 100, F.pay(w, true) * 100]), col(0), { z: 3 }),
+    ...(two ? [line(s0, xsU.filter(w => w >= R.ki).map(w => [w * 100, F.pay(w, false) * 100]), col(2), { z: 2, lineStyle: { width: 5, opacity: 0.45 } })] : []),   // only from the knock-in up: a share that ends below it has knocked in
+    line(R.n > 1 ? 'Holding the worst share' : 'Holding the share', xsU.map(w => [w * 100, w * 100]), tok('--muted'), { lineStyle: { width: 1.5, type: 'dashed', color: tok('--muted') } })];
+  // marks at the knock-in, the strike and the last call level: named above the plot, on two rows so neighbours never overlap
+  const ml = [{ x: R.ki, name: `knock-in ${sdnP(R.ki)}%`, color: tok('--critical') }];
+  if (R.above) ml.push({ x: R.k, name: `strike ${sdnP(R.k)}%`, color: tok('--ink-2') });
+  if (F.lastAc != null && F.lastAc > 0.2 && F.lastAc < 1.3) { const near = Math.abs(F.lastAc - R.ki) <= 0.004; if (near) ml[0].name += ` · last call level ${sdnP(F.lastAc)}%`; else ml.push({ x: F.lastAc, name: `last call level ${sdnP(F.lastAc)}%`, color: tok('--good') }); }
+  ml.sort((a, b2) => a.x - b2.x);
+  o.series[0].markLine = { silent: true, symbol: 'none', lineStyle: { type: 'dotted' }, data: ml.map((m, i) => ({ xAxis: m.x * 100, lineStyle: { color: m.color }, label: { formatter: m.name, color: tok('--muted'), fontSize: 10, position: 'end', distance: 3 + 12 * (i % 2) } })) };
+  o.series[0].markPoint = { silent: true, symbol: 'circle', symbolSize: 7, itemStyle: { color: col(0) }, label: { show: true, position: 'left', offset: [-2, -12], color: tok('--ink-2'), fontSize: 10, formatter: `break-even ${sdnBe(R, F)}%` }, data: [{ coord: [F.be * 100, 100] }] };
+  o.xAxis = { type: 'value', min: 20, max: 130, name: 'worst share at maturity, % of its start level', nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: tok('--muted'), fontSize: 11 }, axisLabel: { color: tok('--muted'), fontSize: 11, formatter: v => v + '%' }, splitLine: { show: false } };
+  o.yAxis = valAxis(v => fmtNum(v, 0), { min: 0 }); o.grid.bottom = 30; o.grid.top = 12 + 22 * legendRows(c, o.series.map(x => x.name)) + (ml.length > 1 ? 26 : 14);
+  o.tooltip = { ...o.tooltip, valueFormatter: v => fmtNum(v, 1), axisPointer: { type: 'line', lineStyle: { color: tok('--muted'), width: 1 } } };
+  inst(c).setOption(o, true);
+  c.csv = [['Worst share at maturity, % of start', two ? 'Total back per 100 after a knock-in' : 'Total back per 100, coupons included', ...(two ? ['Total back per 100 without a knock-in'] : []), 'Holding the worst share'],
+    ...xsU.map(w => [+(w * 100).toFixed(4), +(F.pay(w, true) * 100).toFixed(4), ...(two ? [w >= R.ki ? +(F.pay(w, false) * 100).toFixed(4) : ''] : []), +(w * 100).toFixed(4)])];
+  const cliff = F.cliff.jump ? ` The line falls ${fmtNum(F.cliff.jump * 100, 1)} points at ${sdnP(F.top)}%: just under it the total is ${fmtNum(F.cliff.under * 100, 1)}.` : ` There is no cliff: just under ${sdnP(F.top)}% the shares are worth almost 100.`;
+  setNote(c, `Total back at maturity if the note was never called, per 100 invested, coupons included (${sdnMt(F.maxGain)}), against the worst share’s final level; break-even at ${sdnBe(R, F)}%.${cliff}${two ? ` Watched every day, a knock-in during the life counts even if the share recovers: the two lines differ between ${sdnP(R.ki)}% and ${sdnP(F.top)}%.` : ''} Dividends are not added to the dashed line.`);
+  setSource(c, 'Calculated from the terms as quoted');
+}
+SUBTABS.sp.push(['Step-down note', ['sdn_terms', 'sdn_out', 'sdn_pay']]);
+TILE_SETS.sp['Step-down note'] = ['Index volatility', 'Single-stock volatility', 'Implied correlation', 'Skew', 'USD 2Y yield'];
+function buildSPSdn() {
+  const g = $('#spGrid');
+  makeCard(g, { key: 'sdn_terms', title: 'Terms, as quoted', sub: SDN_SUB, range: false, render: renderSdnTerms });
+  makeCard(g, { key: 'sdn_out', title: 'What the client gets', sub: 'Per 100 invested. ' + SDN_SUB, range: false, render: renderSdnOut });
+  makeCard(g, { key: 'sdn_pay', title: 'At maturity, if never called', sub: 'Total back per 100, coupons included. ' + SDN_SUB, range: false, render: renderSdnPay });
+  for (const k of ['sdn_terms', 'sdn_out']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
 }
 
 // ------------------------------------------------------------------ WP41. FX & DCI

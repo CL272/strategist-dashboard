@@ -1383,3 +1383,28 @@ table.ip-tbl tr.ip-agg td { font-weight: 650; color: var(--ink); border-bottom: 
 @media print { .ip-bar *, .ip-key { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 table.ip-tbl td.l:first-child { overflow-wrap: normal; }   /* a whole word per line, never "Communicatio n" */
 @media (max-width: 640px) { table.ip-tbl td.ip-barc { min-width: 90px; padding-left: 8px; padding-right: 8px; } }
+
+/* ===== Design plan 14: Structured products → Step-down note ===== */
+.sdn-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sdn-form .sdn-span2 { grid-column: span 2; }
+.sdn-form .sdn-span3 { grid-column: 1 / -1; }
+.sdn-shares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.sdn-share { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 6px; }
+.sdn-form .seg-chips button { font-size: 12px; padding: 3px 10px; }
+.sdn-bigs { margin-top: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sdn-big { font-size: 19px; }
+@media (max-width: 1100px) { .sdn-bigs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sdn-line { font-size: 12.5px; color: var(--ink-2); margin: 6px 0 4px; }
+.sdn-err { color: var(--critical); font-size: 13px; margin: 10px 0 0; }
+.sdn-out { display: grid; gap: 7px; margin-bottom: 6px; }
+.sdn-o { border: 1px solid var(--border); border-left: 4px solid; border-radius: 8px; padding: 7px 10px; }
+.sdn-o .sdn-oh { display: block; font-size: 13px; color: var(--ink); }
+.sdn-o p { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.sdn-o.sdn-g { border-left-color: var(--good); }
+.sdn-o.sdn-k { border-left-color: var(--ink); }
+.sdn-o.sdn-r { border-left-color: var(--critical); }
+@media (max-width: 760px) {
+  .sdn-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sdn-form .sdn-span2 { grid-column: 1 / -1; }
+  .sdn-shares { grid-template-columns: minmax(0, 1fr); }
+}
