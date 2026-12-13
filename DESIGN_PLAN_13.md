@@ -808,3 +808,54 @@ Malaysia time**, instead of Saturday 09:07.
   17:00 Malaysia time, and the last one to Sunday 20 Dec.
 - Source dates stay as they were: a report from the week or the Saturday after it. A Sunday report is not cited.
 
+*The first weekend review (Sun 13 Dec 2026, 17:00 Malaysia time; Fable, the check-in set on 10 Dec).*
+
+**The brief.** The unattended task ran at 14:48 and pushed "Weekly brief: week to 11 Dec 2026" four minutes later (`3f2c85b`,
+only `docs/brief/`): Friday's closes were already on the site, so its own refresh was not needed (and is still untested at
+run time); 23 web searches, nine lines, no "no driver found". Read against the page's figures: every line's direction and day
+agree with `days` (the S&P 500's fall on Thursday the biggest since 20 Nov; Treasury yields down on Wednesday; the dollar up on
+Thursday; Brent down on Friday, like for like; bitcoin's rebound on the Sunday; the KLCI down nine sessions running, the
+longest run since February 2020; Singapore, Tokyo and Sydney down on Friday, Sydney's worst day since 9 March; the ringgit
+weaker on Friday at Bank Negara's 4.1675; the Australian dollar down on Thursday), the Fed's two rises this year show in the
+effective rate (September and 10 December), and every `explain` row has a line. One correction (`088ff00`): the dollar line
+said it rose "most against the euro" on Thursday; on the dashboard's data it rose more against the Australian dollar (1.59%)
+and the real (1.79%) than against the euro (1.15%), so the clause, the writer's own comparison within the block's rows, was
+removed. None of the twelve cited pages can be opened from this environment (tried: every host refused), so every line still
+rests on sources not read here; the browser check prompt for the week is written for the owner as on 10 Dec.
+
+**Friday's currency closes: the fix of 10 Dec was half a fix.** Only six of the fifteen pairs had Friday kept (by Saturday's
+06:37 UTC run: EUR, GBP, JPY, BRL, THB, TWD, whose last quote was timed on Friday). What was unknown and is now seen: by the
+weekend the bar stamped Friday has collapsed to its open, Thursday's close (EUR/USD 1.0762 against Thursday's last hourly
+1.0763, with Friday's last quote 1.0791 at 22:29 London); and for the other nine pairs (AUD, SGD, CNY, KRW, INR, HKD, IDR, PHP,
+the ringgit; GBP from Saturday evening) Yahoo goes on quoting through the weekend, in a bar stamped Saturday or Sunday with a
+quote timed that day, which past weeks show is gone again by Monday. The reader called a weekend quote unusable and fell back
+to the Friday bar, so those nine rows showed Thursday's close as Friday's all weekend (AUD/USD 0.6493 for 0.6526, 0.5% off;
+USD/INR 0.35%; the page's AUD/USD week read −1.4% for −0.9%) and nothing was kept; Monday's bar would have put it right, a day
+after the brief. Against Friday's last hourly price the weekend bar's open is equal for AUD, SGD, GBP and HKD and within about
+0.1% for CNY, KRW, INR and PHP (IDR 0.57%, whose hourly bars are known to be poor). Fixed (`7668fd1`): with the last quote and
+the last bar on the same weekend day, the FX day before it (`fx_prev`, so Thursday when Friday is 25 Dec or 1 Jan) takes the
+open of the earliest weekend bar, final and kept. `fx-days-check.py` has eight new cases (20 of 20). On the published file
+exactly nine values changed, Friday 11 Dec for the nine pairs, all fifteen are kept (`archive/fx_close.csv`, nine at 09:15
+UTC), no row is flagged live, `fx-check.py --file` passes 16, USD/MYR equals Bank Negara's rate, and the signals run on the old
+and the new values gives the same tier and state for all 126 (one statistic of `rba_hikes_priced` and the order of two
+divergence pairs move). Data health shows nothing new; `FX_KEPT` would have listed nine pairs on Monday.
+
+**Contracts: the first real change, and it came backwards.** On Saturday Yahoo's continuous symbols still closed Friday on the
+old contracts (Saturday's run archived BZG27 84.77, HGZ26 5.389, SIZ26 43.292 as the fronts' closes of 11 Dec). By Sunday
+06:54 UTC Yahoo had moved Brent, copper and silver to March **and rewritten Friday's bar** to the new contracts (83.04, 5.464,
+43.682), so three changes were recorded for Fri 11 Dec, two minutes after the brief was pushed. The machinery held:
+`roll-check.py --file` is clean on six rows, each row carries its earlier front, the week to 4 Dec still reads Brent +0.9%
+and gold +3.1% with their tags, and the week to 11 Dec is worked out on one contract with a "roll" tag (Brent −6.5% like for
+like, −9.4% as quoted; copper −3.4%, −2.0%). But two things are not as the plan assumed. (a) A completed value of the row did
+change, because Yahoo changed it, and with it the week: Brent's week read −7.5% on Saturday (February) and reads −6.5% since
+Sunday (March); February fell more than March as the war premium came out, and the reports of Friday quote February. Both
+are one-contract figures; the page's is no longer the one the brief's writer saw. A stricter rule is possible (a completed
+day keeps the contract it was first seen on, so a weekend re-pointing takes effect from the next trading day): **asked of
+the owner, not done.** (b) Found beside it, older than this plan: at every change of contract `oilcurve.py` replaces the last
+two years of the Brent and WTI spread archives with the new pair's own history ("newest wins"), so the "front minus 12
+months" card's past moves at each roll (4 Dec: 16.25 before, 14.01 after) although its header says the archive keeps a
+constant-maturity record. **Also asked of the owner.**
+
+**Next.** The last review is set for Sunday 20 Dec, 17:00 Malaysia time (the week to 18 Dec). That weekend is the first
+normal test of the weekend bars from Saturday on; the weekends after it have no Friday bar (25 Dec, 1 Jan).
+

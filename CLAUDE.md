@@ -19,9 +19,13 @@ contract, records every change, and the page works out changes of up to three mo
 Yahoo's currency value for a date was the price at the start of that day: each value is now on its own day, and USD/MYR is Bank
 Negara's 5pm rate. Its rules are in "Commodity futures" and "Currencies" in the list below. **Follow-up of 10 Dec 2026** (its
 last "As built" entry): GitHub fires the scheduled refresh only 2 to 4 times a day, so a day's currency close is now kept from
-Yahoo's timed last quote by any later run (a weekend run keeps Friday's), and 25 Dec and 1 Jan are stepped over. **Still to do, by Fable**: check the
-briefs written on 13 and 20 Dec 2026 (the weeks to 11 and 18 Dec) against Bank Negara's rates and the dated contracts, and on
-the first weekend that Friday's currency closes were kept.
+Yahoo's timed last quote by any later run (a weekend run keeps Friday's), and 25 Dec and 1 Jan are stepped over. **The first weekend review, 13 Dec 2026** (its
+last "As built" entry): the brief for the week to 11 Dec was written unattended and stands with one clause removed; only six of
+fifteen Friday closes had been kept, because Yahoo quotes most pairs through the weekend in a bar stamped Saturday or Sunday:
+fixed the same day (see "Currencies"); Yahoo moved Brent, copper and silver to March over the weekend and rewrote Friday's bar
+(see "Commodity futures"). **Two questions are with the owner** (a completed day keeping the contract first seen; the oil curve
+archive overwriting two years at each change of contract). **Still to do, by Fable**: the review of the brief written on 20 Dec
+2026 (the week to 18 Dec), set for that Sunday at 17:00 Malaysia time, and after it the review of the first four briefs.
 
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
@@ -199,7 +203,10 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   finder. Data health: `ID_FRONT` (no contract matched for three completed days) and `ID_CLOSES` (closes not archived). **Run
   `python3 tools/roll-check.py` after any change to how futures are read** (each row's contract by day, each change recorded; 6
   clean; `--file` checks a published `yahoo.json`); the design check fails on a missing or extra roll tag. Signals read the
-  quoted series and did not move.
+  quoted series and did not move. **Yahoo can re-point a completed day** (seen on the first real change, 13 Dec 2026): on
+  Saturday its symbols still closed Friday 11 Dec on the old contracts; by Sunday morning Brent, copper and silver were on March
+  and Friday's bar had been rewritten to the new contract, so the change is recorded on the Friday and that week's like-for-like
+  figure moved once, from the old contract to the new (Brent −7.5% to −6.5%). Recorded weeks are stable from then on.
 - **Currencies: each value on its own day** (Design plan 13, Steps 1 and 2, 9 Dec 2026). Since about 2010 Yahoo's completed daily
   bar for a currency pair (`EURUSD=X`, `MYR=X` …) holds the price at the start of its date (USD/MYR "Friday 4 Dec" 4.1672 was
   Thursday's close). `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from each pair's break (`FX_BREAKS` in `config.py`:
