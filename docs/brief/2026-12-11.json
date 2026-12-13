@@ -1,0 +1,219 @@
+{
+ "v": 1,
+ "week_end": "2026-12-11",
+ "written": "2026-12-13T06:52:19Z",
+ "writer": "Claude (scheduled task)",
+ "summary": "The Fed raised rates on Wednesday and projected more; on Thursday AI shares sold off on financing worries after Nscale paused a data-centre campus, lifting the dollar. The rout hit Tokyo, Singapore and Sydney on Friday, when oil slid on a US House vote to curb the Iran war. The KLCI fell for a ninth session and the ringgit eased with regional currencies.",
+ "blocks": {
+  "equities": [
+   {
+    "about": "US shares",
+    "rows": [
+     "SPX",
+     "NDX"
+    ],
+    "flag": "",
+    "text": "Thursday’s slide, the S&P 500’s biggest since 20 November, came as AI shares sold off on financing worries after Nscale paused work on a data-centre campus, and as traders added to bets on another Fed rate rise, reports said.",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-10",
+      "u": "https://www.marketscreener.com/news/wall-st-tumbles-almost-3-as-ai-fears-jolt-tech-more-rate-hikes-seen-ce7850d8db80ff25"
+     },
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-10",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-10/us-stocks-slide-amid-ai-rate-hike-worries-wall-street-reacts"
+     },
+     {
+      "p": "CNA",
+      "d": "2026-12-10",
+      "u": "https://www.channelnewsasia.com/business/nscale-temporarily-pause-work-west-virginia-ai-campus-over-financing-delays-6661581"
+     }
+    ]
+   }
+  ],
+  "rates": [
+   {
+    "about": "US Treasuries",
+    "rows": [
+     "UST10Y"
+    ],
+    "flag": "",
+    "text": "Yields pulled back on Wednesday as Chair Warsh spoke after the Fed’s unanimous quarter-point rate rise, its second this year, Reuters reported; the Fed’s projections showed at least another half point of rises in 2027.",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-09",
+      "u": "https://www.kitco.com/news/off-the-wire/2026-12-09/fed-unanimously-raises-rates-treasury-yields-pull-back"
+     },
+     {
+      "p": "Federal Reserve",
+      "d": "2026-12-09",
+      "u": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209b.htm"
+     }
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "about": "US dollar",
+    "rows": [
+     "DXY",
+     "EURUSD",
+     "USDSGD"
+    ],
+    "flag": "",
+    "text": "It jumped on Thursday, most against the euro, after US inflation data kept expectations of further Fed rate rises in place and the slide in shares sent traders towards havens, Bloomberg and Reuters reported.",
+    "sources": [
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-10",
+      "u": "https://www.swissinfo.ch/eng/dollar-surges-to-20-month-high-as-cpi-cements-rate-hike-bets/92522728"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-10",
+      "u": "https://www.channelnewsasia.com/business/dollar-nears-21-month-highs-after-us-inflation-data-6667511"
+     }
+    ]
+   }
+  ],
+  "commodities": [
+   {
+    "about": "Brent crude",
+    "rows": [
+     "BRENT"
+    ],
+    "flag": "",
+    "text": "It slid on Friday after the US House voted for a resolution to curb US involvement in the Iran war and Israel’s government changed, which traders took as easing the risk to supply, reports said.",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-11",
+      "u": "https://live.euronext.com/en/financial-news/oil-falls-us-house-vote-curb-iran-war-netanyahu-departure"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-12-11",
+      "u": "https://www.cnbc.com/2026/12/11/oil-price-today-wti-brent.html"
+     }
+    ]
+   },
+   {
+    "about": "Bitcoin",
+    "rows": [
+     "BTC"
+    ],
+    "flag": "",
+    "text": "It rebounded on Sunday from an almost three-year low after AI companies said the weaknesses their researchers had found in cryptography were not an immediate public threat, Bloomberg and CNBC reported.",
+    "sources": [
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-06",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-06/bitcoin-steadies-after-reassurances-over-ai-encryption-threats"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-12-07",
+      "u": "https://www.cnbc.com/2026/12/07/bitcoin-rebounds-ai-encryption.html"
+     }
+    ]
+   },
+   {
+    "about": "VIX",
+    "rows": [
+     "VIX"
+    ],
+    "flag": "",
+    "text": "It jumped on Thursday as Wall Street sold off on worries over AI financing and further Fed rate rises, reports said.",
+    "sources": [
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-10",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-10/us-stocks-slide-amid-ai-rate-hike-worries-wall-street-reacts"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-12-10",
+      "u": "https://www.cnbc.com/2026/12/09/stock-market-today-live-updates.html"
+     }
+    ]
+   }
+  ],
+  "asia": [
+   {
+    "about": "Malaysian shares",
+    "rows": [
+     "KLCI"
+    ],
+    "flag": "",
+    "text": "The KLCI fell for a ninth session on Friday, its longest losing run since 2020, as tighter US chip curbs weighed on technology shares and a weak ringgit and political risk kept foreign investors cautious, reports said.",
+    "sources": [
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-11",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-11/chip-curbs-put-malaysia-stocks-on-longest-losing-run-since-2020"
+     },
+     {
+      "p": "The Star",
+      "d": "2026-12-11",
+      "u": "https://www.thestar.com.my/business/business-news/2026/12/11/bursa-malaysia-extends-losing-streak-to-nine-days-amid-regional-selloff"
+     }
+    ]
+   },
+   {
+    "about": "Asian shares",
+    "rows": [
+     "STI",
+     "NKY",
+     "AS51"
+    ],
+    "flag": "",
+    "text": "Singapore, Tokyo and Sydney fell sharply on Friday after Wall Street’s slide over AI financing: banks led the fall in Singapore, AI-linked chip and parts makers in Tokyo, and Sydney had its worst day since March, reports said.",
+    "sources": [
+     {
+      "p": "The Business Times",
+      "d": "2026-12-11",
+      "u": "https://www.businesstimes.com.sg/companies-markets/singapore-stocks-extend-decline-alongside-regional-indices-sti-down-2-7"
+     },
+     {
+      "p": "Jiji Press",
+      "d": "2026-12-11",
+      "u": "https://jen.jiji.com/business/markets/2026121101040/"
+     },
+     {
+      "p": "ABC News",
+      "d": "2026-12-11",
+      "u": "https://abc.net.au/news/2026-12-11/asx-markets-business-news-live-updates-friday-11-december/107487372"
+     }
+    ]
+   },
+   {
+    "about": "Ringgit and Aussie",
+    "rows": [
+     "USDMYR",
+     "AUDUSD"
+    ],
+    "flag": "",
+    "text": "The ringgit eased on Friday with regional currencies as US inflation data reinforced expectations of Fed rate rises in 2027, Bernama reported; the Australian dollar fell on Thursday on risk aversion and the Fed outlook.",
+    "sources": [
+     {
+      "p": "Bernama",
+      "d": "2026-12-11",
+      "u": "https://www.bernama.com/en/market/news.php?id=2646930"
+     },
+     {
+      "p": "FXStreet",
+      "d": "2026-12-10",
+      "u": "https://www.fxstreet.com/news/australian-dollar-falls-over-1-amid-risk-aversion-hawkish-fed-outlook-202612101756"
+     }
+    ]
+   }
+  ]
+ },
+ "none": [],
+ "notes": [
+  "The US high-yield spread on the page is Thursday’s (10 Dec); Friday’s figure was not yet published when this was written."
+ ]
+}
