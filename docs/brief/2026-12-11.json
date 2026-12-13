@@ -1,8 +1,8 @@
 {
  "v": 1,
  "week_end": "2026-12-11",
- "written": "2026-12-13T06:52:19Z",
- "writer": "Claude (scheduled task)",
+ "written": "2026-12-13T09:14:24Z",
+ "writer": "Claude (scheduled task, revised)",
  "summary": "The Fed raised rates on Wednesday and projected more; on Thursday AI shares sold off on financing worries after Nscale paused a data-centre campus, lifting the dollar. The rout hit Tokyo, Singapore and Sydney on Friday, when oil slid on a US House vote to curb the Iran war. The KLCI fell for a ninth session and the ringgit eased with regional currencies.",
  "blocks": {
   "equities": [
@@ -64,7 +64,7 @@
      "USDSGD"
     ],
     "flag": "",
-    "text": "It jumped on Thursday, most against the euro, after US inflation data kept expectations of further Fed rate rises in place and the slide in shares sent traders towards havens, Bloomberg and Reuters reported.",
+    "text": "It jumped on Thursday after US inflation data kept expectations of further Fed rate rises in place and the slide in shares sent traders towards havens, Bloomberg and Reuters reported.",
     "sources": [
      {
       "p": "Bloomberg",
