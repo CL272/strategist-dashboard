@@ -202,20 +202,31 @@ def fx_series(sid: str, bars: pd.DataFrame, now: pd.Timestamp, kept: pd.DataFram
     the bar stamped L is the live bar, L's value is its close (the quote's price when the two differ by more than Yahoo's
     rounding, 0.02%: the bar was collapsed after its day) and the live bar's open gives the FX day before L. L's
     value is final once London's date is past L (a weekend read gives Friday's), or read at or after 22:00 UTC on L: then it
-    is kept for good (unless not positive or more than 10% from the day before). Without a usable quote (no time, a weekend
-    L, the last bar not stamped L) the live bar is the one stamped with the latest weekday and nothing is kept.
-    Order of precedence for a date: a kept close, the live quote, a completed bar, the live open."""
+    is kept for good (unless not positive or more than 10% from the day before).
+    A weekend bar (found on Sun 13 Dec 2026): for about ten of the fifteen pairs Yahoo goes on quoting on Saturday and Sunday,
+    in a bar stamped with that weekend day that is gone again by Monday. Its open is the last price of the FX day before
+    (Friday; against Friday's last hourly price: AUD/USD, USD/SGD, GBP/USD and USD/HKD equal, the Asian pairs within about
+    0.1%), while the bar stamped Friday has by then collapsed to its own open, Thursday's close. So with the last quote and
+    the last bar both on the same weekend day, the FX day before it (fx_prev) takes the open of the earliest weekend bar, and
+    that value is final and kept; the bar stamped with that FX day gives the day before it, as a live bar does.
+    Without a usable quote (no time, the last bar not stamped with the quote's day) the live bar is the one stamped with the
+    latest weekday and nothing is kept.
+    Order of precedence for a date: a kept close, the live quote or the weekend bar's open, a completed bar, the live open."""
     brk = pd.Timestamp(FX_BREAKS[sid]) if sid in FX_BREAKS else None
     now = now.tz_convert("UTC") if now.tzinfo else now.tz_localize("UTC")
     today = now.tz_convert("Europe/London").tz_localize(None).normalize()
     if brk is None:   # no break found for this pair: the bars as Yahoo dates them
         return bars.c.dropna(), {}, None
     quote = quote if quote is not None else bars.attrs.get("quote")
-    L = px = None
+    stamps = set(bars.index)
+    L = px = wk = None   # wk: the earliest bar of a weekend Yahoo is quoting through; its open is the FX day before's last price
     if quote and quote[0] and quote[1] is not None:
         L = quote[1].tz_convert("Europe/London").tz_localize(None).normalize()
-        if L.dayofweek >= 5 or not len(bars) or bars.index[-1] != L or L > today:
+        if not len(bars) or bars.index[-1] != L or L > today:
             L = None   # inconsistent: fall back
+        elif L.dayofweek >= 5:
+            L = fx_prev(L, stamps)            # the FX day the weekend follows (Friday; Thursday when Friday is 25 Dec or 1 Jan)
+            wk = bars[bars.index > L].iloc[0]
         else:
             px = float(quote[0])
     if L is not None:
@@ -226,17 +237,20 @@ def fx_series(sid: str, bars: pd.DataFrame, now: pd.Timestamp, kept: pd.DataFram
     live = b.iloc[-1] if len(b) and b.index[-1] == wd else None
     done = b.iloc[:-1] if live is not None else b
     old, new = done.c[done.index <= brk], done.c[done.index > brk].copy()
-    stamps = set(bars.index)
     new.index = pd.DatetimeIndex([fx_prev(d, stamps) for d in new.index])
     s = pd.concat([new[new.index > brk], old]).sort_index()   # the seam: the break day keeps its own bar
     s = s[~s.index.duplicated(keep="first")]
     meta, keep = {"fx_break": brk.strftime("%Y-%m-%d")}, None
-    if live is not None:
-        prev = fx_prev(wd, stamps)
-        if prev not in s.index and pd.notna(live.o) and live.o > 0:
-            s.loc[prev] = live.o
-        c = float(live.c) if pd.notna(live.c) else None   # the bar's close, unless the quote differs by more than Yahoo's rounding
-        v = px if px is not None and (c is None or abs(px / c - 1) > FX_QUOTE_TOL) else c   # (the bar collapsed after its day)
+    if live is not None or wk is not None:
+        if live is not None:
+            prev = fx_prev(wd, stamps)
+            if prev not in s.index and pd.notna(live.o) and live.o > 0:
+                s.loc[prev] = live.o
+        if wk is not None:   # read on a weekend: the weekend bar's open (its close if it has none)
+            v = next((float(x) for x in (wk.o, wk.c) if pd.notna(x) and x > 0), None)
+        else:
+            c = float(live.c) if pd.notna(live.c) else None   # the bar's close, unless the quote differs by more than Yahoo's rounding
+            v = px if px is not None and (c is None or abs(px / c - 1) > FX_QUOTE_TOL) else c   # (the bar collapsed after its day)
         if v is not None:
             s.loc[wd] = v
             meta["fx_live"] = wd.strftime("%Y-%m-%d")   # provisional until it is kept

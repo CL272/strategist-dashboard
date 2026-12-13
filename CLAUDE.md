@@ -210,12 +210,18 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   the calendar: on a weekend it is Friday. Its value is the live bar's close, or the quote's price when the two differ by more than
   Yahoo's rounding (0.02%: the bar was collapsed after its day). That value is kept for good in `archive/fx_close.csv` once it is
   final (London's date is past it, or a read at or after 22:00 UTC that day), unless it is more than 10% from the day before; a
-  kept close is never overwritten. Without a usable quote the old rule applies and nothing is kept. **Scheduled runs are rare**:
+  kept close is never overwritten. **Weekend bars** (found on the first weekend check, 13 Dec 2026): for about ten of the fifteen
+  pairs (AUD, SGD, CNY, KRW, INR, HKD, IDR, PHP, the ringgit, at times GBP) Yahoo goes on quoting on Saturday and Sunday, in a bar
+  stamped with that weekend day that is gone again by Monday, while the bar stamped Friday has collapsed to its open, Thursday's
+  close; read as before, those pairs showed Thursday's close as Friday's all weekend (AUD/USD 0.5% off) and nothing was kept. So
+  with the last quote and the last bar on the same weekend day, the FX day before it takes the **open of the earliest weekend
+  bar** (equal to Friday's last hourly price for AUD, SGD, GBP and HKD, within about 0.1% for the Asian pairs), final and kept.
+  Without a usable quote the old rule applies and nothing is kept. **Scheduled runs are rare**:
   GitHub fires the workflow's cron 2 to 4 times a day at irregular times (gaps of about 8 hours, up to 26), so a weekend run is
   what keeps Friday's close; Data health shows `FX_KEPT` from the Monday when a week's last FX day (from Fri 11 Dec 2026 on) has no kept close for a pair.
   **Run `python3 tools/fx-check.py` after any change to how currencies are read** (each pair against the reference rate
   of the same day, the day before and the day after; no value on 25 Dec or 1 Jan from 2025; 16 pass; `--file` checks a published
-  `yahoo.json`), and `python3 tools/fx-days-check.py` after any change to `fx_series` (twelve synthetic cases, no network). **USD/MYR is Bank
+  `yahoo.json`), and `python3 tools/fx-days-check.py` after any change to `fx_series` (twenty synthetic cases, no network). **USD/MYR is Bank
   Negara's 5pm interbank middle rate** (`pipeline/bnm_fx.py`): the history from 3 Jan 2005 is `archive/usdmyr_bnm.csv` (read once;
   each run reads the previous and current month and appends new dates), the Kuala Lumpur close the local press reports, and the
   one ringgit rate for every conversion and cross on the page. Yahoo's quote is kept as `USDMYR_YH` (marked `aux`: never listed as

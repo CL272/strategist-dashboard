@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Design plan 13 follow-up (10 Dec 2026): which day each currency value lands on, on synthetic bars and quotes (no network).
+"""Design plan 13 follow-up (10 and 13 Dec 2026): which day each currency value lands on, on synthetic bars and quotes (no network).
 
 Run after any change to fx_series in pipeline/fetch.py:
     python3 tools/fx-days-check.py
@@ -114,5 +114,33 @@ run("(ix) weekday read at 22:30 UTC keeps the day's close",
 run("(x) a quote timed hours earlier the same day is still today's",
     bars(H + [("2026-12-10", 1.10, 1.103)]), "2026-12-10 11:37", q(1.103, "2026-12-10 02:02"),
     {"2026-12-09": 1.10, "2026-12-10": 1.103}, live="2026-12-10")
+# ---- weekend bars (found on Sun 13 Dec 2026): for about ten pairs Yahoo quotes through the weekend in a bar stamped Saturday or
+# Sunday; its open is Friday's last price, while the bar stamped Friday has collapsed to its open (Thursday's close)
+C = W + [("2026-12-11", 1.11, 1.11)]
+run("(xi) Sunday read, a bar stamped Sunday: Friday is its open, kept; Thursday the Friday bar's open",
+    bars(C + [("2026-12-13", 1.12, 1.121)]), "2026-12-13 09:00", q(1.121, "2026-12-13 03:30"),
+    {"2026-12-09": 1.10, "2026-12-10": 1.11, "2026-12-11": 1.12}, keep=("2026-12-11", 1.12), absent=["2026-12-12", "2026-12-13"], live="")
+run("(xii) Saturday read, a bar stamped Saturday, Friday's bar not yet collapsed: Thursday is still its open",
+    bars(W + [("2026-12-11", 1.11, 1.119), ("2026-12-12", 1.12, 1.12)]), "2026-12-12 07:00", q(1.12, "2026-12-12 03:30"),
+    {"2026-12-10": 1.11, "2026-12-11": 1.12}, keep=("2026-12-11", 1.12), absent=["2026-12-12"], live="")
+run("(xiii) bars stamped Saturday and Sunday: the earlier one's open is Friday's",
+    bars(C + [("2026-12-12", 1.12, 1.1205), ("2026-12-13", 1.1207, 1.121)]), "2026-12-13 09:00", q(1.121, "2026-12-13 08:59"),
+    {"2026-12-10": 1.11, "2026-12-11": 1.12}, keep=("2026-12-11", 1.12), absent=["2026-12-12", "2026-12-13"], live="")
+run("(xiv) Sat 26 Dec 2026 with a bar stamped Saturday and none on Fri 25 Dec: its open is Thu 24 Dec's",
+    bars([("2026-12-22", 1.20, 1.20), ("2026-12-23", 1.21, 1.21), ("2026-12-24", 1.22, 1.22), ("2026-12-26", 1.225, 1.2255)]), "2026-12-26 10:00",
+    q(1.2255, "2026-12-26 03:30"), {"2026-12-22": 1.21, "2026-12-23": 1.22, "2026-12-24": 1.225}, keep=("2026-12-24", 1.225),
+    absent=["2026-12-25", "2026-12-26"], live="")
+run("(xv) a weekend bar 17% from Thursday's close is shown, never kept",
+    bars(C + [("2026-12-13", 1.30, 1.30)]), "2026-12-13 09:00", q(1.30, "2026-12-13 03:30"),
+    {"2026-12-10": 1.11, "2026-12-11": 1.30}, live="2026-12-11")
+run("(xvi) a bar stamped Sunday but the quote timed Friday (inconsistent): Friday's own bar, nothing kept",
+    bars(C + [("2026-12-13", 1.12, 1.121)]), "2026-12-13 09:00", q(1.121, "2026-12-11 21:59"),
+    {"2026-12-10": 1.11, "2026-12-11": 1.11}, absent=["2026-12-13"], live="2026-12-11")
+run("(xvii) a Friday already kept is not replaced by the weekend bar",
+    bars(C + [("2026-12-13", 1.123, 1.123)]), "2026-12-13 09:00", q(1.123, "2026-12-13 03:30"),
+    {"2026-12-10": 1.11, "2026-12-11": 1.12}, kept=K, absent=["2026-12-13"], live="")
+run("(xviii) a weekend bar with no open: its close",
+    bars(C + [("2026-12-13", float("nan"), 1.121)]), "2026-12-13 09:00", q(1.121, "2026-12-13 03:30"),
+    {"2026-12-11": 1.121}, keep=("2026-12-11", 1.121), live="")
 print(f"fx-days-check: {n - len(bad)} of {n} cases pass")
 sys.exit(1 if bad else 0)
