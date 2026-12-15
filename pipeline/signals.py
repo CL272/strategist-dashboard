@@ -51,6 +51,7 @@ LAG2 = ("TIC_", "QUITS", "JOLTS", "LD_CLI_DIFF", "LD_GC", "LD_RNM6", "LD_RBM6", 
         "AU_TRIM_YOY", "AU_LOANS", "AU_HOUSE_PX", "AU_WPI_YOY")   # Australian quarterly data: published about 4 to 8 weeks after the quarter
 LAG1 = ("FINRA_", "CARTS", "UMS_", "UMC_", "UME_", "CNP_", "CNR_", "PERMIT1", "HSN1F", "MSACSR", "TEMPHELPS", "AWOTMAN", "FT_EMP", "RES_JOBS", "LD_BASKET", "ZORI_US", "GSCPI", "WAGE_ATL", "LD_ASIA_PULSE",
         "IMPORT_PX", "PPI_FD", "CPI_SHELTER", "CPI_GOODS", "STICKY_CPI", "AU_UNEMP", "AU_HSI", "AU_CPI_M",
+        "PPI_FG", "PPI_INT", "CPI_SVC",   # Design plan 15 (PPI_FD covers PPI_FD_CORE, PPI_FG covers PPI_FG_CORE)
         "JP_MEM")   # Design plan 8: the Bank of Japan's memory-chip price indices, published the month after
 
 

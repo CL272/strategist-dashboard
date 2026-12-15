@@ -384,6 +384,12 @@ FRED = [
     ("TRIM_PCE",    "PCETRIM12M159SFRBDAL", "Trimmed-mean PCE (yoy)", "Macro · Inflation", "level", "%", "1978-01-01"),
     ("IMPORT_PX",   "IR",          "Import prices",               "Macro · Inflation", "level", "idx", "1985-01-01"),
     ("PPI_FD",      "PPIFIS",      "Producer prices, final demand", "Macro · Inflation", "level", "idx", "2009-01-01"),
+    # Design plan 15, Part C: producer and consumer prices (card inf_ppi, US → Inflation pipeline; two Leading board rows)
+    ("PPI_FG",      "WPSFD49207",  "Producer prices, finished goods", "Macro · Inflation", "level", "idx", MACRO_START),
+    ("PPI_FG_CORE", "WPSFD4131",   "Producer prices, finished goods less foods and energy", "Macro · Inflation", "level", "idx", "1974-01-01"),
+    ("PPI_INT",     "WPSID61",     "Producer prices, processed goods for intermediate demand", "Macro · Inflation", "level", "idx", MACRO_START),
+    ("PPI_FD_CORE", "PPIFES",      "Producer prices, final demand less foods and energy", "Macro · Inflation", "level", "idx", "2010-01-01"),
+    ("CPI_SVC",     "CUSR0000SAS", "CPI services",                "Macro · Inflation", "level", "idx", MACRO_START),
     ("CPI_SHELTER", "CUSR0000SAH1", "CPI shelter",                "Macro · Inflation", "level", "idx", MACRO_START),
     ("CPI_GOODS",   "CUSR0000SACL1E", "CPI core goods",           "Macro · Inflation", "level", "idx", MACRO_START),
     # Inflation by component (US → Inflation, card infl_parts, Dec 2026). CPI month-on-month is read from the seasonally adjusted

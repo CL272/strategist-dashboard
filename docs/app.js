@@ -4591,12 +4591,20 @@ function renderSignRules(c) {
 }
 // ------------------------------------------------------------------ UNCERTAINTY and OIL CURVE (WP29)
 let OILC_META = null;
+// Design plan 15, Part B: from `record_from` each day is the front contract of that day against the one twelve months later, written
+// once; before it the line is the price history of the two contracts that were front on that date (the earlier fronts have expired)
+function oilRecordNote(m) {
+  const d = k => m[k] && m[k].record_from ? nice(Date.parse(m[k].record_from)) : null, b = d('BRENT'), w = d('WTI');
+  if (!b && !w) return `History is the current contract pair (${m.BRENT ? m.BRENT.front + ' vs ' + m.BRENT.far : '–'}).`;
+  const since = b && w ? (b === w ? b : `${b} (Brent) and ${w} (WTI)`) : b || w;
+  return `From ${since} each day is the front contract of that day against the one 12 months later, kept as first recorded. Before that the line is the price history of the two contracts that were front on that date, not the front month of each earlier day.`;
+}
 function renderOilCurve(c) {
   const ids = [['OIL_BRENT_SPREAD', 'Brent: front month − 12 months later'], ['OIL_WTI_SPREAD', 'WTI: front month − 12 months later']].filter(([id]) => has(id));
   if (!ids.length) return setEmpty(c, 'The oil curve arrives with the next data refresh.');
   drawLines(c, ids.map(([id, n]) => ({ name: n, data: pts(S[id], state.from, state.to) })), { fmt: v => '$' + fmtNum(v, 2), axisFmt: v => '$' + fmtNum(v, 0), zero: true, endLabels: false });
   const m = OILC_META && OILC_META.contracts || {}, b = has('OIL_BRENT_SPREAD') ? asOf(S.OIL_BRENT_SPREAD, state.latest) : null, bp = has('OIL_BRENT_SPREAD_PCT') ? asOf(S.OIL_BRENT_SPREAD_PCT, state.latest) : null;
-  setNote(c, `${b ? `Brent’s front contract is $${fmtNum(Math.abs(b.v), 2)} a barrel ${b.v >= 0 ? 'above' : 'below'} the contract 12 months later${bp ? ` (${pctF1(bp.v)})` : ''}: ${b.v > 0 ? 'backwardation, a tight market where barrels are wanted now' : 'contango, ample supply'}. ` : ''}Above zero = backwardation (tight), below = contango (oversupplied). History is the current contract pair (${m.BRENT ? m.BRENT.front + ' vs ' + m.BRENT.far : '–'}); from now on the archive keeps a rolling front-vs-12-month record.`);
+  setNote(c, `${b ? `Brent’s front contract is $${fmtNum(Math.abs(b.v), 2)} a barrel ${b.v >= 0 ? 'above' : 'below'} the contract 12 months later${bp ? ` (${pctF1(bp.v)})` : ''}: ${b.v > 0 ? 'backwardation, a tight market where barrels are wanted now' : 'contango, ample supply'}. ` : ''}Above zero = backwardation (tight), below = contango (oversupplied). ${oilRecordNote(m)}`);
   setSource(c, 'Yahoo Finance (NYMEX contracts); calculated');
 }
 function renderUncUs(c) {
@@ -5515,12 +5523,22 @@ const llMode = id => S[id].kind === 'price' ? 'yoy' : S[id].kind === 'yield' ? '
 // monthly figures are first replaced by their trailing 3-month average (this month and the two before; all three needed),
 // then the rest of the mode applies. For series published to one decimal, whose single months are mostly rounding.
 function llBase(mode) { return String(mode).replace(/^ma3:/, ''); }
-function llSeries(id, mode) {   // Map(month start -> value), gaps of up to 3 months carried forward (quarterly data)
+// Design plan 15, C0: a missing month is carried forward (for at most 3 months) only inside a stretch that is not monthly, i.e.
+// when the two readings before it are two months or more apart (quarterly data; for a series' first reading, the gap to the
+// next one). In a monthly stretch a month never published stays empty (US CPI, October 2025), so no test or chart invents it.
+function llSeries(id, mode) {   // Map(month start -> value)
   const key = id + '|' + mode; if (llCache.has(key)) return llCache.get(key);
   const sm = /^ma3:/.test(mode); mode = llBase(mode);
   const me = monthEnds(S[id]), ks = [...me.keys()].sort((a, b) => a - b);
   let raw = new Map();
-  if (ks.length) { let last = null, gap = 9; for (let t = ks[0]; t <= ks[ks.length - 1]; t = addMonths(t, 1)) { if (me.has(t)) { last = me.get(t); gap = 0; } else gap++; if (last != null && gap <= 3) raw.set(t, last); } }
+  if (ks.length) {
+    const mdiff = (a, b) => { const x = new Date(a), y = new Date(b); return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + y.getUTCMonth() - x.getUTCMonth(); };
+    let last = null, i = -1, gap = 9, fill = false;
+    for (let t = ks[0]; t <= ks[ks.length - 1]; t = addMonths(t, 1)) {
+      if (me.has(t)) { last = me.get(t); i++; gap = 0; raw.set(t, last); fill = (i > 0 ? mdiff(ks[i - 1], ks[i]) : i + 1 < ks.length ? mdiff(ks[i], ks[i + 1]) : 1) >= 2; }
+      else { gap++; if (last != null && gap <= 3 && fill) raw.set(t, last); }
+    }
+  }
   if (sm) { const r3 = new Map(); for (const [t, v] of raw) { const a = raw.get(addMonths(t, -1)), b = raw.get(addMonths(t, -2)); if (a != null && b != null) r3.set(t, (v + a + b) / 3); } raw = r3; }
   let out = raw;
   if (mode !== 'level') { const lag = mode === 'chg6' ? 6 : 12; out = new Map(); for (const [t, v] of raw) { const p = raw.get(addMonths(t, -lag)); if (p != null && (mode !== 'yoy' || p !== 0)) out.set(t, mode === 'yoy' ? (v / p - 1) * 100 : v - p); } }

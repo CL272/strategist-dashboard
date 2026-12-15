@@ -2,6 +2,15 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Design plan 15** (`DESIGN_PLAN_15.md`, written by Fable on 15 Dec 2026 from the owner's two answers and one request of that
+day, researched first; built the same day by two Opus sub-agents side by side, each reviewed by Fable before its push). **Part A**:
+a firm record of which futures contract each completed day belongs to, and a change of contract only once it is confirmed on a
+second day (Yahoo undid its weekend change of 13 Dec on the Monday). **Part B**: the oil curve history is written once per
+completed day and never rewritten. **Part C**: "Producer vs consumer prices" on US → Economy → Inflation pipeline, with the lead
+measured live (headline to headline none; finished goods lead core CPI and CPI services by about seven months, intermediate
+goods lead core finished goods by six), two Leading board rows, and a month never published left empty in every lead test. Its
+rules are in "Commodity futures", "Leading indicators" and "Producer vs consumer prices" in the list below.
+
 **Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **approved with the defaults on 12 Dec 2026; Steps 0
 and 1 built that day by Opus and reviewed by Fable (the model, and the sub-tab with its three calculated cards); stopped there
 for the owner to check the figures against a term sheet; Steps 2 to 5 to come, see its "As built"**; mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
@@ -23,8 +32,8 @@ Yahoo's timed last quote by any later run (a weekend run keeps Friday's), and 25
 last "As built" entry): the brief for the week to 11 Dec was written unattended and stands with one clause removed; only six of
 fifteen Friday closes had been kept, because Yahoo quotes most pairs through the weekend in a bar stamped Saturday or Sunday:
 fixed the same day (see "Currencies"); Yahoo moved Brent, copper and silver to March over the weekend and rewrote Friday's bar
-(see "Commodity futures"). **Two questions are with the owner** (a completed day keeping the contract first seen; the oil curve
-archive overwriting two years at each change of contract). **Still to do, by Fable**: the review of the brief written on 20 Dec
+(see "Commodity futures"). The two questions asked then (a completed day keeping the contract first seen; the oil curve
+archive overwriting two years at each change of contract) were answered "yes to both" on 15 Dec and built as Design plan 15. **Still to do, by Fable**: the review of the brief written on 20 Dec
 2026 (the week to 18 Dec), set for that Sunday at 17:00 Malaysia time, and after it the review of the first four briefs.
 
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
@@ -203,10 +212,21 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   finder. Data health: `ID_FRONT` (no contract matched for three completed days) and `ID_CLOSES` (closes not archived). **Run
   `python3 tools/roll-check.py` after any change to how futures are read** (each row's contract by day, each change recorded; 6
   clean; `--file` checks a published `yahoo.json`); the design check fails on a missing or extra roll tag. Signals read the
-  quoted series and did not move. **Yahoo can re-point a completed day** (seen on the first real change, 13 Dec 2026): on
-  Saturday its symbols still closed Friday 11 Dec on the old contracts; by Sunday morning Brent, copper and silver were on March
-  and Friday's bar had been rewritten to the new contract, so the change is recorded on the Friday and that week's like-for-like
-  figure moved once, from the old contract to the new (Brent −7.5% to −6.5%). Recorded weeks are stable from then on.
+  quoted series and did not move. **The record of each day's contract** (Design plan 15, Part A, 15 Dec 2026): Yahoo's symbols
+  flip to the next contract outside trading hours and come back (Brent, copper and silver read March for Fri 11 Dec on Sunday 13
+  Dec and the old contracts again on Monday; during the day they flip too), so a match alone is not a change. `futures.py` writes
+  each completed day once into `archive/futures_days.csv` (row, date, contract, that contract's close) and a recorded day keeps
+  its contract for good. A new day matched to another contract is a change only when the next completed day is matched to it
+  too: the change then takes effect on that second day and the first stays on the old contract at its own close; matched the
+  other way and back, nothing happened; the latest such day waits, shown on the old contract (`pending` on the row). Only when
+  the old contract has no price for the day is the change taken at once. A recorded day that Yahoo re-points later shows the
+  recorded contract's own close (`repointed`). Changes (`rolls`) are derived from the record; the front is the last recorded
+  day's contract. **Run `python3 tools/roll-days-check.py` after any change to `futures.py`** (14 synthetic cases, no network,
+  with the weekend of 12 to 14 Dec replayed). **The oil curve** (Part B): `oilcurve.py` adds each completed day once, from the
+  pair of the contract recorded for that day, and never rewrites one (it used to replace two years of history whenever the
+  front flipped); today's value is published, not archived; `record_from` in `oilcurve.json` (Brent 1 Dec, WTI 23 Nov 2026) is
+  the date from which each day is as recorded, and the card's note says that the line before it is the price history of the
+  two contracts that were front on that date.
 - **Currencies: each value on its own day** (Design plan 13, Steps 1 and 2, 9 Dec 2026). Since about 2010 Yahoo's completed daily
   bar for a currency pair (`EURUSD=X`, `MYR=X` …) holds the price at the start of its date (USD/MYR "Friday 4 Dec" 4.1672 was
   Thursday's close). `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from each pair's break (`FX_BREAKS` in `config.py`:
@@ -373,6 +393,9 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   their cards, in `LB_ROWS` and in `LL_PAIRS`. A 6-month average is too much: it turns lead into "moves together". The tiles
   keep the published levels, and the two quits signal rules in `signals.py` stay on the published figures (changing a rule
   changes its track record).
+  **A month never published stays empty in the lead test** (Design plan 15, C0): `llSeries` carries a value forward (at most
+  three months) only inside a stretch that is not monthly (the two readings before it two months or more apart: quarterly data);
+  US CPI has no October 2025, and no year-on-year value for October 2026, in any test or lead card.
   Add publication delays for new series to `PUB_LAG` (app.js) and `lag_of` (signals.py). Tiles for app.js pages are added
   through `EXTRA_HOOKS` (renderTab calls them before `fitTiles`). Old links: hashes carry `v=3`; `SUB_PREV` maps older ones.
 - **Household saving rates** (owner's request, 20 Nov 2026) come from `pipeline/leads.py` (`savings_oecd`: OECD quarterly
@@ -425,6 +448,17 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   services, dental services, hospital services at item level, fuel oil at item level; BEA's detailed PCE categories. No stand-ins:
   "Transportation services", "Professional services (medical)" and "Hospital and related services" are their own BLS lines. "Data
   to" is the month shown (the render sets `c.lastRange` to it); the sub line names both releases and the next one from `CAL`.
+- **Producer vs consumer prices** (Design plan 15, Part C; owner's request 15 Dec 2026; `inf_ppi`, wide, second card of US →
+  Economy → Inflation pipeline, `docs/leads.js`: `PPI_PAIRS`, `renderInfPpi`): two lines, % on a year, with a "Compare" picker of six
+  pairs (PPI final demand · CPI, the default; core PPI · core CPI; finished goods · CPI; finished goods · core CPI; finished goods ·
+  CPI services; intermediate goods · core finished goods) and As measured / the lead button. Series: `PPI_FD`, `PPI_FD_CORE`
+  (PPIFES), `PPI_FG` (WPSFD49207), `PPI_FG_CORE` (WPSFD4131, from 1974), `PPI_INT` (WPSID61), `CPI_SVC` (CUSR0000SAS). **Everything
+  in the note is the dashboard's own test, live** (`ldLeadPair`, `ldLeadLabel`, and the correlation since 1990 from `llCorrAt`):
+  never type a lead or a correlation here. On 15 Dec 2026: headline PPI and CPI move in the same month (no lead, in every period
+  tried); finished goods lead core CPI and CPI services by 7 months (0.72 against 0.67 and 0.64 in the same month), intermediate
+  goods lead core finished goods by 6 (0.73 against 0.57). The consumer-less-producer inflation gap was tested against profits
+  and fails (profits lead the gap): not built. Two `LB_ROWS` lines carry the two leads onto the Leading board and the pipeline
+  table, whose summary sentence is counted from the rows (`infPipeTest`).
 - **Wages vs prices** (Design plan 11, chart 4; `us_realwage`, US → Growth & recession, wide, after "Real retail sales"): average
   hourly earnings of all private employees (`AHE` = FRED `CES0500000003`, from Mar 2006, so % on a year from Mar 2007: the card's
   `earliest`) against CPI, both % on a year (`yoyOf`), with NBER recession bands. The gap is three stacked, unlabelled series added
@@ -684,20 +718,22 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 2 it also fails on a lone half-width card (`lone`), a desktop sub-tab bar that hides tabs (`bar-hidden`),
   the Strategist View over 1,350px or the Weekly brief over 1,500px (at 1440 and 1280), and a brief that prints on more than
   one A4 page. Deliberate exceptions are listed in its `ALLOW` table (`first300` for the two pages with a group row, and since
-  Design plan 8 for Strategist View → Today, whose week sentence takes two lines on a busy week).
+  Design plan 8 for Strategist View → Today, whose week sentence takes two lines on a busy week). The height caps of the
+  Strategist View and of the two brief pages are for a one-line week sentence: when the sentence takes a second line, that line's
+  height is allowed on top (`LEAD_EXTRA`, 15 Dec 2026); the brief must still print on one A4 sheet.
   Since Design plan 3 it also fails on a menu list that scrolls more than 200px and on advice words on the Evidence board
   (since Design plan 4 also on Allocation → Portfolio, since Design plan 6 with each tab of its right-hand card open).
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (105 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (110 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its
   `ALLOW` lists the deliberate ones): run it for the pages a change touches, and in full (about 35 minutes) before a plan's
   last push. Model checks run beside them when their code changes:
   `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`; and after any change to `pipeline/`:
-  `tools/yoy-check.py`, `tools/fx-check.py`, `tools/fx-days-check.py`, `tools/roll-check.py` (fx-check and roll-check read
+  `tools/yoy-check.py`, `tools/fx-check.py`, `tools/fx-days-check.py`, `tools/roll-check.py`, `tools/roll-days-check.py` (fx-check and roll-check read
   Yahoo and the reference rates: four to fifteen minutes, so give them a long time limit or run them in the background).
 - Theme: navy + red tokens in `docs/style.css` (inspired by UOB colours; never use UOB's name or logo; the site is
   public). Chart palette was validated with the dataviz palette checker; keep series colours from the tokens.

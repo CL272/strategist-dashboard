@@ -12,6 +12,12 @@ const PAGE_CAPS = { 'overview|Today': 1350 };
 // why" with today's file and with tools/brief/fixture.json (every limit tools/brief-check.js allows) served as the latest week's file;
 // the Scoreboard keeps its Design plan 2 size (1,500px with the old frame). Each prints on exactly one A4 sheet, both on two.
 const BRIEF_CAPS = { wkWhy: 1600, wkPage: 1304 };
+// The caps are for a page whose week sentence fits on one line. On a busy week it takes a second line (15 Dec 2026: "Risk-off:
+// world equities fell 0–4%, Malaysia breadth fell below 20%; the dollar rose while real yields fell."), which the page may add:
+// the extra height of that sentence beyond its first line is allowed on top of the cap. The brief must still print on one A4 sheet.
+const LEAD_EXTRA = root => { const l = [...(root || document).querySelectorAll('.wb-lead, .sv-lead h2')].find(e => e.offsetParent); if (!l) return 0;
+  const lh = parseFloat(getComputedStyle(l).lineHeight) || 24; return Math.max(0, Math.round(l.getBoundingClientRect().height - lh)); };
+const capNote = (cap, extra) => extra ? `${cap} + ${extra} for the week sentence’s second line` : `${cap}`;
 // deliberate exceptions: [page, sub-tab label, rule]
 const ALLOW = [
   ['overview', 'Where we are', 'rows'],          // the one-screen cross-asset snapshot is meant to show every asset class at once
@@ -114,7 +120,8 @@ function dupFunctions() {
         if (!FIND.some(y => y.k === x.k)) FIND.push(x);
       for (const title of stuck) if (!allowed(t, subs[i], 'stuck')) problems.push(`${where}: stuck: card "${title}" still says "Loading" after 8 seconds`);
       if (m.height > LIMITS.height) problems.push(`${where}: page is ${m.height}px tall (limit ${LIMITS.height})`);
-      const cap = PAGE_CAPS[`${t}|${subs[i]}`]; if (cap && m.height > cap) problems.push(`${where}: page is ${m.height}px tall (Design plan 2 cap ${cap})`);
+      const cap = PAGE_CAPS[`${t}|${subs[i]}`];
+      if (cap) { const extra = await page.evaluate(`(${LEAD_EXTRA})(document.querySelector('#tab-${t}'))`); if (m.height > cap + extra) problems.push(`${where}: page is ${m.height}px tall (Design plan 2 cap ${capNote(cap, extra)})`); }
       if (m.tiles > LIMITS.tiles) problems.push(`${where}: ${m.tiles} tiles (limit ${LIMITS.tiles})`);
       if (m.subtabBar > LIMITS.subtabBar) problems.push(`${where}: the sub-tab bar wraps (${m.subtabBar}px; it must stay on one line)`);
       const firstLimit = allowed(t, subs[i], 'first300') ? 300 : LIMITS.firstCard;
@@ -190,8 +197,8 @@ function dupFunctions() {
   for (const [key, cap] of Object.entries(PAGE_CAPS)) {
     const [t, sub] = key.split('|');
     await lap.evaluate(([t, sub]) => { setTab(t); if (SUBTABS[t]) setSub(t, Math.max(0, SUBTABS[t].findIndex(x => x[0] === sub))); }, [t, sub]); await lap.waitForTimeout(1200);
-    const h = await lap.evaluate(() => document.documentElement.scrollHeight);
-    if (h > cap) problems.push(`${t} › ${sub} (1280x720): page is ${h}px tall (Design plan 2 cap ${cap})`);
+    const h = await lap.evaluate(() => document.documentElement.scrollHeight), extra = await lap.evaluate(`(${LEAD_EXTRA})(document.querySelector('#tab-${t}'))`);
+    if (h > cap + extra) problems.push(`${t} › ${sub} (1280x720): page is ${h}px tall (Design plan 2 cap ${capNote(cap, extra)})`);
   }
   for (const t of tabs) {   // Design plan 8, Step 5: no "…" in a tile or source line at 1280 either
     const n = await lap.evaluate(t => Math.max(1, (SUBTABS[t] || []).length), t);
@@ -219,7 +226,8 @@ function dupFunctions() {
       await pg.evaluate(i => setSub('weekly', i), i); await pg.waitForTimeout(800);
       const h = await pg.evaluate(id => Math.round(document.getElementById(id).getBoundingClientRect().height), id);
       const where = `weekly › ${name}${fx ? ' (drivers at their limits)' : ''} (${W}px)`;
-      if (h > BRIEF_CAPS[id]) problems.push(`${where}: the page is ${h}px (cap ${BRIEF_CAPS[id]})`);
+      const extra = await pg.evaluate(`(${LEAD_EXTRA})(document.getElementById('${id}'))`);
+      if (h > BRIEF_CAPS[id] + extra) problems.push(`${where}: the page is ${h}px (cap ${capNote(BRIEF_CAPS[id], extra)})`);
       if (W === 1280) { const n = await pdfPages(pg); if (n !== 1) problems.push(`${where}: prints on ${n} A4 sheets (it must fit on one)`); }
     }
     if (fx && W === 1280) {

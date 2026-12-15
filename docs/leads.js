@@ -69,8 +69,10 @@ const LB_ROWS = [
   { id: 'WTI_LONG', mode: 'yoy', name: 'Oil (WTI)', group: 'Inflation', stage: 'Early', lead: CPIY, claim: '1–3 m', home: ['markets', 'Commodities'] },
   { id: 'GSCPI', mode: 'level', name: 'Supply-chain pressure (NY Fed)', group: 'Inflation', stage: 'Early', lead: GOODS, claim: '3–6 m into goods prices', home: ['us', 'Inflation pipeline'] },
   { id: 'PHILLY_PP', mode: 'level', name: 'Factory prices paid (Philadelphia Fed)', group: 'Inflation', stage: 'Early', lead: CPIY, claim: '3–6 m', home: ['us', 'Inflation pipeline'] },
+  { id: 'PPI_INT', mode: 'yoy', name: 'Intermediate goods prices', group: 'Inflation', stage: 'Early', lead: ['PPI_FG_CORE', 'yoy', 'core finished goods prices', true], claim: 'costs pass down the production chain', home: ['us', 'Inflation pipeline'] },   // Design plan 15
   { id: 'IMPORT_PX', mode: 'yoy', name: 'Import prices', group: 'Inflation', stage: 'Middle', lead: GOODS, claim: '3 m', home: ['us', 'Inflation pipeline'] },
-  { id: 'PPI_FD', mode: 'yoy', name: 'Producer prices', group: 'Inflation', stage: 'Middle', lead: CPIY, claim: '1–3 m', home: ['us', 'Inflation pipeline'] },
+  { id: 'PPI_FD', mode: 'yoy', name: 'Producer prices, final demand', group: 'Inflation', stage: 'Middle', lead: CPIY, claim: '1–3 m', home: ['us', 'Inflation pipeline'] },
+  { id: 'PPI_FG', mode: 'yoy', name: 'Finished goods prices', group: 'Inflation', stage: 'Middle', lead: ['CPI_SVC', 'yoy', 'CPI services', true], claim: 'goods costs reach services later', home: ['us', 'Inflation pipeline'] },   // Design plan 15
   { id: 'ZORI_US', mode: 'yoy', name: 'Asking rents (Zillow)', group: 'Inflation', stage: 'Middle', lead: ['CPI_SHELTER', 'yoy', 'CPI shelter', true], claim: 'about 12 m (SF Fed)', home: ['us', 'Inflation pipeline'] },
   { id: 'WAGE_ATL', mode: 'level', name: 'Wage growth (Atlanta Fed)', group: 'Inflation', stage: 'Late', lead: ['STICKY_CPI', 'level', 'sticky CPI', true], claim: 'wages feed services prices', home: ['us', 'Labour leads'] },
   { id: 'ULC', mode: 'yoy', name: 'Unit labour costs', group: 'Inflation', stage: 'Late', lead: ['CORE_CPI', 'yoy', 'core CPI', true], claim: '2–4 quarters', home: ['us', 'Inflation pipeline'] },
@@ -349,6 +351,20 @@ function labTiles(box, tile) {
 // ------------------------------------------------------------------ WP55. Inflation pipeline (US → Inflation)
 const INF_LATE = [['STICKY_CPI', 'level', 'Sticky-price core CPI'], ['MEDIAN_CPI', 'avg12', 'Median CPI (12-month average)'], ['TRIM_PCE', 'level', 'Trimmed-mean PCE'], ['FWD5Y5Y', 'level', 'Market 5y5y inflation expectations']];
 function ldAvg12(id) { const m = monthlyOf(id, 'level'), t = [], v = []; for (let i = 11; i < m.v.length; i++) { t.push(m.t[i]); v.push(m.v.slice(i - 11, i + 1).reduce((a, b) => a + b, 0) / 12); } return { t, v }; }
+// Design plan 15, C3: the test's result for the stages, counted from the rows (it used to be typed: "only factory prices paid lead CPI")
+function infPipeTest(rows) {
+  const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const lc = s => s.charAt(0).toLowerCase() + s.slice(1), nm = x => `${lc(x.row.name)} before ${x.row.lead[2]}`, nm1 = x => `${lc(x.row.name)} (against ${x.row.lead[2]})`;
+  const ok = rows.filter(x => x.r.tested), thin = rows.filter(x => !x.r.tested && x.r.st && x.r.st.thin), short = rows.filter(x => !x.r.st || x.r.st.missing || x.r.st.short);
+  const tog = rows.filter(x => !x.r.tested && !thin.includes(x) && !short.includes(x) && x.r.st.verdict === 'Moves together'), rest = rows.length - ok.length - thin.length - short.length - tog.length;
+  const parts = [];
+  if (tog.length) parts.push(`${tog.length} move${tog.length === 1 ? 's' : ''} in the same month as the price ${tog.length === 1 ? 'it feeds' : 'they feed'}`);
+  if (thin.length) parts.push(`${and(thin.map(nm1))} ${thin.length === 1 ? 'looks' : 'look'} strong but on too short a history to count`);
+  if (short.length) parts.push(`${short.length} ${short.length === 1 ? 'has' : 'have'} too little history to test`);
+  if (rest) parts.push(`${rest} ${rest === 1 ? 'shows' : 'show'} a weak link or ${rest === 1 ? 'follows' : 'follow'} rather than ${rest === 1 ? 'leads' : 'lead'}`);
+  return `On the dashboard’s test ${ok.length ? `${ok.length} of the ${rows.length} stages lead the price they feed: ${and(ok.map(nm))}` : `none of the ${rows.length} stages leads the price it feeds`}`
+    + (parts.length ? `; of the rest, ${and(parts)}.` : '.');
+}
 function renderInfPipe(c) {
   if (ldWait(c)) return;
   const b = htmlBody(c), heads = ['Stage', 'Latest', '3M', 'Pct (10Y)', 'Feeds into', 'Measured lead', 'Read'], tb = el('tbody'), csv = [heads];
@@ -375,8 +391,51 @@ function renderInfPipe(c) {
   c.csv = csv;
   const front = rows.filter(x => x.row.stage === 'Early'), up = front.filter(x => x.r.dir > 0).length, back = rows.filter(x => x.row.stage !== 'Early'), bu = back.filter(x => x.r.dir > 0).length;
   setNote(c, `The front of the pipeline is ${up > front.length / 2 ? 'warming' : up < front.length / 2 ? 'cooling' : 'mixed'} (${up} of ${front.length} rising) and the back ${bu > back.length / 2 ? 'warming' : bu < back.length / 2 ? 'cooling' : 'mixed'} (${bu} of ${back.length}). `
-    + 'Price pressure usually travels from commodities and supply chains, through factory, import and producer prices and rents, to wages and the sticky part of consumer prices. On the dashboard’s test only factory prices paid lead CPI reliably; most other stages move in the same month as the price they feed, and asking rents look strong but on only ten years of history, too little to count. So this table says where pressure is building, not when CPI will turn. Grey = context.');
+    + 'Price pressure usually travels from commodities and supply chains, through factory, import and producer prices and rents, to wages and the sticky part of consumer prices. '
+    + infPipeTest(rows) + ' So this table says where pressure is building, not when CPI will turn. Grey = context.');
   setSource(c, 'FRED (EIA oil, BLS import, producer and consumer prices, Philadelphia Fed, Atlanta Fed, Cleveland Fed, Dallas Fed, BLS unit labour costs, University of Michigan); NY Fed; Zillow; calculated');
+}
+// ------------------------------------------------------------------ Design plan 15, Part C: producer vs consumer prices (US → Inflation pipeline)
+// Six pairs, all % on a year, drawn by ldLeadPair: every lead, correlation and "same month" in the note is the dashboard's own
+// test worked out live (ldBestLead, llCorrAt), never typed. [producer series, consumer series, names for the note, one plain sentence]
+const PPI_PAIRS = {
+  fd: [['PPI_FD', 'yoy', 'Producer prices, final demand, % YoY'], ['CPI', 'yoy', 'Consumer prices (CPI), % YoY'], ['PPI final demand', 'CPI'],
+    'Producer prices of everything sold to final buyers (goods, services and construction) against the prices consumers pay.'],
+  core: [['PPI_FD_CORE', 'yoy', 'Producer prices, final demand less foods and energy, % YoY'], ['CORE_CPI', 'yoy', 'Core CPI, % YoY'], ['core PPI (final demand)', 'core CPI'],
+    'Both without food and energy: producer prices for final demand against core consumer prices.'],
+  fg: [['PPI_FG', 'yoy', 'Producer prices, finished goods, % YoY'], ['CPI', 'yoy', 'Consumer prices (CPI), % YoY'], ['PPI finished goods', 'CPI'],
+    'Producer prices of finished goods, the measure with the longest history, against the prices consumers pay.'],
+  fgcore: [['PPI_FG', 'yoy', 'Producer prices, finished goods, % YoY'], ['CORE_CPI', 'yoy', 'Core CPI, % YoY'], ['PPI finished goods', 'core CPI'],
+    'Producer prices of finished goods against core consumer prices, which leave out food and energy and move more slowly.'],
+  fgsvc: [['PPI_FG', 'yoy', 'Producer prices, finished goods, % YoY'], ['CPI_SVC', 'yoy', 'CPI services, % YoY'], ['PPI finished goods', 'CPI services'],
+    'Producer prices of finished goods against the services part of consumer prices, the slowest-moving part.'],
+  int: [['PPI_INT', 'yoy', 'Producer prices, processed goods for intermediate demand, % YoY'], ['PPI_FG_CORE', 'yoy', 'Producer prices, finished goods less foods and energy, % YoY'], ['PPI intermediate goods', 'core PPI (finished goods)'],
+    'Inside producer prices: processed goods that firms buy to make other goods, against finished goods without food and energy.'],
+};
+const PPI_OPTS = [['fd', 'PPI final demand · CPI'], ['core', 'Core PPI · core CPI'], ['fg', 'Finished goods · CPI'], ['fgcore', 'Finished goods · core CPI'],
+  ['fgsvc', 'Finished goods · CPI services'], ['int', 'Intermediate goods · core finished goods']];
+state.ppiPair = 'fd'; state.ppiLead = '0';
+const ppiPair = () => PPI_PAIRS[state.ppiPair] || PPI_PAIRS.fd;
+function ppiEarliest() {   // the pair's own first month on a year (MAX starts there)
+  const [a, b] = ppiPair(); if (!has(a[0], b[0])) return state.earliest;
+  const A = monthlyOf(a[0], a[1]), B = monthlyOf(b[0], b[1]); return A.t.length && B.t.length ? Math.max(A.t[0], B.t[0]) : state.earliest;
+}
+function renderInfPpi(c) {
+  const [a, b, nm, about] = ppiPair();
+  if (!has(a[0], b[0])) return setEmpty(c, 'Waiting for data (next daily run).');
+  const st0 = ldBestLead(a[0], a[1], b[0], b[1]), A = llSeries(a[0], a[1]), B = llSeries(b[0], b[1]);
+  // the takeaway first (setNote shows the first sentence; the rest folds behind "How to read"): the test's verdict in words, live
+  const tested = st0 && !st0.missing && !st0.short, same = tested && !st0.ok && st0.verdict === 'Moves together' && Math.abs(st0.rk) - Math.abs(st0.r0) < 0.05;
+  const plain = !tested ? '' : st0.ok ? `On the dashboard’s test ${nm[0]} leads ${nm[1]}.` : same ? `On the dashboard’s test ${nm[0]} and ${nm[1]} move in the same month: no lead.`
+    : st0.thin ? `On the dashboard’s test ${nm[0]} leads ${nm[1]} on too short a history to count.` : `On the dashboard’s test ${nm[0]} does not lead ${nm[1]}: the best fit, ${st0.k} months, fails the test.`;
+  let since = '';
+  const first = x => Math.min(...x.keys()), y1990 = Date.UTC(1990, 0, 1);
+  if (st0 && st0.k && first(A) < y1990 && first(B) < y1990) {
+    const rk = llCorrAt(A, B, st0.k, y1990), r0 = llCorrAt(A, B, 0, y1990);
+    if (rk != null && r0 != null) since = `Since 1990: correlation ${corrF(rk)} at ${st0.k} months against ${corrF(r0)} in the same month.`;
+  }
+  const st = ldLeadPair(c, a, b, state.ppiLead === '1', [plain, about].filter(Boolean).join(' '), { names: nm }, since);
+  ldLeadLabel(c, st);
 }
 function renderInfCore(c) {
   const L = [];
@@ -408,10 +467,10 @@ function ldLeadPair(c, a, b, shift, intro, fm = {}, outro = '') {   // a, b = [i
   if (!has(a[0], b[0])) { setEmpty(c, 'Waiting for data.'); return null; }
   const st = ldBestLead(a[0], a[1], b[0], b[1]), k = shift && st && st.k ? st.k : 0;
   leadPair(c, a, b, k, { fmtA: fm.fmtA || llFmtF(a[1]), fmtB: fm.fmtB || llFmtF(b[1]), axisA: fm.axisA || llAxF(a[1]), axisB: fm.axisB || llAxF(b[1]), zeroA: llBase(a[1]) !== 'level', zeroB: llBase(b[1]) !== 'level' });
-  const short = s => s.replace(/,.*$/, '');
+  const short = s => s.replace(/,.*$/, '');   // fm.names = [a, b]: names for the note when the legend's names shorten badly (Design plan 15)
   const res = !st || st.missing ? '' : st.short ? 'History too short to test a lead.' : st.thin
     ? `On only ${Math.round(st.n / 12)} years of history it passes at ${st.k} months (${corrF(st.rk)} against ${corrF(st.r0)} in the same month), too little to count as a lead.`
-    : leadNote({ ...st, a: a[0] }, short(a[2]), short(b[2]));
+    : leadNote({ ...st, a: a[0] }, fm.names ? fm.names[0] : short(a[2]), fm.names ? fm.names[1] : short(b[2]));
   const weak = k && !st.ok ? `Drawn at its best-fitting shift (${k} months, correlation ${corrF(st.rk)}), which does not pass the dashboard’s lead test: context only, not a counted lead.` : '';
   setNote(c, [intro, res, weak || (k ? `The first series is drawn ${k} months later than measured, so its turns line up; the part past today hints at the months ahead.` : ''), outro].filter(Boolean).join(' '));
   setSource(c, srcOf([a[0], b[0]]));
@@ -1042,7 +1101,7 @@ Object.assign(TILE_SETS.regime, { 'Global breadth & money': ['Leading indices ri
 { const U = SUBTABS.us, i = U.findIndex(x => x[0] === 'Growth & jobs') + 1;
   U.splice(i, 0, ['Cycle sequence', ['cs_baskets', 'cs_table', 'cs_housing', 'cs_orders', 'cs_freight'], 'Economy'], ['Labour leads', ['lab_temp', 'lab_hours', 'lab_postings', 'lab_quits'], 'Economy']);
   const j = U.findIndex(x => x[0] === 'Inflation'); U[j][1].push('inf_core');
-  U.splice(j + 1, 0, ['Inflation pipeline', ['inf_pipe', 'inf_rents', 'inf_paid'], 'Economy']); }
+  U.splice(j + 1, 0, ['Inflation pipeline', ['inf_pipe', 'inf_ppi', 'inf_rents', 'inf_paid'], 'Economy']); }
 Object.assign(TILE_SETS.regime, { 'Leading board': ['Tested leads improving', 'US growth & jobs leads', 'Inflation leads rising', 'Global & Asia leads', 'Market canaries'] });
 Object.assign(TILE_SETS.us, { 'Cycle sequence': ['Leading basket', 'Cyclical basket', 'Aggregate basket', 'Single-family permits', 'Months’ supply'],
   'Labour leads': ['Overtime hours', 'Quits rate', 'Temp help jobs', 'Job postings', 'Continuing claims'] });
@@ -1070,6 +1129,10 @@ function buildLeads() {
     seg2: { key: 'labQuitLead', options: [['0', 'As measured'], ['1', 'Lead']] }, render: renderLabQuits });
   makeCard(ug, { key: 'inf_pipe', title: 'Inflation pipeline', wide: true, range: false, render: renderInfPipe });
   { const r = cards.inf_pipe.root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
+  makeCard(ug, { key: 'inf_ppi', title: 'Producer vs consumer prices', wide: true, defaultRange: 'MAX', earliest: ppiEarliest,   // Design plan 15, Part C
+    kw: ['PPI', 'producer prices', 'PPI vs CPI', 'PPI CPI', 'factory gate prices', 'wholesale prices', 'finished goods', 'intermediate goods', 'pipeline'],
+    seg: { key: 'ppiPair', select: true, label: 'Compare', prefix: 'Compare', options: PPI_OPTS }, seg2: { key: 'ppiLead', options: [['0', 'As measured'], ['1', 'Lead']] }, render: renderInfPpi });
+  cards.inf_ppi.segSel.classList.add('sel-wide');
   makeCard(ug, { key: 'inf_rents', title: 'Asking rents vs CPI shelter', defaultRange: 'MAX',
     ...leadCard('infRentLead', ['ZORI_US', 'yoy', 'Asking rents (Zillow), % YoY'], ['CPI_SHELTER', 'yoy', 'CPI shelter, % YoY'], 12, 'CPI shelter measures rents on all leases, most signed long ago, so it trails the rents asked on new leases. San Francisco Fed research puts the lag at about a year.') });
   { const o = cards.inf_rents, r0 = o.render; o.render = () => { if (!LEADS) { loadLeads().then(() => o.render()); setEmpty(o, 'Loading…'); return; } r0(); }; }

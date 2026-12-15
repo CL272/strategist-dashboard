@@ -327,6 +327,7 @@ table.rules th, table.rules td { text-align: left; white-space: normal; } table.
 .card-tools .ghost.on { background: var(--wash); color: var(--accent); font-weight: 650; box-shadow: inset 0 0 0 1px var(--accent); }
 .mini-select { font-size: 12px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); max-width: 150px; }
 .mini-label { display: inline-flex; gap: 4px; align-items: center; }
+.mini-select.sel-wide { max-width: 270px; }   /* Design plan 15: a picker whose choices are pairs of names (inf_ppi); never cut */
 .y-panel { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 6px; padding: 8px 10px; background: var(--wash); border-radius: 8px; }
 .y-panel[hidden] { display: none; }
 .y-panel .y-axis { display: inline-flex; gap: 5px; align-items: center; }
@@ -785,7 +786,7 @@ table.perf td.l:first-child { min-width: 9em; }
   .html-body, details.method .body { overflow-x: auto; }
   .card-tools, .card-tools .seg { flex-wrap: wrap; min-width: 0; max-width: 100%; }
   .card-tools .seg button { padding-left: 7px; padding-right: 7px; }
-  select, .mini-select { max-width: 100%; }
+  select, .mini-select, .mini-select.sel-wide { max-width: 100%; }
   .sig-idea { min-width: 0; overflow-wrap: anywhere; }
   .sig-ideas { grid-template-columns: minmax(0, 1fr); }
 }

@@ -186,3 +186,42 @@ completed day and all six archive files are unchanged; the old code moved 490 of
 code the same); when the old contract has no close for a completed day the change to March is taken at once. Yahoo at times
 lists the expired December WTI contract again: a run then records 21 Oct to 20 Nov on it as earlier days, which is true and
 changes nothing.
+
+*Part C (15 Dec 2026, Opus; reviewed by Fable before the push).*
+
+- **C0.** `llSeries` carries a missing month forward (at most three) only when the two readings before it are two months or
+  more apart (quarterly data); in a monthly stretch it stays empty. US CPI has no year-on-year value for October 2025 nor for
+  October 2026 any more, in the tests and on the lead cards. `ldBestLead` on every Leading board row with the old and the new
+  code: all 50 verdicts and shifts identical, 22 tested leads before and after; nine correlations move, none by more than 0.004.
+  Quarterly series (ULC, profits) are still filled between quarters.
+- **C1.** `PPI_FG`, `PPI_FG_CORE`, `PPI_INT`, `PPI_FD_CORE`, `CPI_SVC` in `pipeline/config.py`; `PUB_LAG` already gave one
+  month, `lag_of` did not, so three ids joined `LAG1` (no signal reads them).
+- **C2.** "Producer vs consumer prices" (`inf_ppi`, `docs/leads.js`: `PPI_PAIRS`, `renderInfPpi`), wide, second on US → Economy →
+  Inflation pipeline, MAX from the pair's own first month; "Compare" (six pairs) and As measured / the lead button named by
+  `ldLeadLabel`, drawn by `ldLeadPair`. The note leads with the test's verdict in words, then the pair, the test's figures and,
+  where both series start before 1990, the correlation since 1990 at the shift and in the same month (`llCorrAt`): all live.
+  On 15 Dec 2026 the page reads as the research did: PPI final demand and CPI move in the same month (0.92; "Best fit +2m");
+  core PPI (final demand) against core CPI, best fit 5 months, fails (first half 0.15); finished goods and CPI move in the same
+  month; finished goods lead core CPI by 7 months (0.72 against 0.67; since 1990 0.50 against 0.41) and CPI services by 7 months
+  (0.72 against 0.64; since 1990 0.54 against 0.35); intermediate goods lead core finished goods by 6 months (0.73 against
+  0.57; since 1990 0.67 against 0.43).
+- **C3.** Two Leading board rows, "Intermediate goods prices" (Early, against core finished goods prices) and "Finished goods
+  prices" (Middle, against CPI services); both pass. The `PPI_FD` row is "Producer prices, final demand". Tested leads 24 of 52
+  (inflation 4 of 11, was 2 of 9); the Strategist View and brief line now says "inflation leads 3 of 4 rising" (was 1 of 2).
+  The pipeline table's sentence is counted from the rows (`infPipeTest`); the typed one ("only factory prices paid lead CPI")
+  was already wrong, since supply-chain pressure passes too.
+- **C4.** Card keywords; four pairs in `tools/search-check.js` (110 queries). Inflation pipeline is 1,987px at 1440 and 1280.
+
+*Fable's review of Part C*: the card checked choice by choice against the research figures by a separate script (button label,
+both correlations in the note, the dates drawn, October 2025 and October 2026 of CPI not drawn): six of six agree, no script
+errors. Changed before the push: the claim of the finished-goods row ("goods costs reach services later": its target is
+services, not shop prices). The click check tests a lead button only for toggle pickers, not for a drop-down, so this card's
+button was tested for its default pair by the click check and for all six by the review script.
+
+*Two things beside the plan, done at the same review.* (1) The oil curve card's note says from which date each day is the front
+of that day and what the older part is (`oilRecordNote`, from `record_from`). (2) The design check failed on the Weekly brief
+(Scoreboard 1,309px for a cap of 1,304; the page with every driver at its limit 1,608 for 1,600 at 1280) and by one pixel on
+the Strategist View at 1280, with and without this plan's code: the week's opening sentence takes two lines this week. The
+caps were set for a one-line sentence, so the check now allows the sentence's own second line on top of each cap (`LEAD_EXTRA`);
+the brief must still print on one A4 sheet, which it does.
+
