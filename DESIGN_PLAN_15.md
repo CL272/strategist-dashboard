@@ -1,0 +1,148 @@
+# Design plan 15: producer and consumer prices; a firm record of futures contracts; the oil curve record
+
+**Status (15 Dec 2026): written by Fable from the owner's two answers and one request of 15 Dec; Opus builds, Fable reviews each
+part before it is pushed.** `CLAUDE.md` rules apply, above all: free public data, no filling of a month never published, every
+lead measured live and never typed, no advice.
+
+## What the owner said (15 Dec 2026)
+
+1. "Yes to both": a completed day keeps the contract it was first seen on (Part A), and the oil curve history keeps each day's
+   spread as first recorded (Part B). Both were asked on 13 Dec, in the first weekend review of Design plan 13.
+2. "Also overlay PPI and CPI data, use existing if there is already one, and see if there is any leading using PPI data and CPI
+   data. Research and find it first, Opus to execute." (Part C.)
+
+## Part C. Producer and consumer prices: what the research found
+
+**What exists.** No US chart draws producer and consumer prices together. The Inflation pipeline table (US → Economy → Inflation
+pipeline, `inf_pipe`) has one row, "Producer prices" (final demand, `PPI_FD`, from Nov 2009) against CPI, and the Leading board the
+same row; both say "context: moves in the same month". Malaysia ("Malaysia: price pressure") and Japan draw their CPI and PPI on
+one chart. The store holds `PPI_FD` (PPIFIS), `PPI_ALL` (PPIACO, from 1985) and `IMPORT_PX`.
+
+**The test.** The dashboard's own lead test (`ldBestLead`: shifts of 2 to 18 months; a lead needs a correlation of at least 0.40
+at the shift, at least 0.05 above the same month, the same sign and at least 0.25 in both halves of the history, and 12 years),
+run in the live page on series read from FRED's public files (each seen to return data on 15 Dec 2026), all % on a year.
+
+| Pair | Result | At the shift | Same month | History |
+|---|---|---|---|---|
+| PPI final demand → CPI | moves in the same month | 0.93 (2 m) | 0.92 | 16 years |
+| PPI finished goods → CPI | moves in the same month | 0.86 (2 m) | 0.87 | 67 years |
+| PPI finished goods → CPI goods | moves in the same month | 0.89 (2 m) | 0.95 | 70 years |
+| Core PPI (finished goods less foods and energy) → core CPI | moves in the same month | 0.89 (2 m) | 0.89 | 52 years |
+| Core PPI (final demand less foods and energy) → core CPI | best fit 5 m, not a lead (first half 0.15) | 0.88 | 0.81 | 15 years |
+| **PPI finished goods → core CPI** | **leads by 7 months** | 0.72 | 0.67 | 67 years |
+| **PPI finished goods → CPI services** | **leads by 7 months** | 0.72 | 0.64 | 67 years |
+| **Intermediate goods (processed) → core finished goods PPI** | **leads by 6 months** | 0.73 | 0.57 | 52 years |
+| Intermediate goods (processed) → core CPI | leads by 7 months | 0.59 | 0.51 | 67 years |
+| PPI all commodities → core CPI (from 1914 / 1957) | leads by 9 months | 0.59 | 0.49 | 69 years |
+| Import prices → CPI goods | weak link | 0.34 | 0.34 | 41 years |
+
+Read plainly:
+
+- **Headline to headline there is no lead.** Producer and consumer prices turn in the same month in every period tried (from 1948,
+  1985, 1990, 2000, 2010): both carry the same energy and food prices. The common claim "PPI leads CPI by one to three months"
+  fails the test.
+- **Producer prices do lead the slow part of consumer prices.** Finished-goods prices lead core CPI and CPI services by about
+  seven months. For services the lead passes in every start year tried up to 2000 (since 1990: 0.54 at seven months against 0.35
+  in the same month); for core CPI it is weaker in recent decades (since 1990: 0.50 against 0.41, and the 1990 start fails the
+  two-halves rule). The margin over the same month is small in the full history (0.05 to 0.08), so it is a modest lead, not a
+  timing tool.
+- **The clearest lead is inside producer prices**: intermediate goods lead core finished goods by six to seven months in every
+  period (since 1990: 0.67 against 0.43; since 2010: 0.87 against 0.61).
+- **The gap between consumer and producer inflation does not lead profits.** As a stand-in for margins it fails (0.16 to 0.22 at
+  10 to 11 months, the wrong sign in the same month); profits growth leads the gap, not the other way (−0.4 to −0.6, five to seven
+  months). Not built.
+- Other things tried: a six-month change of PPI leads the twelve-month change of CPI by five months, which is arithmetic (a short
+  window turns before a long one), not a lead: not shown. The ISM leads intermediate goods prices by six months (0.55 against
+  0.38). Japan's PPI and CPI move together (0.81 at three months against 0.78). Malaysia's PPI against core CPI reads 13 months,
+  0.80, on eight years: thin, not counted. China's PPI is not on the dashboard.
+
+**A flaw found on the way.** `llSeries` (the monthly series behind every lead test and lead card) carries a value forward over
+gaps of up to three months, meant for quarterly data. For a monthly series with one month never published (US CPI, October 2025)
+it invents that month, and the lead cards draw it. Leaving such a month empty changes no verdict or shift on the Leading board
+(22 of 50 pass before and after; one correlation moves, import prices 0.34 to 0.31 under a cruder rule), so it is fixed here.
+
+### What to build (Part C)
+
+- **C0. A month never published stays empty in the lead test.** In `llSeries` a missing month is carried forward only inside a
+  stretch that is not monthly (the two observations before it are two months or more apart: quarterly data); in a monthly stretch
+  it stays empty. Proof: the Leading board's verdict and shift for every `LB_ROWS` row, before and after (expected: identical).
+- **C1. Five FRED series** in `pipeline/config.py` (after `PPI_FD`): `PPI_FG` (WPSFD49207, finished goods), `PPI_FG_CORE`
+  (WPSFD4131, finished goods less foods and energy, from 1974), `PPI_INT` (WPSID61, processed goods for intermediate demand),
+  `PPI_FD_CORE` (PPIFES, final demand less foods and energy, from 2010), `CPI_SVC` (CUSR0000SAS, CPI services); publication lags
+  in `PUB_LAG` and `lag_of` if the defaults do not already cover them.
+- **C2. The card "Producer vs consumer prices"** (`inf_ppi`, wide, second card of US → Economy → Inflation pipeline, MAX by
+  default with the pair's own first date): two lines, % on a year, drawn with `ldLeadPair`. A "Compare" picker (`seg`, a select):
+  PPI final demand · CPI (default) / Core PPI · core CPI / Finished goods · CPI / Finished goods · core CPI / Finished goods ·
+  CPI services / Intermediate goods · core finished goods. A second toggle (`seg2`): As measured (default) · the lead button, named
+  by `ldLeadLabel` ("Lead +7m", or "Best fit +2m" when the test fails, or "No lead found"). The note: one sentence on the pair,
+  the test's result worked out live, and, where both series reach back before 1990, the correlation since 1990 at the shift and
+  in the same month, also live. No typed lead anywhere.
+- **C3. The Leading board and the pipeline table**: two rows in `LB_ROWS` (Inflation): "Intermediate goods prices" → core
+  finished goods prices (stage Early) and "Finished goods prices" → CPI services (stage Middle), both with home on Inflation
+  pipeline; the existing row is renamed "Producer prices, final demand". The pipeline card's sentence "only factory prices paid
+  lead CPI reliably" is typed: it becomes a count worked out from the rows.
+- **C4. Search and checks**: "PPI", "producer prices", "PPI vs CPI" land on the card (`SEARCH_ALIAS` or `kw`, with pairs in
+  `tools/search-check.js`); `design-check`, `search-check`, `click-check us`, `yoy-check`.
+
+## Part A. A firm record of which contract each day belongs to
+
+**What changed since the question was asked.** On Monday 14 Dec Yahoo undid its weekend change: its symbols for Brent, copper and
+silver read February, December and December again for Friday 11 Dec and for Monday (BZ=F 84.77 and 84.78, the February
+contract's closes), and the page's week to 11 Dec is back at Brent −7.5%. So the weekend's "change to March" was a false alarm,
+recorded three times in `archive/futures_rolls.csv`, and today (Tuesday, during the day) the symbols read March once more. Yahoo's
+symbol flips to the next contract outside trading hours and comes back. "First seen" alone would have been right this time (the
+first weekend run was on Saturday, before the flip) and wrong had the first run been on Sunday. The rule the owner approved is
+therefore built with one addition: a change must be confirmed.
+
+**The rule.**
+1. Each completed day is written once into `archive/futures_days.csv` (row, date, contract, that contract's close, when seen)
+   and keeps its contract for good, whatever Yahoo's symbol shows for it later.
+2. A new completed day whose match differs from the contract of the day before is **not** a change yet. If the next completed
+   day closes on the new contract too, the change is real and takes effect on that second day; the first day stays on the old
+   contract, at the old contract's own close. If the next day is back on the old contract, nothing happened. While the day is
+   the latest one it is shown on the old contract and waits. Only when the old contract has no price for the day (expired,
+   removed) is the change taken at once, as before.
+3. The row's completed values stay exactly as Yahoo quotes them, except on a day Yahoo's symbol now shows on another contract
+   than the recorded one: that day shows the recorded contract's own close.
+4. Changes of contract are derived from the record; the three false rows of 11 Dec are removed from `futures_rolls.csv`, with
+   this note, because Yahoo itself went back.
+
+**To build**: `pipeline/futures.py` (the record, the rule, `find` returning the recorded front for every caller), a one-off
+seeding of the record for the last 45 completed days from today's matches, `tools/roll-check.py` (reads the record; still "6
+clean"), a new `tools/roll-days-check.py` (synthetic cases, no network: a confirmed change, a one-day flip and back, the latest
+day waiting, a recorded day re-pointed later, an old contract with no price, re-running records nothing new), and a replay of the
+real weekend (Saturday's, Sunday's and Monday's readings in order: Friday stays on February and nothing is recorded).
+
+## Part B. The oil curve keeps each day as recorded
+
+**What was found.** `oilcurve.py` rebuilds two years of "front month minus twelve months later" from the current pair of
+contracts on every run and lets the newest values win, so the whole line moved each time the front flipped: for Brent seven
+times between 1 and 14 Dec. Since Monday the archive is back on the February 2027 pair, which is the right pair for every day
+from 1 Dec (checked against the contracts' own prices: 386 of 386 days equal; the values of 1 to 11 Dec are those first recorded
+under February). Nothing better can be restored for earlier dates: the contracts that were front then have expired and Yahoo no
+longer lists them, and no version in the repository holds them. So the repair is to stop the overwriting and to say what the
+older part is.
+
+**To build**: completed days are appended once and never overwritten (the archive wins for every date before today, New York);
+a new completed day is added with the pair of the front recorded for that day (Part A); today's value is live and not archived.
+One clean-up of the six archive files: rows from before the current pair's own history (24 Brent rows of Nov to Dec 2024, 25 WTI
+rows) come from the other pair and are removed; the one WTI day that differs from its pair's close is looked at and corrected if
+it is a live value that was frozen. `oilcurve.json` carries the date from which the record is day by day, and the card's note
+says that before it the line is the price history of the contracts that were front on that date.
+
+## Order and checks
+
+Parts A and B (pipeline only) and Part C (page and series list) are built side by side by two Opus sub-agents with separate
+files; Fable reviews each, runs the page checks once on the combined tree and pushes A and B first. After any change to
+`pipeline/`: `tools/yoy-check.py`, `tools/fx-days-check.py`, `tools/roll-check.py`, the new `tools/roll-days-check.py`; before
+the page push: `tools/design-check.js`, `tools/search-check.js`, `tools/click-check.js us markets`.
+
+## What this plan does not do
+
+- No card for the consumer-less-producer inflation gap against profits: it fails the test.
+- No change to how Malaysia's and Japan's price cards are drawn; no China PPI.
+- No rebuilding of oil curve values for dates before the record began; no estimate of what an expired contract would have shown.
+
+## As built
+
+(to be written as each part is reviewed and pushed)
