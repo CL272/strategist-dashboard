@@ -1,20 +1,39 @@
 """
-Design plan 13, Step 3: commodity futures, one contract at a time.
+Design plan 13, Step 3: commodity futures, one contract at a time; Design plan 15, Part A: a firm record of which contract
+each completed day belongs to.
 
 Yahoo's continuous symbols (BZ=F ...) follow whatever contract Yahoo calls the front, and jump on the day it moves to the
 next one (Brent -5.46% on 1 Dec 2026, natural gas +11.90% on 27 Nov 2026). For each row in FUT this module finds, on
 completed trading days only, the dated contract (BZG27.NYM ...; month codes FGHJKMNQUVXZ) whose close equals the continuous
-symbol's that day, and from that:
-- the front: the contract matched on the last completed day (if none matches that day, the last one matched, and the row
-  says since when: `front_unmatched` completed days without a match);
-- every change of contract seen between consecutive completed days, appended to archive/futures_rolls.csv when first seen
-  and never rewritten (Yahoo removes an expired contract within days, so a change not recorded then cannot be rebuilt);
+symbol's that day (`match_day`). A completed day is one dated before today in New York (tools/roll-check.py shares this
+module). A day the continuous symbol has but no listed contract has (an expired contract, removed) matches nothing. IRONORE
+(TIO=F) has no dated contracts on Yahoo.
+
+The record (archive/futures_days.csv: id, date, contract, close, seen_utc). Yahoo also flips its continuous symbols to the
+next contract outside trading hours and comes back (Brent, copper and silver read March for Fri 11 Dec 2026 on Sunday 13
+Dec and February, December, December again on Monday), so a match alone is not a change of contract. The rule:
+- A completed day already in the record keeps its contract for good, whatever Yahoo's symbol shows for it later.
+- A new completed day d, with p the contract of the last recorded day before it and m the contract matched for d:
+  - nothing recorded before d, or m is p: d is recorded on m;
+  - nothing matches d: nothing is recorded (the row says since when nothing has matched: `front_unmatched`);
+  - m is another contract and p has no close on d (expired, removed): the change is taken at once, d is recorded on m;
+  - m is another contract and p has a close on d: not a change yet. If the next completed day is matched to m too, the
+    change is real and takes effect on that second day: d is recorded on p (at p's own close) and the next day on m. If
+    the next day is matched to anything else, d is recorded on p and the next day is judged by this same rule against p.
+    If d is the latest completed day it waits: nothing is written for it, it is shown on p at p's close, and the front
+    stays p (`pending` on the row: the date and the contract it may change to).
+- The row's completed values stay exactly as Yahoo quotes them, except a day whose recorded (or waiting) contract no
+  longer matches Yahoo's symbol for that day: that day shows the recorded contract's own close (Yahoo's dated series when
+  it still has the day, else the record). Such days are listed on the row as `repointed`.
+- The front is the contract of the last recorded day (p while a day waits): the live point, the companion series, the kept
+  closes, the earlier fronts and pipeline/oilcurve.py all read it.
+- Changes of contract are derived from the record, each dated on the first day recorded on the new contract, and appended to
+  archive/futures_rolls.csv when first seen (never rewritten: Yahoo removes an expired contract within days, so a change not
+  recorded then cannot be rebuilt). Every day is appended once by (row, date); nothing is ever rewritten.
+From that, for each row:
 - the companion series (`BRENT_C` ...): the front contract's own daily closes (about two years), for like-for-like changes;
 - the row's live point (a bar dated today, New York): the front contract's own quote, so the level no longer flips between
-  contracts during a day. Completed values of the row are never changed.
-Stateless: the front is what the data show day by day (a move back would be recorded like any other change). A completed
-day is one dated before today in New York (tools/roll-check.py shares this module). A day the continuous symbol has but no
-listed contract has (an expired contract, removed) matches nothing. IRONORE (TIO=F) has no dated contracts on Yahoo.
+  contracts during a day.
 """
 from __future__ import annotations
 
@@ -41,6 +60,8 @@ AHEAD = 7         # candidates: the day's own month and the seven after
 WINDOW = 45       # completed days matched on each run
 UA = {"User-Agent": "Mozilla/5.0 (strategist-dashboard data pipeline)"}
 COLS = ["id", "date", "from", "to", "from_close", "to_close", "gap_pct", "seen_utc"]
+DAYS = ROOT / "archive" / "futures_days.csv"   # Design plan 15, Part A: each completed day's contract, written once
+DCOLS = ["id", "date", "contract", "close", "seen_utc"]
 
 
 def closes(sym: str, rng: str = "2y") -> pd.Series | None:
@@ -101,33 +122,126 @@ def match_day(d: pd.Timestamp, close: float, con: dict[str, pd.Series], root: st
     return None
 
 
-def find(root: str, ex: str, cont: pd.Series, now: pd.Timestamp | None = None, days: int = WINDOW, con: dict | None = None) -> dict:
-    """Match the continuous symbol's completed days: the front, the changes of contract, and the contracts read."""
+def rid_of(root: str) -> str | None:
+    return next((k for k, (r, _) in FUT.items() if r == root), None)
+
+
+def load_days() -> pd.DataFrame:
+    if DAYS.exists():
+        return pd.read_csv(DAYS, dtype={"id": str, "date": str, "contract": str, "seen_utc": str}, keep_default_na=False,
+                           float_precision="round_trip")   # a value written stays the same to the last digit
+    return pd.DataFrame(columns=DCOLS)
+
+
+def recorded(rid: str, k: pd.DataFrame | None = None) -> dict[pd.Timestamp, tuple[str, float]]:
+    """The row's recorded days: {date: (contract, that contract's close)}."""
+    k = load_days() if k is None else k
+    k = k[k.id == rid]
+    return {pd.Timestamp(d): (c, float(v)) for d, c, v in zip(k.date, k.contract, k.close)}
+
+
+def _has(con: dict, c: str | None, d: pd.Timestamp) -> bool:
+    s = con.get(c) if c else None
+    return s is not None and d in s.index and pd.notna(s[d])
+
+
+def judge(done: pd.Series, m: dict, con: dict, rec: dict) -> tuple[dict, dict | None, str | None]:
+    """The rule (module docstring) over the window's completed days: the days to record {date: (contract, close)}, the
+    waiting day ({date, contract, on}) or None, and the contract the waiting day is shown on."""
+    days = list(done.index)
+    before = [d for d in rec if d < days[0]]
+    p = rec[max(before)][0] if before else None
+    new, cand = {}, None
+    for i, d in enumerate(days):
+        if d in rec:                       # recorded: kept for good
+            p, cand = rec[d][0], None
+            continue
+        md = m.get(d)
+        if md is None:                     # nothing matches: nothing recorded
+            cand = None
+            continue
+        if p is None or md == p or not _has(con, p, d) or cand == md:
+            new[d] = (md, float(con[md][d]))   # the same contract; the old one has no price; or the second day running
+            p, cand = md, None
+            continue
+        if i == len(days) - 1:             # the latest completed day flips: it waits, shown on p
+            return new, {"date": d, "contract": md, "on": p}, p
+        new[d] = (p, float(con[p][d]))     # not a change yet: the day stays on p, at p's own close
+        cand = md
+    return new, None, None
+
+
+def derive_rolls(days: dict[pd.Timestamp, tuple[str, float]], con: dict) -> list[dict]:
+    """Changes of contract in the record, each dated on the first day recorded on the new contract; the closes are both
+    contracts' own on the recorded day before (the new one's only when Yahoo still lists it for that day)."""
+    out, prev = [], None
+    for d in sorted(days):
+        c, v = days[d]
+        if prev is not None and c != prev[1]:
+            to = float(con[c][prev[0]]) if _has(con, c, prev[0]) else float("nan")
+            out.append({"date": d, "from": prev[1], "to": c, "from_close": prev[2], "to_close": to,
+                        "gap_pct": round((to / prev[2] - 1) * 100, 2) if to == to else float("nan")})
+        prev = (d, c, v)
+    return out
+
+
+def find(root: str, ex: str, cont: pd.Series, now: pd.Timestamp | None = None, days: int = WINDOW, con: dict | None = None,
+         rid: str | None = None, rec: dict | None = None) -> dict:
+    """Match the continuous symbol's completed days and apply the record's rule (module docstring): the front, the days to
+    record, the waiting day, the re-pointed days, the changes of contract and the contracts read. Writes nothing.
+    `rid` defaults to the row of `root`; `rec` (tests) defaults to the row's record in archive/futures_days.csv."""
     today = today_ny(now)
+    rid = rid or rid_of(root)
+    rec = (recorded(rid) if rid else {}) if rec is None else rec
     done = cont[cont.index < today].dropna().tail(days)
     if not len(done):
         raise RuntimeError("no completed days")
-    con = contracts(root, ex, done.index[0], today) if con is None else con
+    if con is None:
+        con = contracts(root, ex, done.index[0], today)
+        before = [d for d in rec if d < done.index[0]]
+        want = {c for d, (c, _) in rec.items() if d >= done.index[0]} | ({rec[max(before)][0]} if before else set())
+        for c in sorted(want - set(con)):
+            s = closes(c)   # a recorded contract outside the months searched; None once Yahoo no longer lists it
+            if s is not None and len(s):
+                con[c] = s
     m = {d: match_day(d, float(done[d]), con, root, ex) for d in done.index}
-    rolls, prev = [], None
-    for i, d in enumerate(done.index):
-        c = m[d]
-        if i and c and c != prev:
-            p = done.index[i - 1]
-            if p in con[c].index and abs(con[c][p] / done[p] - 1) > TOL:   # the day before, the continuous was another contract
-                rolls.append({"date": d, "from": prev or "(expired, no longer listed)", "to": c, "from_close": float(done[p]), "to_close": float(con[c][p]),
-                              "gap_pct": round((con[c][p] / done[p] - 1) * 100, 2)})
-        prev = c or prev
+    new, pending, on = judge(done, m, con, rec)
+    alld = {**rec, **new}
+    shown = dict(alld)
+    if pending:
+        shown[pending["date"]] = (on, float(con[on][pending["date"]]))
+    q = cont[cont.index < today]
+    repointed = {}
+    for d, (c, v) in shown.items():   # the recorded contract's own close where Yahoo's symbol now reads another
+        if d in q.index and pd.notna(q[d]):
+            own = float(con[c][d]) if _has(con, c, d) else v
+            if abs(own / float(q[d]) - 1) > TOL:
+                repointed[d] = (c, own, float(q[d]))
     hits = [d for d in done.index if m[d]]
-    front = m[hits[-1]] if hits else None
+    front = alld[max(alld)][0] if alld else None
     unmatched = len(done) - 1 - list(done.index).index(hits[-1]) if hits else len(done)
-    return {"front": front, "last_match": hits[-1] if hits else None, "unmatched": unmatched, "matches": m, "rolls": rolls,
-            "contracts": con, "done": done, "today": today}
+    return {"front": front, "last_match": hits[-1] if hits else None, "unmatched": unmatched, "matches": m,
+            "rolls": derive_rolls(alld, con), "days": alld, "new": new, "pending": pending, "repointed": repointed,
+            "contracts": con, "done": done, "today": today, "rid": rid}
+
+
+def record_days(rid: str, new: dict[pd.Timestamp, tuple[str, float]], now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Append the row's days not yet recorded (by row and date); a recorded day is never rewritten."""
+    k = load_days()
+    have = set(zip(k.id, k.date))
+    seen = (pd.Timestamp.now(tz="UTC") if now is None else now).strftime("%Y-%m-%d %H:%M")
+    add = [{"id": rid, "date": d.strftime("%Y-%m-%d"), "contract": c, "close": v, "seen_utc": seen}
+           for d, (c, v) in sorted(new.items()) if (rid, d.strftime("%Y-%m-%d")) not in have]
+    if add:
+        k = pd.concat([k, pd.DataFrame(add, columns=DCOLS)]) if len(k) else pd.DataFrame(add, columns=DCOLS)
+        DAYS.parent.mkdir(exist_ok=True)
+        k.sort_values(["id", "date"]).to_csv(DAYS, index=False)
+    return k
 
 
 def load_rolls() -> pd.DataFrame:
     if ROLLS.exists():
-        return pd.read_csv(ROLLS, dtype={"id": str, "from": str, "to": str}, keep_default_na=False)
+        return pd.read_csv(ROLLS, dtype={"id": str, "from": str, "to": str}, keep_default_na=False, float_precision="round_trip")
     return pd.DataFrame(columns=COLS)
 
 
@@ -147,7 +261,7 @@ def record(rid: str, rolls: list[dict], now: pd.Timestamp | None = None) -> pd.D
 
 def load_closes() -> pd.DataFrame:
     if CLOSES.exists():
-        return pd.read_csv(CLOSES, dtype={"id": str, "contract": str, "date": str})
+        return pd.read_csv(CLOSES, dtype={"id": str, "contract": str, "date": str}, float_precision="round_trip")
     return pd.DataFrame(columns=["id", "contract", "date", "close"])
 
 
@@ -180,25 +294,37 @@ def earlier_fronts(rid: str, rolls: list[dict], front: str, closes_k: pd.DataFra
     return out
 
 
-def apply(rid: str, quoted: pd.Series, now: pd.Timestamp | None = None) -> tuple[pd.Series, dict, pd.Series | None, dict]:
-    """The row as quoted on every completed day, its live point from the front contract; the row's meta; the companion and
-    its meta. Raises on failure (the caller then keeps the row exactly as fetched, with no companion)."""
+def apply(rid: str, quoted: pd.Series, now: pd.Timestamp | None = None, con: dict | None = None) -> tuple[pd.Series, dict, pd.Series | None, dict]:
+    """The row as quoted on every completed day (but a re-pointed or waiting day, on its recorded contract), its live point
+    from the front contract; the row's meta; the companion and its meta. Records the new days and the changes of contract.
+    Raises on failure (the caller then keeps the row exactly as fetched, with no companion)."""
     root, ex = FUT[rid]
-    f = find(root, ex, quoted, now)
+    f = find(root, ex, quoted, now, con=con, rid=rid)
     if f["front"] is None:
         raise RuntimeError("no contract matched in the window")
+    record_days(rid, f["new"], now)
     k = record(rid, f["rolls"], now)
     today, front = f["today"], f["front"]
     comp = f["contracts"][front]
     s = quoted.copy()
+    for d, (c, v, _) in f["repointed"].items():   # the record wins over Yahoo's later re-pointing (and the waiting day stays on the front)
+        s.loc[d] = v
     live = s.index[s.index >= today]
     if len(live):   # the live point: the front contract's own quote, or none
         s = s.drop(live)
         if today in comp.index:
             s.loc[today] = float(comp[today])
     mine = k[k.id == rid].sort_values("date")
-    rolls = [{"date": r.date, "from": r["from"], "to": r.to, "gap": float(r.gap_pct)} for _, r in mine.iterrows()]
+    rolls = [{"date": r.date, "from": r["from"], "to": r.to, "gap": None if pd.isna(pd.to_numeric(r.gap_pct, errors="coerce")) else float(r.gap_pct)}
+             for _, r in mine.iterrows()]
     meta = {"front": front, "front_month": delivery(front), "rolls": rolls}
+    pend = f["pending"]
+    rp = [{"date": d.strftime("%Y-%m-%d"), "contract": c, "close": round(v, 6), "quoted": round(q, 6)}
+          for d, (c, v, q) in sorted(f["repointed"].items()) if not (pend and d == pend["date"])]
+    if rp:
+        meta["repointed"] = rp
+    if pend:
+        meta["pending"] = {"date": pend["date"].strftime("%Y-%m-%d"), "contract": pend["contract"]}
     try:   # the front's own closes, kept for good; Data health shows a line when the last completed day is not in the archive
         ck = keep_closes(rid, front, comp, today)
         last = comp[comp.index < today].index.max()
@@ -214,7 +340,7 @@ def apply(rid: str, quoted: pd.Series, now: pd.Timestamp | None = None) -> tuple
     return s.sort_index(), meta, comp[comp.index <= today].sort_index(), cmeta
 
 
-if __name__ == "__main__":   # a dry run: the front, the changes found and the live points (nothing written)
+if __name__ == "__main__":   # a dry run: the front, the days and changes found and the live points (nothing written)
     now = pd.Timestamp.now(tz="UTC")
     for rid, (root, ex) in FUT.items():
         cont = closes(f"{root}=F", "6mo")
@@ -222,6 +348,7 @@ if __name__ == "__main__":   # a dry run: the front, the changes found and the l
         lv = cont[cont.index >= f["today"]]
         c = f["contracts"].get(f["front"])
         print(f"{rid}: front {f['front']} ({delivery(f['front']) if f['front'] else '?'}), unmatched {f['unmatched']}; "
+              f"new days {len(f['new'])}; waiting {f['pending']}; re-pointed {sorted(d.date() for d in f['repointed'])}; "
               f"changes {[(r['date'].date(), r['from'], r['to'], r['gap_pct']) for r in f['rolls']]}; live {root}=F "
               f"{lv.iloc[-1] if len(lv) else '-'} vs front {c[f['today']] if c is not None and f['today'] in c.index else '-'} "
               f"({datetime.now():%H:%M} local)")

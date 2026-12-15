@@ -145,4 +145,44 @@ the page push: `tools/design-check.js`, `tools/search-check.js`, `tools/click-ch
 
 ## As built
 
-(to be written as each part is reviewed and pushed)
+*Parts A and B (15 Dec 2026, Opus; reviewed by Fable before the push).*
+
+**The record.** `pipeline/futures.py` keeps `archive/futures_days.csv` (id, date, contract, close, seen_utc), each completed
+day written once (`judge`, `record_days`). A day whose match differs from the last recorded contract is a change only when the
+next completed day matches the new contract too; the change is then dated that second day and the first day stays on the old
+contract at its own close. A day matched the other way and then back is not a change. The latest such day waits, shown on the
+old contract (`pending` on the row), with the front unchanged. When the old contract has no price for the day the change is
+taken at once. A recorded day that Yahoo re-points later keeps its contract and shows that contract's close (`repointed` on the
+row). Changes of contract are derived from the record (`derive_rolls`) and appended to `futures_rolls.csv` as before. `find`
+gives every caller (the pipeline, `oilcurve.py`, `roll-check.py`) the recorded front. The three CSV readers now keep a value to
+its last digit (`float_precision="round_trip"`: re-reading and rewriting used to change the last digit of old values).
+
+**The archives.** The record was seeded from the matches of 15 Dec over 45 completed days: 107 days across the six rows (gold
+on GCZ26 to 27 Nov and GCG27 from 30 Nov; the others on one contract), Friday 11 Dec on BZG27 84.77, HGZ26 5.389 and SIZ26
+43.292, equal to the closes Saturday's run had kept. The three false changes of 11 Dec (seen 13 Dec 06:54) were removed from
+`futures_rolls.csv`; no other line was touched.
+
+**Proof.** On one Yahoo read the old and the new code give identical completed values for all six rows (4,825 to 5,523 values
+each), the same front, live point and companion; the rows lose only the three changes and the March contracts in `fronts`.
+`tools/roll-days-check.py` (new, no network) has 14 cases: plain days; a real change; a one-day flip and back; the latest day
+waiting, then confirmed or discarded; a recorded day re-pointed later, with and without the contract still listed; an old
+contract with no price; no match; a second run writing nothing; a third contract; the weekend of 12 to 14 Dec replayed with
+its real numbers (Friday stays on February at 84.77, nothing recorded), and the same weekend had the first run been on Sunday
+(Friday waits on February and Monday's run records it there). Swapping in a plain "first seen" rule fails 24 assertions, so
+the cases bite. `roll-check.py` reads the record ("kept" and "waiting" days are listed, not counted as problems): 6 rows clean
+on the network and on the published file. At the review, during the day, Yahoo's symbols read March for Brent and copper
+again; the rows' live points stayed on the February and December contracts' own quotes.
+
+**The oil curve.** `pipeline/oilcurve.py` adds each completed day once, from the pair of the contract recorded for that day (a
+day both contracts have), and never rewrites one; today's value is published and not archived. The six archives were cleaned
+once: the 24 rows of 11 Nov to 13 Dec 2024 removed from each (another pair's prices; the current pairs' own history starts
+16 Dec 2024); WTI's 4 Jul 2025 and the 12-month row of 26 Nov 2026 removed (US holidays on which neither contract has a price);
+WTI's 14 Dec corrected from a value read during the day (8.08) to the pair's closes (8.33), as the site's own next run also
+wrote. `oilcurve.json` carries `record_from` (Brent 1 Dec, WTI 23 Nov 2026): from it every day is as recorded day by day;
+before it the line is the price history of the pair that was front on that date. With Brent's front forced to March, every
+completed day and all six archive files are unchanged; the old code moved 490 of 525 days.
+
+**Seen in the data, left as is.** December silver had no bar on 15 Dec, so the silver row had no live point that day (the old
+code the same); when the old contract has no close for a completed day the change to March is taken at once. Yahoo at times
+lists the expired December WTI contract again: a run then records 21 Oct to 20 Nov on it as earlier days, which is true and
+changes nothing.
