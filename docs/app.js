@@ -2446,9 +2446,10 @@ function buildRegime() {
           + 'The 10-year breakeven and the 5y5y forward (long-run expectations) are on US → Rates & bonds.');
       } else setNote(c, ''); } });
   // owner's request, 11 Dec 2026, from an outside chart idea (rebuilt on public data under the rules for those): a release by component
-  makeCard(g, { key: 'infl_parts', title: 'Inflation by component', wide: true, range: false, source: 'BLS (CPI) and BEA (PCE price index), via FRED',
-    seg: { key: 'ipSrc', options: [['cpi', 'CPI'], ['pce', 'PCE']] }, seg2: { key: 'ipView', options: [['core', 'Core'], ['fe', 'Food & energy'], ['all', 'All items']] },
-    kw: ['cpi components', 'pce components', 'inflation breakdown', 'cpi breakdown', 'core cpi components', 'what rose', 'what fell', 'month on month', 'supercore', 'used cars', 'airline fares', 'lodging'],
+  makeCard(g, { key: 'infl_parts', title: 'Inflation by component', wide: true, range: false, source: 'BLS (CPI, PPI) and BEA (PCE price index), via FRED',
+    seg: { key: 'ipSrc', options: [['cpi', 'CPI'], ['pce', 'PCE'], ['ppi', 'PPI']] }, seg2: { key: 'ipView', options: [['core', 'Core'], ['fe', 'Food & energy'], ['all', 'All items'], ['int', 'Intermediate']] },
+    kw: ['cpi components', 'pce components', 'inflation breakdown', 'cpi breakdown', 'core cpi components', 'what rose', 'what fell', 'month on month', 'supercore', 'used cars', 'airline fares', 'lodging',
+      'ppi components', 'ppi breakdown', 'producer prices by component', 'final demand services', 'trade services', 'intermediate demand', 'portfolio management', 'ppi services'],
     render: renderInflParts });
   { const c = cards.infl_parts;   // the month shown: the latest release by default, back 24 months
     c.monthSel = el('select', { class: 'mini-select', 'aria-label': 'Month shown' });
@@ -2472,6 +2473,7 @@ function buildRegime() {
 // CPI: month-on-month from the seasonally adjusted index, 12 months from the unadjusted one (_NSA), as the BLS publishes them;
 // PCE: both from BEA's seasonally adjusted index. Every change matches months by date, so a month never published (CPI, October
 // 2025) leaves a gap, never a 2-month or 13-month change. The series ids and FRED codes are in pipeline/config.py.
+// PPI (16 Dec 2026): as CPI, except that a line whose two ids are the same has no seasonally adjusted index (both changes unadjusted, tagged n.s.a.).
 const IP_LINES = {
   cpi: {
     CPI: ['All items', 'CPI_NSA'], CORE_CPI: ['All items less food and energy', 'CORE_CPI_NSA'],
@@ -2496,6 +2498,46 @@ const IP_LINES = {
     PCEX_SUPERCORE: ['Services excluding energy and housing', 'PCEX_SUPERCORE'], PCEX_XFEH: ['PCE excluding food, energy and housing', 'PCEX_XFEH'],
     PCEX_MKT: ['Market-based PCE', 'PCEX_MKT'], PCEX_MKTCORE: ['Market-based PCE excluding food and energy', 'PCEX_MKTCORE'],
   },
+  ppi: {   // [row label, id of the unadjusted index]; a line whose two ids are the same has no seasonally adjusted index (the BLS does not adjust it)
+    PPI_FD: ['Final demand', 'PPI_FD_NSA'], PPIX_GOODS: ['Final demand goods', 'PPIX_GOODS_NSA'], PPIX_FOODS: ['Final demand foods', 'PPIX_FOODS_NSA'],
+    PPIX_ENERGY: ['Final demand energy', 'PPIX_ENERGY_NSA'], PPIX_COREGOODS: ['Goods less foods and energy', 'PPIX_COREGOODS_NSA'],
+    PPIX_SVC: ['Final demand services', 'PPIX_SVC_NSA'], PPIX_TRADE: ['Trade services (wholesale and retail margins)', 'PPIX_TRADE_NSA'],
+    PPIX_TRANSP: ['Transportation and warehousing services', 'PPIX_TRANSP_NSA'],
+    PPIX_OTHSVC: ['Services less trade, transportation and warehousing', 'PPIX_OTHSVC_NSA'], PPIX_CONSTR: ['Final demand construction', 'PPIX_CONSTR'],
+    PPI_FD_CORE: ['Final demand less foods and energy', 'PPI_FD_CORE_NSA'], PPIX_XFET: ['Final demand less foods, energy and trade services', 'PPIX_XFET_NSA'],
+    PPI_FG: ['Finished goods', 'PPI_FG_NSA'], PPI_FG_CORE: ['Finished goods less foods and energy', 'PPI_FG_CORE_NSA'],
+    PPIX_PC: ['Personal consumption', 'PPIX_PC_NSA'], PPIX_PCGOODS: ['Personal consumption goods', 'PPIX_PCGOODS_NSA'],
+    PPIX_PCSVC: ['Personal consumption services', 'PPIX_PCSVC_NSA'], PPIX_EXPORTS: ['Exports', 'PPIX_EXPORTS_NSA'], PPIX_GOV: ['Government purchases', 'PPIX_GOV_NSA'],
+    PPIX_CAPINV: ['Private capital investment', 'PPIX_CAPINV_NSA'], PPIX_CARS: ['Passenger cars', 'PPIX_CARS_NSA'],
+    PPIX_LTRUCKS: ['Light motor trucks', 'PPIX_LTRUCKS_NSA'], PPIX_PHARMA: ['Pharmaceutical preparations', 'PPIX_PHARMA'],
+    PPIX_COMPUTERS: ['Electronic computers and computer equipment', 'PPIX_COMPUTERS'], PPIX_AIRCRAFT: ['Aircraft', 'PPIX_AIRCRAFT_NSA'],
+    PPIX_CIGS: ['Cigarettes', 'PPIX_CIGS'], PPIX_MACHWHL: ['Machinery and equipment wholesaling', 'PPIX_MACHWHL'],
+    PPIX_FOODRET: ['Food and alcohol retailing', 'PPIX_FOODRET_NSA'], PPIX_AUTORET: ['Automobiles and parts retailing', 'PPIX_AUTORET_NSA'],
+    PPIX_APPRET: ['Apparel, jewelry and footwear retailing', 'PPIX_APPRET_NSA'], PPIX_FUELRET: ['Fuels and lubricants retailing', 'PPIX_FUELRET_NSA'],
+    PPIX_TRUCKFRT: ['Truck transportation of freight', 'PPIX_TRUCKFRT'], PPIX_AIRPASS: ['Airline passenger services', 'PPIX_AIRPASS_NSA'],
+    PPIX_PORTFOLIO: ['Portfolio management', 'PPIX_PORTFOLIO'], PPIX_BROKERAGE: ['Securities brokerage, dealing and investment advice', 'PPIX_BROKERAGE'],
+    PPIX_LOANS: ['Consumer loans (partial)', 'PPIX_LOANS_NSA'], PPIX_HEALTHINS: ['Health and medical insurance', 'PPIX_HEALTHINS_NSA'],
+    PPIX_PHYSICIAN: ['Physician care', 'PPIX_PHYSICIAN_NSA'], PPIX_HOSPOUT: ['Hospital outpatient care', 'PPIX_HOSPOUT_NSA'],
+    PPIX_HOSPIN: ['Hospital inpatient care', 'PPIX_HOSPIN_NSA'], PPIX_LODGING: ['Traveler accommodation services', 'PPIX_LODGING_NSA'],
+    PPIX_VEG: ['Fresh and dry vegetables', 'PPIX_VEG_NSA'], PPIX_FRUIT: ['Fresh fruits and melons', 'PPIX_FRUIT_NSA'], PPIX_EGGS: ['Eggs for fresh use', 'PPIX_EGGS'],
+    PPIX_BEEF: ['Beef and veal', 'PPIX_BEEF_NSA'], PPIX_PORK: ['Pork', 'PPIX_PORK_NSA'], PPIX_CHICKEN: ['Processed young chickens', 'PPIX_CHICKEN_NSA'],
+    PPIX_DAIRY: ['Dairy products', 'PPIX_DAIRY'], PPIX_GRAINS: ['Grains', 'PPIX_GRAINS_NSA'], PPIX_COFFEE: ['Roasted coffee', 'PPIX_COFFEE'],
+    PPIX_CONSFOOD: ['Finished consumer foods', 'PPIX_CONSFOOD_NSA'], PPIX_GASOLINE: ['Gasoline', 'PPIX_GASOLINE_NSA'],
+    PPIX_DIESEL: ['No. 2 diesel fuel', 'PPIX_DIESEL_NSA'], PPIX_HEATOIL: ['Home heating oil and distillates', 'PPIX_HEATOIL_NSA'],
+    PPIX_RESELEC: ['Residential electric power', 'PPIX_RESELEC_NSA'], PPIX_RESGAS: ['Residential natural gas', 'PPIX_RESGAS_NSA'],
+    PPIX_LPG: ['Liquefied petroleum gas', 'PPIX_LPG'], PPIX_CONSENERGY: ['Finished consumer energy goods', 'PPIX_CONSENERGY_NSA'],
+    PPI_INT: ['Processed goods for intermediate demand', 'PPI_INT_NSA'], PPIX_I_MFG: ['Materials and components for manufacturing', 'PPIX_I_MFG_NSA'],
+    PPIX_I_CONSTR: ['Materials and components for construction', 'PPIX_I_CONSTR_NSA'], PPIX_I_FUELS: ['Processed fuels and lubricants', 'PPIX_I_FUELS_NSA'],
+    PPIX_I_CONTAIN: ['Containers', 'PPIX_I_CONTAIN_NSA'], PPIX_I_SUPPLIES: ['Supplies', 'PPIX_I_SUPPLIES_NSA'],
+    PPIX_I_UNPROC: ['Unprocessed goods for intermediate demand', 'PPIX_I_UNPROC_NSA'], PPIX_I_UFOOD: ['Unprocessed foodstuffs and feedstuffs', 'PPIX_I_UFOOD_NSA'],
+    PPIX_I_UNONFOOD: ['Unprocessed nonfood materials except fuel', 'PPIX_I_UNONFOOD_NSA'], PPIX_I_UFUEL: ['Unprocessed fuel', 'PPIX_I_UFUEL_NSA'],
+    PPIX_I_SVC: ['Services for intermediate demand', 'PPIX_I_SVC_NSA'], PPIX_I_TRADE: ['Trade services for intermediate demand', 'PPIX_I_TRADE_NSA'],
+    PPIX_I_TRANSP: ['Transportation and warehousing for intermediate demand', 'PPIX_I_TRANSP_NSA'],
+    PPIX_I_OTHSVC: ['Other services for intermediate demand', 'PPIX_I_OTHSVC_NSA'], PPIX_I_ST4: ['Stage 4 intermediate demand', 'PPIX_I_ST4_NSA'],
+    PPIX_I_ST3: ['Stage 3 intermediate demand', 'PPIX_I_ST3_NSA'], PPIX_I_ST2: ['Stage 2 intermediate demand', 'PPIX_I_ST2_NSA'],
+    PPIX_I_ST1: ['Stage 1 intermediate demand', 'PPIX_I_ST1_NSA'], PPIX_I_CORE: ['Processed materials less foods and energy', 'PPIX_I_CORE_NSA'],
+    PPIX_I_FOODS: ['Processed foods and feeds', 'PPIX_I_FOODS_NSA'],
+  },
 };
 const IP_CPI_CORE = ['CPI_SHELTER', 'CPIX_OER', 'CPIX_RENT', 'CPIX_LODGING', 'CPIX_FURN', 'CPIX_APPAREL', 'CPIX_NEWVEH', 'CPIX_USEDVEH', 'CPIX_VEHREP', 'CPIX_TRANSSVC', 'CPIX_AIRFARE',
   'CPIX_MEDICAL', 'CPIX_MEDSVC', 'CPIX_MEDCOM', 'CPIX_PROFSVC', 'CPIX_HOSP', 'CPIX_RECR', 'CPIX_EDUC', 'CPIX_COMM', 'CPIX_PERSCARE', 'CPIX_TOBACCO', 'CPIX_ALCOHOL', 'CPI_GOODS', 'CPIX_CORESVC'];
@@ -2514,6 +2556,16 @@ const IP_VIEWS = {
     core: { agg: 'CORE_PCE', name: 'Core PCE prices', main: ['PCEX_DUR', 'PCEX_SUPERCORE', 'PCEX_XFEH', 'PCEX_MKTCORE'] },
     fe: { agg: 'PCE', name: 'PCE prices', main: ['PCEX_FOOD', 'PCEX_ENERGY'] },
     all: { agg: 'PCE', name: 'PCE prices', main: ['CORE_PCE', 'PCEX_GOODS', 'PCEX_DUR', 'PCEX_NONDUR', 'PCEX_SVC', 'PCEX_FOOD', 'PCEX_ENERGY', 'PCEX_SUPERCORE', 'PCEX_XFEH', 'PCEX_MKT', 'PCEX_MKTCORE'] },
+  },
+  ppi: {
+    core: { agg: 'PPI_FD_CORE', name: 'Core PPI', main: ['PPIX_COREGOODS', 'PPIX_SVC', 'PPIX_TRADE', 'PPIX_TRANSP', 'PPIX_OTHSVC', 'PPIX_XFET', 'PPIX_CARS', 'PPIX_LTRUCKS', 'PPIX_PHARMA', 'PPIX_AIRPASS', 'PPIX_TRUCKFRT', 'PPIX_PORTFOLIO', 'PPIX_PHYSICIAN', 'PPIX_HOSPOUT', 'PPIX_LODGING'],
+      all: ['PPIX_COREGOODS', 'PPIX_SVC', 'PPIX_TRADE', 'PPIX_TRANSP', 'PPIX_OTHSVC', 'PPIX_XFET', 'PPIX_CARS', 'PPIX_LTRUCKS', 'PPIX_PHARMA', 'PPIX_AIRPASS', 'PPIX_TRUCKFRT', 'PPIX_PORTFOLIO', 'PPIX_PHYSICIAN', 'PPIX_HOSPOUT', 'PPIX_LODGING', 'PPIX_CONSTR', 'PPIX_COMPUTERS', 'PPIX_AIRCRAFT', 'PPIX_CIGS', 'PPIX_MACHWHL', 'PPIX_FOODRET', 'PPIX_AUTORET', 'PPIX_APPRET', 'PPIX_FUELRET', 'PPIX_BROKERAGE', 'PPIX_LOANS', 'PPIX_HEALTHINS', 'PPIX_HOSPIN'] },
+    fe: { agg: 'PPI_FD', name: 'PPI final demand', main: ['PPIX_FOODS', 'PPIX_ENERGY', 'PPIX_VEG', 'PPIX_FRUIT', 'PPIX_EGGS', 'PPIX_BEEF', 'PPIX_PORK', 'PPIX_CHICKEN', 'PPIX_DAIRY', 'PPIX_GRAINS', 'PPIX_GASOLINE', 'PPIX_DIESEL', 'PPIX_HEATOIL', 'PPIX_RESELEC', 'PPIX_RESGAS'],
+      all: ['PPIX_FOODS', 'PPIX_ENERGY', 'PPIX_VEG', 'PPIX_FRUIT', 'PPIX_EGGS', 'PPIX_BEEF', 'PPIX_PORK', 'PPIX_CHICKEN', 'PPIX_DAIRY', 'PPIX_GRAINS', 'PPIX_GASOLINE', 'PPIX_DIESEL', 'PPIX_HEATOIL', 'PPIX_RESELEC', 'PPIX_RESGAS', 'PPIX_COFFEE', 'PPIX_CONSFOOD', 'PPIX_LPG', 'PPIX_CONSENERGY'] },
+    all: { agg: 'PPI_FD', name: 'PPI final demand', main: ['PPIX_GOODS', 'PPIX_FOODS', 'PPIX_ENERGY', 'PPIX_COREGOODS', 'PPIX_SVC', 'PPIX_TRADE', 'PPIX_TRANSP', 'PPIX_OTHSVC', 'PPIX_CONSTR', 'PPI_FD_CORE', 'PPIX_XFET', 'PPIX_PC', 'PPIX_PCGOODS', 'PPIX_PCSVC', 'PPI_FG'],
+      all: ['PPIX_GOODS', 'PPIX_FOODS', 'PPIX_ENERGY', 'PPIX_COREGOODS', 'PPIX_SVC', 'PPIX_TRADE', 'PPIX_TRANSP', 'PPIX_OTHSVC', 'PPIX_CONSTR', 'PPI_FD_CORE', 'PPIX_XFET', 'PPIX_PC', 'PPIX_PCGOODS', 'PPIX_PCSVC', 'PPI_FG', 'PPI_FG_CORE', 'PPIX_EXPORTS', 'PPIX_GOV', 'PPIX_CAPINV'] },
+    int: { agg: 'PPI_FD', name: 'PPI final demand', main: ['PPI_INT', 'PPIX_I_MFG', 'PPIX_I_CONSTR', 'PPIX_I_FUELS', 'PPIX_I_UNPROC', 'PPIX_I_UFOOD', 'PPIX_I_UNONFOOD', 'PPIX_I_UFUEL', 'PPIX_I_SVC', 'PPIX_I_TRADE', 'PPIX_I_TRANSP', 'PPIX_I_ST4', 'PPIX_I_ST3', 'PPIX_I_ST2', 'PPIX_I_ST1'],
+      all: ['PPI_INT', 'PPIX_I_MFG', 'PPIX_I_CONSTR', 'PPIX_I_FUELS', 'PPIX_I_UNPROC', 'PPIX_I_UFOOD', 'PPIX_I_UNONFOOD', 'PPIX_I_UFUEL', 'PPIX_I_SVC', 'PPIX_I_TRADE', 'PPIX_I_TRANSP', 'PPIX_I_ST4', 'PPIX_I_ST3', 'PPIX_I_ST2', 'PPIX_I_ST1', 'PPIX_I_OTHSVC', 'PPIX_I_CONTAIN', 'PPIX_I_SUPPLIES', 'PPIX_I_CORE', 'PPIX_I_FOODS'] },
   },
 };
 const IP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -2539,13 +2591,17 @@ function ipChg(a, b, ta, tb) {   // % change from month tb to month ta of series
 }
 function ipNext(src) {   // the next release in the dashboard's calendar, or null
   if (!CAL || !CAL.events) return null;
-  const re = src === 'cpi' ? /^(Core )?CPI\b/ : /\bPCE\b/, today = sgToday();
+  const re = src === 'cpi' ? /^(Core )?CPI\b/ : src === 'ppi' ? /\bPPI\b/ : /\bPCE\b/, today = sgToday();
   const e = CAL.events.filter(e => e.region === 'US' && re.test(e.name) && !e.actual && calSpan(e)[1] >= today).sort((p, q) => calSpan(p)[0] - calSpan(q)[0])[0];
   if (!e) return null;
   const [a, b] = calSpan(e), A = new Date(a), B = new Date(b);
   return a === b ? nice(a) : A.getUTCMonth() === B.getUTCMonth() ? `due ${A.getUTCDate()}–${nice(b)}` : `due ${nice(a)} – ${nice(b)}`;
 }
 function renderInflParts(c) {
+  { // "Intermediate" is a PPI view only: hidden for CPI and PCE, which fall back to All items
+    const vb = [...c.seg2El.querySelectorAll('button')], vk = c.seg2.options.map(o => o[0]);
+    if (state.ipSrc !== 'ppi' && state.ipView === 'int') { state.ipView = 'all'; vb.forEach((x, i) => x.classList.toggle('on', vk[i] === 'all')); }
+    vb[vk.indexOf('int')].hidden = state.ipSrc !== 'ppi'; }
   const src = state.ipSrc, V = IP_VIEWS[src][state.ipView], L = IP_LINES[src], aggS = S[V.agg];
   if (!aggS || !aggS.t.length) return setEmpty(c, NO_FRED);
   const b = htmlBody(c);
@@ -2556,11 +2612,22 @@ function renderInflParts(c) {
   c.monthSel.replaceChildren(...months.map(([k, t]) => el('option', { value: String(k), text: monthLab(t) + (k ? '' : ' (latest)') })));
   c.monthSel.value = String(state.ipMonth);
   const M = ipMon(last, -state.ipMonth), P = ipMon(M, -1), P2 = ipMon(M, -2), Y = ipMon(M, -12);
-  const nsa = id => src === 'cpi' ? L[id][1] : id;
-  const row = id => ({ id, label: L[id][0], now: ipChg(id, id, M, P), prev: ipChg(id, id, P, P2), yr: ipChg(nsa(id), nsa(id), M, Y) });
+  const nsa = id => L[id][1];   // the unadjusted index (for PCE the same id: BEA publishes adjusted only)
+  // a PPI row is read from its adjusted index when that index has all three months the row needs; otherwise (the BLS does not adjust
+  // the line, or has stopped adjusting it) both month-on-month figures come from the unadjusted index and the row is tagged n.s.a.
+  const adjOk = id => [M, P, P2].every(t => ipVal(id, t) != null);
+  const nsaOnly = id => src === 'ppi' && (L[id][1] === id || !adjOk(id));
+  const mmId = id => nsaOnly(id) ? L[id][1] : id;
+  const NSA_WHY = 'The BLS publishes no seasonally adjusted index for this line for the months shown: both changes are from the unadjusted index';
+  const srcOf = id => (S_RAW[id] || {}).source || 'the unadjusted index';
+  const labTip = id => src === 'pce' ? `Month-on-month from ${S_RAW[id].source}, seasonally adjusted`
+    : nsaOnly(id) ? `Month-on-month and 12 months from ${srcOf(nsa(id))}, not seasonally adjusted: the BLS publishes no seasonally adjusted index for this line for the months shown`
+    : `Month-on-month from ${S_RAW[id].source}, seasonally adjusted; 12 months from ${srcOf(nsa(id))}, not seasonally adjusted`;
+  const row = id => { const m = mmId(id); return { id, label: L[id][0], now: ipChg(m, m, M, P), prev: ipChg(m, m, P, P2), yr: ipChg(nsa(id), nsa(id), M, Y) }; };
   const open = ipOpen.has(src + state.ipView), extra = (V.all || V.main).filter(id => !V.main.includes(id));
-  const agg = row(V.agg), lines = (open ? [...V.main, ...extra] : V.main).filter(id => S_RAW[id]).map(row);
-  const scaleRows = [agg, ...(V.all || V.main).filter(id => S_RAW[id]).map(row)];   // one scale for the whole view, so "Show all" does not rescale
+  const have = id => S_RAW[id] || (src === 'ppi' && S_RAW[L[id][1]]);   // a PPI row stays when only its unadjusted index has arrived
+  const agg = row(V.agg), lines = (open ? [...V.main, ...extra] : V.main).filter(have).map(row);
+  const scaleRows = [agg, ...(V.all || V.main).filter(have).map(row)];   // one scale for the whole view, so "Show all" does not rescale
   const byNow = (p, q) => (q.now.v == null ? -Infinity : q.now.v) - (p.now.v == null ? -Infinity : p.now.v);
   lines.sort(byNow);
   let lo = 0, hi = 0; for (const r of scaleRows) for (const v of [r.now.v, r.prev.v]) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
@@ -2575,14 +2642,15 @@ function renderInflParts(c) {
   };
   const num = (x, d) => el('td', { text: ipPc(x.v, d), title: x.v == null ? x.why : '' });
   const tr = (r, cls) => el('tr', { class: 'row' + (cls ? ' ' + cls : '') },
-    el('td', { class: 'l', text: r.label, title: `Month-on-month from ${S_RAW[r.id].source}` + (src === 'cpi' ? `, seasonally adjusted; 12 months from ${(S_RAW[nsa(r.id)] || {}).source || 'the unadjusted index'}, not seasonally adjusted` : ', seasonally adjusted') }),
+    el('td', { class: 'l', title: labTip(r.id) }, r.label, ...(nsaOnly(r.id) ? [' ', el('span', { class: 'ip-nsa', text: 'n.s.a.', title: NSA_WHY })] : [])),
     el('td', { class: 'ip-barc' }, bar(r)), num(r.now, 2), num(r.prev, 2), num(r.yr, 1));
   const tbl = el('table', { class: 'perf ip-tbl' }), tb = el('tbody');
+  const mmAdj = src === 'cpi' ? ', seasonally adjusted' : src === 'ppi' ? ', seasonally adjusted where the BLS adjusts the line' : '';
   tbl.append(el('thead', {}, el('tr', {}, el('th', { class: 'l', text: 'Component' }),
     el('th', { class: 'ip-barh', title: `Bar: ${monthLab(M)} month on month. Diamond: ${monthLab(P)}. One scale for the whole view.` }, el('span', { class: 'ip-key up' }), ` ${mShort(M)} `, el('span', { class: 'ip-key p' }), ` ${mShort(P)}`),
-    el('th', { text: `${mShort(M)} m/m`, title: `${monthLab(M)} against ${monthLab(P)}, %` + (src === 'cpi' ? ', seasonally adjusted' : '') }),
-    el('th', { text: `${mShort(P)} m/m`, title: `${monthLab(P)} against ${monthLab(P2)}, %` + (src === 'cpi' ? ', seasonally adjusted' : '') }),
-    el('th', { text: '12 months', title: `${monthLab(M)} against ${monthLab(Y)}, %` + (src === 'cpi' ? ', not seasonally adjusted' : '') }))));
+    el('th', { text: `${mShort(M)} m/m`, title: `${monthLab(M)} against ${monthLab(P)}, %` + mmAdj }),
+    el('th', { text: `${mShort(P)} m/m`, title: `${monthLab(P)} against ${monthLab(P2)}, %` + mmAdj }),
+    el('th', { text: '12 months', title: `${monthLab(M)} against ${monthLab(Y)}, %` + (src !== 'pce' ? ', not seasonally adjusted' : '') }))));
   tb.append(tr(agg, 'ip-agg')); lines.forEach(r => tb.append(tr(r)));
   if (extra.length) tb.append(el('tr', { class: 'grp cap-row' }, el('td', { colspan: 5 }, el('button', { type: 'button', class: 'ghost more-btn',
     text: open ? `Show the main ${V.main.length + 1}` : `Show all ${V.main.length + extra.length + 1}`,
@@ -2606,18 +2674,33 @@ function renderInflParts(c) {
       + (gaps.length ? `All-items CPI for ${gaps.join(', ')} was never published${gapHave.length ? ` (a few lines have a reading for it: ${gapHave.join(', ')})` : ''}: a change against a month with no reading is left blank, never taken over two months or thirteen. ` : '')
       + 'Not on FRED, so not shown: motor vehicle insurance, prescription drugs, physicians’ services, dental services, hospital services at item level and fuel oil at item level. '
       + 'The main lines show at rest; “Show all” adds the rest. Each change is worked out from the published index to two decimals; the BLS rounds its own to one.'
+    : src === 'ppi'
+    ? 'Bars show each line’s change on the month shown and the diamond the month before, on one scale for the whole view; rises and falls are drawn in two colours, and neither is good or bad in itself. '
+      + 'PPI final demand is what US producers receive for goods, services and construction sold to households, business investment, government and export. '
+      + 'Trade services measure the margins of wholesalers and retailers, not the prices on the shelf, and swing from month to month. '
+      + 'Month-on-month changes are from the seasonally adjusted index where the BLS publishes one; the lines it does not adjust are tagged “n.s.a.” and use the unadjusted index. '
+      + 'The 12-month change is from the unadjusted index, as the BLS publishes it. '
+      + 'Lines overlap (goods holds foods, energy and the rest; services holds trade, transportation and warehousing and the rest), so they do not add up to the total. '
+      + (state.ipView === 'int' ? 'Intermediate demand is what businesses sell to one another, by type (processed goods, unprocessed goods, services) and by stage of production (stage 4 sells to final demand, stage 1 is the furthest back). It is not part of final demand, which is the first row for comparison. ' : '')
+      + (gaps.length ? `${V.name} for ${gaps.join(', ')} was never published${gapHave.length ? ` (a few lines have a reading for it: ${gapHave.join(', ')})` : ''}: a change against a month with no reading is left blank, never taken over two months or thirteen. ` : '')
+      + 'The BLS publishes several thousand PPI lines; this card shows the main groupings and a fixed selection of the lines in its release tables. The main lines show at rest; “Show all” adds the rest. '
+      + 'The BLS revises each PPI figure once, four months after it is first published, so recent months can change. Each change is worked out from the published index to two decimals; the BLS rounds its own to one. '
+      + 'Whether producer prices lead consumer prices is on Inflation pipeline → Producer vs consumer prices.'
     : 'Bars show each line’s change on the month shown and the diamond the month before, on one scale for the whole view; rises and falls are drawn in two colours, and neither is good or bad in itself. '
       + 'BEA publishes the PCE price indexes seasonally adjusted only, so both the month-on-month and the 12-month change are from the adjusted index. '
       + 'Lines overlap (goods holds durable and nondurable goods, food and part of energy), so they do not add up to the total. Market-based PCE leaves out prices BEA imputes. '
       + 'BEA’s detailed categories (housing, health care, motor vehicles and others) are not on FRED, so they are not shown. PCE usually comes out a few weeks after CPI for the same month.';
   setNote(c, lead + ' ' + how);
-  const other = src === 'cpi' ? 'pce' : 'cpi', oS = S_RAW[IP_VIEWS[other].all.agg], oLast = oS && oS.t.length ? oS.t[oS.t.length - 1] : null, nx = ipNext(src);
-  const part = (s, t) => `${s.toUpperCase()} for ${ipLong(t)}`;
-  c.subEl.textContent = (src === 'cpi' ? [part('cpi', M), oLast && part('pce', oLast)] : [oLast && part('cpi', oLast), part('pce', M)]).filter(Boolean).join(' · ') + (nx ? ` · next ${src.toUpperCase()} ${nx}` : '')
+  const nx = ipNext(src), part = (s, t) => `${s.toUpperCase()} for ${monthLab(t)}`;
+  const parts = ['cpi', 'pce', 'ppi'].map(s => { if (s === src) return part(s, M);   // the source shown at the month shown, the other two at their latest
+    const oS = S_RAW[IP_VIEWS[s].all.agg]; return oS && oS.t.length ? part(s, oS.t[oS.t.length - 1]) : null; });
+  c.subEl.textContent = parts.filter(Boolean).join(' · ') + (nx ? ` · next ${src.toUpperCase()} ${nx}` : '')
     + '. Month on month, %; the diamond is the month before.';
   c.csv = [['Component', `${monthLab(M)} m/m %`, `${monthLab(P)} m/m %`, `12 months to ${monthLab(M)} %`],
-    ...[agg, ...lines].map(r => [r.label, r.now.v == null ? '' : +r.now.v.toFixed(2), r.prev.v == null ? '' : +r.prev.v.toFixed(2), r.yr.v == null ? '' : +r.yr.v.toFixed(1)]),
-    [], [src === 'cpi' ? 'Month on month from the seasonally adjusted index; 12 months from the unadjusted index (BLS).' : 'Both from the seasonally adjusted index (BEA).']];
+    ...[agg, ...lines].map(r => [r.label + (nsaOnly(r.id) ? ' (not seasonally adjusted)' : ''), r.now.v == null ? '' : +r.now.v.toFixed(2), r.prev.v == null ? '' : +r.prev.v.toFixed(2), r.yr.v == null ? '' : +r.yr.v.toFixed(1)]),
+    [], [src === 'cpi' ? 'Month on month from the seasonally adjusted index; 12 months from the unadjusted index (BLS).'
+      : src === 'ppi' ? 'Month on month from the seasonally adjusted index where the BLS adjusts the line, otherwise from the unadjusted index; 12 months from the unadjusted index, not seasonally adjusted (BLS).'
+      : 'Both from the seasonally adjusted index (BEA).']];
   c.lastRange = [state.from, M];   // "Data to" is the month shown: every series is dated up to it
 }
 // ---- contributions to regime momentum: each input's share of the 6-month change in its composite
@@ -7927,14 +8010,14 @@ function renderRegion(tab) { regionTiles(tab); renderPanel(tab); }
 // look when none does). Every word must match; a whole word ranks above the start of a word, which ranks above letters inside a
 // word; an exact name comes first, and pages and sections before charts. docs/find.json, written by a passing design check, says
 // which series and table rows each card shows; a card missing from it is still found by its title.
-// Other names: the words on the left are also searched as the words on the right. Add a line whenever a search comes up empty.
+// Other names: the words on the left are also searched as the words on the right (or as each of several). Add a line whenever a search comes up empty.
 const SEARCH_ALIAS = {
   'jolts': 'job openings', 'sloos': 'lending standards', 'gilts': 'gilt', 'gilt yields': 'gilt',
   'dot plot': 'dots', 'dots': 'path dots', 'fcn': 'structured products', 'autocall': 'structured products', 'autocallable': 'structured products',
   'eln': 'structured products', '200 day': 'trend', '200d': 'trend', 'dram': 'memory', 'nand': 'memory',
   'flash memory': 'memory', 'hbm': 'memory', 'kl interbank': 'klibor', 'kuala lumpur interbank': 'klibor', 'nodx': 'singapore exports', 'eps': 'earnings', 'reer': 'real effective exchange rate',
   'new home prices': 'china property', 'home prices china': 'china property', '70 cities': 'china property', 'fiscal deficit': 'federal budget',
-  'budget deficit': 'federal budget', 'mmf': 'money market funds', 'ringgit': 'myr', 'ppi': 'producer prices', 'p e': 'valuation', 'pe ratio': 'valuation',
+  'budget deficit': 'federal budget', 'mmf': 'money market funds', 'ringgit': 'myr', 'ppi': ['producer prices', 'producer vs consumer prices'], 'ppi components': 'inflation by component', 'p e': 'valuation', 'pe ratio': 'valuation',
   'yen': 'jpy', 'euro': 'eur', 'bund': 'germany 10y', 'opr': 'overnight policy rate', 'tips': 'real yield', 'dxy': 'dollar index',
   'drivers': 'what moved and why', 'what drove': 'what moved and why', 'why markets moved': 'what moved and why', 'market drivers': 'what moved and why',   // Design plan 12
 };
@@ -7983,9 +8066,9 @@ function searchIndex() {
 }
 function searchVariants(q) {   // the query, and the query with any other name in it replaced (SEARCH_ALIAS)
   const words = [...new Set(sTok(q))], norm = words.join(' '), out = words.length ? [{ words, norm, alias: false }] : [];
-  for (const [k, v] of Object.entries(SEARCH_ALIAS)) {
+  for (const [k, vs] of Object.entries(SEARCH_ALIAS)) {
     const kn = sTok(k).join(' '); if (!kn || !(` ${norm} `).includes(` ${kn} `)) continue;
-    const w2 = [...new Set(sTok((` ${norm} `).replace(` ${kn} `, ` ${v} `)))]; out.push({ words: w2, norm: w2.join(' '), alias: true });
+    for (const v of [].concat(vs)) { const w2 = [...new Set(sTok((` ${norm} `).replace(` ${kn} `, ` ${v} `)))]; out.push({ words: w2, norm: w2.join(' '), alias: true }); }
   }
   return out;
 }

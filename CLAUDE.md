@@ -9,7 +9,9 @@ second day (Yahoo undid its weekend change of 13 Dec on the Monday). **Part B**:
 completed day and never rewritten. **Part C**: "Producer vs consumer prices" on US → Economy → Inflation pipeline, with the lead
 measured live (headline to headline none; finished goods lead core CPI and CPI services by about seven months, intermediate
 goods lead core finished goods by six), two Leading board rows, and a month never published left empty in every lead test. Its
-rules are in "Commodity futures", "Leading indicators" and "Producer vs consumer prices" in the list below.
+rules are in "Commodity futures", "Leading indicators" and "Producer vs consumer prices" in the list below. **Follow-up of 16 Dec
+2026** (the owner's request the next day, built by Opus, reviewed by Fable): the PPI release by component, a third choice on
+"Inflation by component" with a fourth view for intermediate demand; its rules are in that point.
 
 **Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **approved with the defaults on 12 Dec 2026; Steps 0
 and 1 built that day by Opus and reviewed by Fable (the model, and the sub-tab with its three calculated cards); stopped there
@@ -447,7 +449,24 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   view and re-sorts. Not on FRED, so not shown and named in the note: motor vehicle insurance, prescription drugs, physicians'
   services, dental services, hospital services at item level, fuel oil at item level; BEA's detailed PCE categories. No stand-ins:
   "Transportation services", "Professional services (medical)" and "Hospital and related services" are their own BLS lines. "Data
-  to" is the month shown (the render sets `c.lastRange` to it); the sub line names both releases and the next one from `CAL`.
+  to" is the month shown (the render sets `c.lastRange` to it); the sub line names the three releases and the next one from `CAL`.
+  **PPI** (owner's request, 16 Dec 2026, "the breakdown of PPI"): a third choice, CPI · PCE · PPI, with four views, Core · Food &
+  energy · All items · **Intermediate** (that button is shown for PPI only; choosing CPI or PCE from it lands on All items). Its
+  lines are `IP_LINES.ppi` and `IP_VIEWS.ppi` in `docs/app.js`, the ids in the PPI block of `pipeline/config.py` (139 more FRED
+  ids after the PCE lines; `PPI_FD`, `PPI_FD_CORE`, `PPI_FG`, `PPI_FG_CORE`, `PPI_INT` are reused with an `_NSA` partner). As for
+  CPI, month-on-month is from the seasonally adjusted index and 12 months from the unadjusted one (`L[id][1]` for every source). A
+  PPI line whose second id is its own id has no seasonally adjusted index; and the BLS reviews its adjustment each year and can stop
+  adjusting a line (FRED's adjusted series then stops), so a PPI row is read from its adjusted index only when that index has all
+  three months the row needs, and otherwise both month-on-month figures come from the unadjusted index. Such a row carries an
+  `n.s.a.` tag (`.ip-nsa`, with the reason on hover) and " (not seasonally adjusted)" in the CSV. Intermediate demand (what
+  businesses sell to one another, by type and by stage) is not part of final demand: it sits under "Intermediate", with PPI final
+  demand as its first row for comparison. The BLS revises each PPI figure once, four months after it is first published, and the
+  note says so. A PPI row also stays, read unadjusted, when only its unadjusted series arrived. PPI has no unpublished month. The lines
+  were chosen from the BLS release tables as FRED lists them (`fred.stlouisfed.org/release/tables?rid=46`: Table 1 final demand,
+  Table 4 the detailed lines, Table 7 the adjusted ids): add a line listed there by adding its pair to `config.py` and to
+  `IP_LINES.ppi` and a view, after seeing both codes return data; the named ids are adjusted when they read `PPIFIS`, `PPIDGS`,
+  `PPIDFS`, `PPIDES`, `PPIDSS`, `PPITSS`, `PPIAWS`, `PPITWS`, `PPIFES` and unadjusted when they read `PPIFID`, `PPIFDG`, `PPIFDF`,
+  `PPIFDE`, `PPIFDS`, `PPIDTS`, `PPITAW`, `PPITTW`, `PPIFDC`, `PPICOR` (checked on each series' page: never guess from the name).
 - **Producer vs consumer prices** (Design plan 15, Part C; owner's request 15 Dec 2026; `inf_ppi`, wide, second card of US →
   Economy → Inflation pipeline, `docs/leads.js`: `PPI_PAIRS`, `renderInfPpi`): two lines, % on a year, with a "Compare" picker of six
   pairs (PPI final demand · CPI, the default; core PPI · core CPI; finished goods · CPI; finished goods · core CPI; finished goods ·
@@ -458,7 +477,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   tried); finished goods lead core CPI and CPI services by 7 months (0.72 against 0.67 and 0.64 in the same month), intermediate
   goods lead core finished goods by 6 (0.73 against 0.57). The consumer-less-producer inflation gap was tested against profits
   and fails (profits lead the gap): not built. Two `LB_ROWS` lines carry the two leads onto the Leading board and the pipeline
-  table, whose summary sentence is counted from the rows (`infPipeTest`).
+  table, whose summary sentence is counted from the rows (`infPipeTest`). The latest PPI release line by line is on "Inflation by
+  component" (choose PPI), and the note points there.
 - **Wages vs prices** (Design plan 11, chart 4; `us_realwage`, US → Growth & recession, wide, after "Real retail sales"): average
   hourly earnings of all private employees (`AHE` = FRED `CES0500000003`, from Mar 2006, so % on a year from Mar 2007: the card's
   `earliest`) against CPI, both % on a year (`yoyOf`), with NBER recession bands. The gap is three stacked, unlabelled series added
@@ -708,7 +728,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `asof`; data health flags it after 100 days. The lean rules in `AU_DRIVERS` are printed in the card's note: change both together.
 - **Search** (Ctrl+K; Design plan 8) finds pages, sections, cards, markets and every series in the store ("Data": Enter opens
   the card that draws it, or a **quick look**, one standard card in a dialog, when none does). Give cards a real title at build
-  time; other names go in one table, `SEARCH_ALIAS`, or on the card as `kw: [...]`. A passing design check writes
+  time; other names go in one table, `SEARCH_ALIAS` (a name may stand for several, as `ppi` does), or on the card as `kw: [...]`. A passing design check writes
   `docs/find.json` (each card's series and table rows): commit it with the code. Matching: every word must match; a whole
   word beats the start of a word, which beats letters inside a word; exact names, then pages and sections, come first.
   When a search comes up empty, add an alias or a `kw`, then a pair to `tools/search-check.js`.
@@ -726,7 +746,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (110 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (112 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its

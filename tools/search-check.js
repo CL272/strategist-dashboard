@@ -9,7 +9,7 @@ const URL = process.argv[2] || 'http://localhost:8765/';
 const PAIRS = [
   ['quits', 'card:lab_quits'], ['overtime', 'card:lab_hours'], ['payrolls', 'card:us_jobs'], ['jobless claims', 'card:claims'],
   ['JOLTS', 'card:lab_postings'], ['wages', 'card:lab_quits|card:au_wages'], ['shelter', 'card:inf_rents'], ['rent', 'card:inf_rents'],
-  ['PPI', 'card:inf_ppi'], ['producer prices', 'card:inf_ppi'], ['PPI vs CPI', 'card:inf_ppi'], ['PPI CPI', 'card:inf_ppi'], ['retail sales', 'card:us_retail'], ['housing starts', 'card:us_starts'],
+  ['PPI', 'card:inf_ppi'], ['producer prices', 'card:inf_ppi'], ['PPI vs CPI', 'card:inf_ppi'], ['PPI CPI', 'card:inf_ppi'], ['PPI components', 'card:infl_parts'], ['ppi breakdown', 'card:infl_parts'], ['retail sales', 'card:us_retail'], ['housing starts', 'card:us_starts'],
   ['ISM', 'sub:us/ISM'], ['PMI', 'sub:regime/PMIs & surveys|card:ism_main'], ['Michigan', 'card:us_party'], ['saving rate', 'card:us_sav'],
   ['margin debt', 'card:us_margin'], ['M2', 'card:m2'], ['reverse repo', 'card:netliq|look:RRP'], ['fed funds', 'card:fp_path'],
   ['dot plot', 'sub:cbwatch/Path vs dots'], ['term premium', 'card:val_tp'], ['TIPS', 'mkt:REAL10Y|card:val_tp|card:us_usd_drv'],

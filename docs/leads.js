@@ -434,7 +434,8 @@ function renderInfPpi(c) {
     const rk = llCorrAt(A, B, st0.k, y1990), r0 = llCorrAt(A, B, 0, y1990);
     if (rk != null && r0 != null) since = `Since 1990: correlation ${corrF(rk)} at ${st0.k} months against ${corrF(r0)} in the same month.`;
   }
-  const st = ldLeadPair(c, a, b, state.ppiLead === '1', [plain, about].filter(Boolean).join(' '), { names: nm }, since);
+  const st = ldLeadPair(c, a, b, state.ppiLead === '1', [plain, about].filter(Boolean).join(' '), { names: nm },
+    [since, 'The latest PPI release line by line is on Inflation → Inflation by component (choose PPI).'].filter(Boolean).join(' '));
   ldLeadLabel(c, st);
 }
 function renderInfCore(c) {
