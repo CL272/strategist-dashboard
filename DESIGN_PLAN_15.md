@@ -266,3 +266,9 @@ unadjusted, when only its unadjusted series has arrived; the sub line uses short
 design, search (112) and US click checks were run again after those edits. Left as it is: in "Food & energy" a few lines move
 tens of percent in a month (eggs, fresh vegetables), which sets the one scale for that view, as petrol does for CPI; on a phone
 the long intermediate-demand names wrap over several lines.
+
+**Published and checked live (16 Dec 2026, commit `281ce7c`).** The first run read all 139 new series from FRED, each to
+November 2026, none late or missing. The same comparison on the live site: 923 of 924 figures agree with FRED's files; the one
+that differs is cigarettes' month-on-month change, +2.26% on the page for +2.25% (2.2546%), because the pipeline stores six
+significant digits and that index stands above 1,000 (2,312.605 is kept as 2,312.61). It is the only component series above
+1,000; the storage rule was left alone, since changing it would touch every stored series.
