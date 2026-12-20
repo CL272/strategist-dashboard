@@ -158,6 +158,13 @@ def savings_japan() -> dict:
 # servers (GitHub's included): it never loaded and was removed in Design plan 5, Step 5. The China card shows the OECD annual rate.
 
 
+# ------------------------------------------------------------------ FINRA margin statistics (owner's request, 22 Nov 2026)
+# These two addresses were deleted by mistake on 26 Nov 2026 together with the China saving-rate code above them (Design plan 5,
+# Step 5): from then until 20 Dec the reader stopped with a NameError on every run and the three series stayed at October.
+FINRA_PAGE = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"
+FINRA_XLSX = "https://www.finra.org/sites/default/files/2021-03/margin-statistics.xlsx"   # updated in place each month
+
+
 def finra_margin() -> dict:
     """Monthly customer margin balances at FINRA member firms (USD millions), from January 1997: debit balances in margin
     accounts (margin debt) and free credit balances in cash and margin accounts."""
