@@ -67,6 +67,12 @@ drafted by Claude and links each one to its reports.
    ringgit weaken against the US dollar, 30 November to 4 December 2026" or "US Treasury yields 3 December 2026 why".
    Start from the week's headlines and releases in `facts.json` (titles, times, links, actual figures). About fifteen
    searches in all. Prefer reports dated on the day the move happened (`days`).
+   **Finding the wire's own story** (review of the first four briefs, 20 Dec 2026): a line that rests only on small sites
+   is the weakest kind (six of the first 36 did). Reuters and Bloomberg stories are carried, with the wire credited, by
+   MarketScreener, Kitco ("off the wire"), CNA, Business Recorder, Yahoo Finance, Swissinfo, Euronext's news pages and
+   local US papers and radio sites; Bernama's own site carries its daily ringgit and Bursa reports. Search once more with
+   the headline's words and one of those names before settling for two small sites. Name the wire as the publisher only
+   when the search result shows the wire's credit; otherwise name the site.
 
 5. **Write the file** `docs/brief/<Friday>.json` under the ten rules below:
 
@@ -153,6 +159,10 @@ drafted by Claude and links each one to its reports.
      since early 2024 on the Friday).
    - *How wide.* Say what the report says and no wider ("a weak French survey", not "soft euro-area surveys", when
      Germany's was strong; "the S&P 500 gave up its gain", not "shares", when the Nasdaq kept some).
+   - *Comparisons.* "Most", "biggest since", "longest since", "a 21-month high": only when a cited report says it, and
+     only after it holds on the dashboard's own data (`days`, and the row's history on the page). The brief for 11 Dec
+     said the dollar rose "most against the euro" on a day the Australian dollar and the real moved more: no report said
+     it, and the clause was removed in review.
    - *The page itself.* A source is a page that says it today: not a broker's or aggregator's digest of an unnamed
      article, not a machine-written data page, not a link that may lead to a home page (a broker's copy of a bank's note
      did). Prefer the wire's own story; a re-hosted copy is fine. `d` is the date printed on the article, not the day of

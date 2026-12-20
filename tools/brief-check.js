@@ -120,6 +120,8 @@ function check(file, opts = {}) {
       const distinct = new Set(hosts).size;
       if (!firsts.length && distinct < 2) F(`${at}: needs two reports from different publishers, or one from the first-source list (rule 3)`);
       if (hosts.length !== new Set(hosts).size) W(`${at}: two sources from the same site count as one`);
+      // review of the first four briefs (20 Dec 2026): six of 36 lines rested on smaller sites only; the rule allows it, the reviewer looks there first
+      if (!firsts.length && distinct >= 2) W(`${at}: no wire, newspaper of record or first-hand source: look for the wire's own story (rule 3; WRITER.md step 4 says where copies are found)`);
     });
   }
   if (total > L.drivers) F(`${total} drivers (at most ${L.drivers} in all)`);
