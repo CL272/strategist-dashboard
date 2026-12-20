@@ -1,0 +1,224 @@
+{
+ "v": 1,
+ "week_end": "2026-12-18",
+ "written": "2026-12-20T09:40:00Z",
+ "writer": "Claude (scheduled review)",
+ "summary": "Wall Street rebounded on Thursday as chipmakers led a return to AI shares, lifting Tokyo and Europe, while bank shares pulled Singapore to near a one-year low. Oil jumped after attacks on tankers in the Gulf. The dollar neared a 21-month high before the ECB raised rates; the Bank of Japan raised its rate on Friday. The KLCI ended a 13-session losing run.",
+ "blocks": {
+  "equities": [
+   {
+    "about": "US and European shares",
+    "rows": [
+     "SPX",
+     "NDX",
+     "SX5E"
+    ],
+    "text": "Wall Street surged on Thursday as Nvidia rose nearly 12% and chipmakers led a return to AI shares after weeks of falls, reports said; Europe rebounded as technology shares gained and the ECB raised rates, Reuters said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Yahoo Finance",
+      "d": "2026-12-17",
+      "u": "https://finance.yahoo.com/markets/live/stock-market-today-thursday-december-17-dow-sp-500-nasdaq-lutnick-hearing-micron-earnings-on-deck-091548221.html"
+     },
+     {
+      "p": "The Motley Fool",
+      "d": "2026-12-17",
+      "u": "https://www.fool.com/coverage/stock-market-today/2026/12/17/stock-market-today-dec-17-stocks-surge-as-nvidia-jumps-nearly-12-is-wall-street-s-ai-sell-off-over/"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-17",
+      "u": "https://lufkindailynews.com/news_reuters/business/european-shares-rebound-as-tech-commodity-stocks-gain-ecb-raises-rates/article_757bc039-998e-5895-b731-4d2c16d9ff06.html"
+     }
+    ]
+   }
+  ],
+  "rates": [
+   {
+    "about": "US Treasuries",
+    "rows": [
+     "UST2Y",
+     "UST10Y"
+    ],
+    "text": "Yields rose on Thursday after jobless claims fell to 181,000, below forecasts, and Cleveland Fed President Beth Hammack said rates would need to rise a few more times in 2027, as shares rebounded, reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Newsquawk",
+      "d": "2026-12-17",
+      "u": "https://www.newsquawk.com/headlines/us-market-wrap-stocks-rally-in-tech-led-rebound-weighing-on-bonds"
+     },
+     {
+      "p": "Kalkine Media",
+      "d": "2026-12-17",
+      "u": "https://kalkine.com/news/economic-news/why-does-the-feds-hammack-see-more-hikes-in-2027-with-inflation-at-33-and-the-10-year-at-497"
+     }
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "about": "US dollar and euro",
+    "rows": [
+     "DXY",
+     "EURUSD"
+    ],
+    "text": "The dollar rose to near a 21-month high on Wednesday and the euro fell to its lowest this year as markets priced more Fed tightening and weak data clouded the euro area’s outlook, a day before the ECB’s decision, Reuters and others said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-16",
+      "u": "https://wkzo.com/2026/12/16/dollar-holds-near-21-month-high-as-focus-turns-to-ecb-boe-meetings/"
+     },
+     {
+      "p": "Economies.com",
+      "d": "2026-12-16",
+      "u": "https://www.economies.com/forex/eur-usd-news/euro-falls-below-1.07-as-weak-economic-data-complicate-ecb-policy-outlook-51196"
+     },
+     {
+      "p": "TradingPedia",
+      "d": "2026-12-16",
+      "u": "https://www.tradingpedia.com/2026/12/16/eur-usd-under-pressure-as-dollar-gains-before-ecb/"
+     }
+    ]
+   }
+  ],
+  "commodities": [
+   {
+    "about": "Brent crude",
+    "rows": [
+     "BRENT"
+    ],
+    "text": "It jumped on Wednesday and Thursday after attacks on tankers in the Gulf, off Iraq’s Basra port and in the Strait of Hormuz, and a surprise fall in US crude stocks, reports said; on Tuesday it had touched a four-month low.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-16",
+      "u": "https://finance.yahoo.com/energy/articles/oil-prices-edge-higher-us-020410136.html"
+     },
+     {
+      "p": "InvestingLive",
+      "d": "2026-12-17",
+      "u": "https://investinglive.com/commodities/oil-recap-crude-jumps-circa-4-after-at-least-8-tanker-attacks-in-24-hours/"
+     },
+     {
+      "p": "The Nation",
+      "d": "2026-12-19",
+      "u": "https://www.nationthailand.com/news/world/40074805"
+     }
+    ]
+   },
+   {
+    "about": "Copper",
+    "rows": [
+     "COPPER"
+    ],
+    "text": "It jumped on Thursday as speculators who had bet on further falls bought back positions after technology shares rebounded and the dollar eased, Mining.com reported; Reuters tied the rise to the rally in shares.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Mining.com",
+      "d": "2026-12-17",
+      "u": "https://www.mining.com/copper-price-surges-back-above-12000-as-short-sellers-retreat/"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-18",
+      "u": "https://www.brecorder.com/news/40454056/copper-hits-20-day-high-as-equities-rally"
+     }
+    ]
+   },
+   {
+    "about": "VIX",
+    "rows": [
+     "VIX"
+    ],
+    "text": "It fell on Thursday and Friday as Wall Street rallied, led by AI and semiconductor shares, reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Bloomingbit",
+      "d": "2026-12-17",
+      "u": "https://en.bloomingbit.io/feed/news/126902"
+     },
+     {
+      "p": "The Rio Times",
+      "d": "2026-12-19",
+      "u": "https://www.riotimesonline.com/global-economy-briefing-december-19-2026/"
+     }
+    ]
+   }
+  ],
+  "asia": [
+   {
+    "about": "Tokyo shares",
+    "rows": [
+     "NKY"
+    ],
+    "text": "The Nikkei jumped on Thursday as SoftBank and chip shares rallied, and rose again on Friday, tracking Wall Street, after the Bank of Japan raised its policy rate to 1.5%, the highest in 31 years, reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "BBN Times",
+      "d": "2026-12-17",
+      "u": "https://www.bbntimes.com/global-economy/nikkei-225-surges-to-59-765-96-as-softbank-jumps-11-and-chip-stocks-rally-ahead-of-the-bank-of-japan-decision"
+     },
+     {
+      "p": "Investing.com",
+      "d": "2026-12-18",
+      "u": "https://finance.yahoo.com/markets/world-indices/articles/asia-stocks-rise-tracking-wall-041215199.html"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-18",
+      "u": "https://www.brecorder.com/news/40454308/nikkei-extends-gains-yen-remain-firmer"
+     }
+    ]
+   },
+   {
+    "about": "Singapore shares",
+    "rows": [
+     "STI"
+    ],
+    "text": "The STI fell on Thursday to near a one-year low as banks slid, amid worries over lenders’ exposure to data-centre developers, Reuters and Bloomberg reported.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-17",
+      "u": "https://www.marketscreener.com/news/banks-drag-singapore-stocks-to-near-1-year-low-rupiah-hits-record-trough-ce7850dcde88f321"
+     },
+     {
+      "p": "Bloomberg",
+      "d": "2026-12-18",
+      "u": "https://freemalaysiatoday.com/category/business/2026/12/18/singapore-banks-suffer-us-44bil-rout-as-data-centre-loan-fears-grow"
+     }
+    ]
+   },
+   {
+    "about": "Malaysian shares",
+    "rows": [
+     "KLCI"
+    ],
+    "text": "The KLCI ended a 13-session losing run on Friday as a late rise in index heavyweights lifted it, which a broker linked to funds repositioning before the index expands to 50 members on Monday, Bernama reported.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Bernama",
+      "d": "2026-12-18",
+      "u": "https://www.bernama.com/en/market/news.php?id=2649678"
+     }
+    ]
+   }
+  ]
+ },
+ "none": [
+  "HY_OAS"
+ ],
+ "notes": [
+  "The US high-yield spread on the page is Thursday’s (17 Dec); Friday’s figure was not yet published when this was written."
+ ]
+}
