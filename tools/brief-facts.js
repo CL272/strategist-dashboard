@@ -3,7 +3,9 @@
 // report against it. Nothing here is typed by hand.
 // Usage: node tools/brief-facts.js [--url https://cl272.github.io/strategist-dashboard/] [--week YYYY-MM-DD] [--out tools/brief/facts.json]
 //        [--allow-holiday] [--wait N]
-// --week is the Friday (default: the latest completed week). Exit 0 with the facts written; exit 2 when Friday's closes are not on
+// --week is the Friday (default: the most recent Friday before today by the calendar, UTC; until 20 Dec 2026 it was the last Friday
+// the site had data for, so with a site three days behind the tool gave the week before, exit 0, instead of saying "not ready").
+// Exit 0 with the facts written; exit 2 when Friday's closes are not on
 // the site yet (nothing is written; try again later); exit 1 on any other failure. --allow-holiday accepts a Friday on which the US
 // market was closed (the writer confirms the holiday first and says so in the brief's note). --wait N (Design plan 13 follow-up,
 // 10 Dec 2026): when the site is not ready, look again every 60 seconds until N minutes have passed since the command started
@@ -13,7 +15,9 @@ const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const URL = arg('--url', 'https://cl272.github.io/strategist-dashboard/');
-const WEEK = arg('--week', null), OUT = arg('--out', path.join(__dirname, 'brief', 'facts.json'));
+// the most recent Friday before today (UTC): Saturday to Thursday give the Friday just past; on a Friday, the one a week before
+const calFriday = now => { const d = new Date(now); d.setUTCHours(0, 0, 0, 0); do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() !== 5); return d.toISOString().slice(0, 10); };
+const WEEK = arg('--week', null) || calFriday(process.env.BRIEF_NOW ? Date.parse(process.env.BRIEF_NOW) : Date.now()), OUT = arg('--out', path.join(__dirname, 'brief', 'facts.json'));
 const HOLIDAY = process.argv.includes('--allow-holiday');
 const WAIT = Math.max(0, Math.min(9, parseInt(arg('--wait', '0'), 10) || 0)), T0 = Date.now();   // a foreground command may run 10 minutes
 const mins = () => ((Date.now() - T0) / 60000).toFixed(1);

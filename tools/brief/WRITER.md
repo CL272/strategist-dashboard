@@ -25,7 +25,8 @@ drafted by Claude and links each one to its reports.
 1. **Start from the latest code.**
    `git pull --rebase origin main`
 
-2. **Read the facts.** `node tools/brief-facts.js` (add `--week YYYY-MM-DD` for an earlier Friday). It opens the live site
+2. **Read the facts.** `node tools/brief-facts.js` (the week to the most recent Friday before today; add `--week YYYY-MM-DD`
+   for an earlier Friday). It opens the live site
    and calls the page's own functions, so the facts are exactly the numbers the brief shows. It writes
    `tools/brief/facts.json` (not committed) and prints a summary.
    - **Exit 2: Friday's closes are not on the site.** GitHub refreshes the site only a few times a day, at irregular
