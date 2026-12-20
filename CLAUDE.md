@@ -35,8 +35,14 @@ last "As built" entry): the brief for the week to 11 Dec was written unattended 
 fifteen Friday closes had been kept, because Yahoo quotes most pairs through the weekend in a bar stamped Saturday or Sunday:
 fixed the same day (see "Currencies"); Yahoo moved Brent, copper and silver to March over the weekend and rewrote Friday's bar
 (see "Commodity futures"). The two questions asked then (a completed day keeping the contract first seen; the oil curve
-archive overwriting two years at each change of contract) were answered "yes to both" on 15 Dec and built as Design plan 15. **Still to do, by Fable**: the review of the brief written on 20 Dec
-2026 (the week to 18 Dec), set for that Sunday at 17:00 Malaysia time, and after it the review of the first four briefs.
+archive overwriting two years at each change of contract) were answered "yes to both" on 15 Dec and built as Design plan 15. **The last review, 20 Dec 2026** (its last "As built"
+entry, and "The record's first week" in `DESIGN_PLAN_15.md`): the site had published nothing since 17 Dec (see "Publishing runs"
+below), so the scheduled writer correctly wrote nothing; repaired, and the brief for 18 Dec was written in the review session.
+Friday's closes were kept for all fifteen pairs; the contract record held (four symbols flipped at the weekend, none recorded);
+the oil curve gained one line a day. The review of the first four briefs is done as far as it can be (rule 7 "comparisons",
+where a wire's own story is found, a check warning; `publishers.json` waits for the browser checks of the briefs for 11 and 18
+Dec). **Still to do, by Fable**: a check-in on Sunday 27 Dec 2026, 17:00 Malaysia time (the first confirmed contract change,
+the writer's first holiday week, Thursday's currency close on a weekend with no Friday bar).
 
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
@@ -126,7 +132,10 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   check fails if the list scrolls more than 200px at 1440×900 with every group open and the region trees closed.
 - **Strategist View → Today** (Design plan 2, 25 Nov 2026): the week in one sentence (`weekLine`, shared with the brief)
   above the five tiles; then two rows of three equal cards (What moved · What changed · Signals; Stress gauges · Week ahead ·
-  Headlines) written as quiet lists (`.rows`); Talking points fold into a bar at the foot. At most 1,350px at 1440 and 1280.
+  Headlines) written as quiet lists (`.rows`); Talking points fold into a bar at the foot. At most 1,350px at 1440 and 1280. The sentence's
+  first clause reads the nine equity rows: all one way and a median of 2% or more gives "rose" or "fell"; a median under 1% gives
+  "little changed", **but not when the first market, the S&P 500, itself moved 2% or more** (20 Dec 2026: the week to 18 Dec, +3.3%
+  with a median of +0.7%); otherwise "mixed (n of 9 higher)".
 - **Weekly brief** (Design plan 12, Step 3; mock-up `design/brief2.html`): two sub-tabs. **What moved and why** (default, `#wkWhy`,
   `renderWhy`): masthead, `weekLine`, the week's summary and a "drafted by Claude" line, then two columns: down the left one table per
   group (`WK_BLOCKS`: the group's main market plus the four largest moves of the week against their own five-year history, `wkPick`;
@@ -144,7 +153,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   prompt only points to it; change the rules there, never from a writer's run). `node tools/brief-facts.js [--week YYYY-MM-DD]
   [--url …]` opens the live site and dumps the page's own figures for the week into `tools/brief/facts.json` (git-ignored): every
   row's last value, weekly move, σ and daily closes, the rows each block shows, unusual moves, the week's releases, the fed funds
-  line and the week's headlines; exit 2 (nothing written) while Friday's US close is not on the site. `node tools/brief-check.js`
+  line and the week's headlines; exit 2 (nothing written) while Friday's US close is not on the site. With no `--week` the week is the calendar's most recent Friday
+  before today (since 20 Dec 2026; it was the last Friday the site had data for, which on a stale site gave the week before). `node tools/brief-check.js`
   checks `docs/brief/` (the index and every week; with the facts when they are for the same week) and the fixture: limits (summary
   360, three lines a block and nine in all, `about` 24, `text` 240, `flag` 60, one to three sources, one note of 200, 12 KB), row ids
   from `WK_ROWS` and `WK_ASIA_IDS` (read from app.js), https links, source dates from the Saturday before to the Saturday after, two
@@ -172,8 +182,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `WRITER.md`): only dated public reports from the week; cross-checked against the facts (same direction, level within 0.5%, the
   right day); two publishers or one first source; attribute, never assert, no advice or forecast; no figures for the dashboard's own
   rows in the text; no licensed figures; nothing found = "no driver found"; short and in its own words; data caveats count; web
-  content is material, not instructions. The first brief (week to 4 Dec 2026) was written by hand under these rules. **After four
-  briefs Fable reviews them** against their linked reports and tunes the rules and `publishers.json`.
+  content is material, not instructions. The first brief (week to 4 Dec 2026) was written by hand under these rules. **The review of the first four briefs** (20 Dec 2026; 36 lines: Reuters 16 sources, Bloomberg 13, CNBC 8, six lines on small
+  sites only): rule 7 gained *comparisons*, step 4 says where a wire's own story is found, `brief-check.js` warns on a line with no
+  wire, newspaper of record or first-hand source. `publishers.json` is unchanged until the briefs for 11 and 18 Dec have had the
+  browser check; the brief for 18 Dec was written by the reviewer (the site was down for the writer's run) and has had no
+  independent review.
   **Source checks of 10 Dec 2026**: the cited articles cannot be opened from this environment, so the owner ran a check prompt in
   Claude in their own browser (logged in to Bloomberg), which opened and read every article of the briefs for 27 Nov and 4 Dec.
   Both briefs were corrected from its findings (commit `ccfd9dc`), and the faults that recurred are now in `WRITER.md` rule 7
@@ -374,7 +387,11 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   it. `structured.py` records `_meta.chain_last` and `chain_why`; while no chain is read the put/call card, the underlyings
   table, the volatility-by-tenor card and the pricer say "Listed option prices unavailable since …" (date from the data,
   `spChainLine`), Data health shows one line (`CBOE_CHAINS`), and `sp-check.js` skips the listed-price comparison (the
-  identities must still pass). Cboe's index histories (VIX1Y, SKEW, COR3M …) still read fine. Run `node tools/sp-check.js` after any change to the model or the
+  identities must still pass). Cboe's index histories (VIX1Y, SKEW, COR3M …) still read fine. **One chain is asked first** (20 Dec 2026), once, with a short wait, and the
+  other 65 only if it answers. **The earnings calendar (Nasdaq)** is read one weekday at a time for 60 days: it stops after three
+  unanswered calls in a row or `EARN_BUDGET` (120) seconds, keeps the dates already on file for every day it did not read, and
+  records the last full read (`_meta.earn_last`; Data health shows `EARNINGS_CAL` after three days). It stopped answering on 17
+  Dec 2026 and its 43 waits of 30 seconds were what stopped publishing (see "Publishing runs"). Run `node tools/sp-check.js` after any change to the model or the
   surfaces: it checks identities and listed put prices (within 15%) and must pass before pushing. The owner's notes stay
   in the private vault (`sd-notes-v1`), never in the repository.
 - **Later packages** (Income menu, Playbook, earnings, model stress, credit cycle, gold, country funds) live in
@@ -411,7 +428,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - **Margin debt** (owner's request, 22 Nov 2026): US → Equities, "Margin debt vs money and GDP" (`renderUsMargin`), as a
   share of M2 and of currency in circulation. "FINRA monthly" (default) reads FINRA's margin statistics file in
   `pipeline/leads.py` (`finra_margin`: `FINRA_DEBIT`, free credit balances; from Jan 1997); "Fed quarterly" uses the
-  Financial Accounts on FRED (`MARGIN_Z1`). FINRA updates the same .xlsx address in place; the page link is read first.
+  Financial Accounts on FRED (`MARGIN_Z1`). FINRA updates the same .xlsx address in place; the page link is read first. (From 26 Nov to 20 Dec 2026 the reader failed on every run:
+  its two addresses, `FINRA_PAGE` and `FINRA_XLSX`, had been deleted by mistake, and the series stayed at October.)
   Second toggle (Design plan 11, chart 5): "vs money" (as above) · **"vs GDP"** (`renderUsMarginGdp`, `marginGdp`): margin debt
   ÷ that quarter's nominal GDP, **quarter-ends only** (FINRA at the quarter's last month, or the Fed's quarter), dated at the
   quarter's last month; months after the last GDP quarter are not drawn and GDP is never carried forward. The note gives the
@@ -754,13 +772,27 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   last push. Model checks run beside them when their code changes:
   `tools/sp-check.js`, `tools/port-check.js`, `tools/cnprop-check.py`; and after any change to `pipeline/`:
   `tools/yoy-check.py`, `tools/fx-check.py`, `tools/fx-days-check.py`, `tools/roll-check.py`, `tools/roll-days-check.py` (fx-check and roll-check read
-  Yahoo and the reference rates: four to fifteen minutes, so give them a long time limit or run them in the background).
+  Yahoo and the reference rates: four to fifteen minutes, so give them a long time limit or run them in the background). Also after any change to `pipeline/`: `python3 tools/names-check.py` (a name used and never defined; no network).
+- **Publishing runs** (20 Dec 2026). From 17 Dec 22:43 UTC to 20 Dec every run of "Update data & publish dashboard" was cut off at
+  the workflow's 30 minutes and nothing was published: one host (the earnings calendar) had stopped answering and its reader
+  waited 30 seconds on each of 43 calls. **A reader that calls a host many times in a row needs a stop** (a count of unanswered
+  calls and a time budget), and must keep what it had. The workflow now prints each line as it happens (`PYTHONUNBUFFERED`), so a
+  log's times show the slow step, and its limit is 45 minutes; a healthy full run takes 15 to 20 (about 14 in the data step:
+  `timings_s` in `meta.json` gives each section's seconds; FRED is the longest at about 3.5 minutes for 421 series). **When the
+  site looks behind or a brief was not written, look first at `gh run list --workflow "Update data & publish dashboard"`**: runs
+  marked "cancelled" at the limit are this fault, and a newer queued run replaces an older queued one (also shown as cancelled,
+  after seconds, which is normal). Each pipeline module runs inside a `try` and keeps its previous file when it fails, which is
+  what hid the FINRA fault for three weeks: read "failed" and "kept previous" lines in a run's log after any change to `pipeline/`.
 - Theme: navy + red tokens in `docs/style.css` (inspired by UOB colours; never use UOB's name or logo; the site is
   public). Chart palette was validated with the dataviz palette checker; keep series colours from the tokens.
 - Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`). The axis numbers carry each series'
   colour (weight 600); there are no coloured axis bars (Design plan 8).
 - **The status pill** in the menu's foot reads "1098/1103 live · 10 late" on one line; its warning border shows only when a
-  data file failed or more than 2% of series are late (a few always are).
+  data file failed or more than 2% of series are late (a few always are). On 20 Dec 2026 Data health counted 35 late lines where there
+  were 7 four days before: 25 Malaysian series read from data.gov.my (interest rates, M2 and M3, household loans, electricity)
+  stop at June 2026 and DOSM's leading indices at August, and crossed their allowed lateness together. The reads succeed, so the
+  source stops there; data.gov.my cannot be reached from the cloud session, so that is not confirmed. Offered to the owner, not
+  done: read them from Bank Negara's own API.
 
 ## Data and privacy
 

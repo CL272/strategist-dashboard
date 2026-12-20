@@ -859,3 +859,71 @@ constant-maturity record. **Also asked of the owner.**
 **Next.** The last review is set for Sunday 20 Dec, 17:00 Malaysia time (the week to 18 Dec). That weekend is the first
 normal test of the weekend bars from Saturday on; the weekends after it have no Friday bar (25 Dec, 1 Jan).
 
+**The last review, Sunday 20 Dec 2026 (the week to 18 Dec).** It found the site itself stopped, and that came first.
+
+**Nothing had been published since Thursday 17 Dec, 14:29 UTC.** Fourteen scheduled refreshes, and the one the brief writer
+started, were each cut off at the workflow's 30 minutes inside "Pull latest data". The log could not say where: Python held
+its output back, so every line carried the time of the last flush. The first repaired run, with real times in its log, showed
+the cause: **the earnings calendar (Nasdaq) had stopped answering**, and `structured.py` waited 30 seconds on each of its 43
+daily calls, about 22 minutes. The step had been creeping up before that: the 139 PPI series of 16 Dec added about 80 seconds
+to the FRED step, and on 17 Dec the calendar's slow answers took the structured-products step from 2 minutes to 7 (a full run
+went from 15 to 17 minutes, to 22 to 24, then past 30). Fixed the same hour (`8daede3`, `31bbe15`): the calendar reader stops
+after three unanswered calls in a row or 120 seconds, keeps the dates already on file for every day it did not read, and
+records the last full read (`_meta.earn_last`; Data health shows `EARNINGS_CAL` after three days); one Cboe option chain is
+asked first and the other 65 only if it answers (Cboe's refusals were quick, but 66 requests a run for a refusal known since
+19 Nov was never needed); the workflow sets `PYTHONUNBUFFERED`, so each log line has its own time, and its limit is 45
+minutes. The next runs took 14 minutes in the data step (structured products 82 seconds) and published.
+
+**The brief.** The scheduled writer ran at 14:48, found Friday's closes missing (exit 2), started the one refresh it may
+start (the command was accepted: its first real use), waited four times, saw that refresh cut off too, wrote nothing, pushed
+nothing and sent the phone notification with the cause as far as it could see it. That is the designed behaviour, and its
+report was accurate. It also noticed that `brief-facts.js` without `--week` had given it the week to 11 Dec with exit 0: the
+default was the last Friday the site had data for. The default is now the calendar's most recent Friday before today
+(`7a198d1`), so a stale site reads "not ready". The brief for 18 Dec was then written in this review session under
+`WRITER.md` (`6e2c356`, only `docs/brief/`; writer "Claude (scheduled review)"): nine lines and one row under "no driver
+found" (the US high-yield spread: only data pages and newsletters mentioned it), nineteen searches. Every comparison in it
+was checked on the dashboard's own data before it went in: the dollar index at 106.62 on Wed 16 Dec was its highest close
+since 3 Mar 2025 ("near a 21-month high"); the euro's close that day was its lowest since 4 Mar 2025; Brent's close on Tue
+15 Dec was its lowest since 6 Aug; the Straits Times index on Thu 17 Dec closed at its lowest since 5 Jan; the KLCI fell
+thirteen sessions running to 17 Dec, the longest run on file since 2005. Copper's reports quote the most-traded March
+contract (+3.55% on the Thursday); the page follows December (+3.62%): same day, same direction. Left out because the page
+would not bear it: copper's "one-year low on Tuesday" (the page's December contract closed lower on the Wednesday). Two
+lines rest on small sites only (US Treasuries, VIX); two more searches for a wire's own story found none. A browser check
+prompt for the owner is written as for the earlier weeks. **This brief has had no independent review**: the reviewer wrote it.
+
+**The page's opening sentence.** For this week it read "World equities were little changed" above a table with the S&P 500
++3.3%, the Nasdaq 100 +5.8% and the Nikkei +5.1%: `weekLine` reads the median of nine markets (+0.7%). It no longer says
+"little changed" when the first market, the S&P 500, itself moved 2% or more: "Equities were mixed (6 of 9 higher)"
+(`6db1bf3`). No earlier week's sentence changes (checked back to 30 Oct).
+
+**Friday's currency closes.** All fifteen pairs have Friday 18 Dec kept, by the first run that completed (20 Dec, 09:09 UTC).
+Fourteen equal Friday's last hourly price exactly; USD/CNY is 0.11% above it. This weekend five pairs (EUR, GBP, BRL, TWD,
+THB) had a bar stamped Saturday and nine a bar stamped Sunday; USD/JPY had neither and was kept from its last quote (Fri
+21:59 UTC). USD/MYR for 18 Dec is 4.1800, Bank Negara's middle rate. No `FX_KEPT` line. `fx-days-check` 20 of 20;
+`fx-check --file` 15 pass and one that could not read its reference from here (USD/TWD, FRED's public file). **What the
+outage showed**: the rule needs one run to complete between Friday's close and Monday; had the repair come a day later,
+Friday's close would have been lost for the ten pairs with weekend bars. The next two weekends have no Friday bar (25 Dec,
+1 Jan): the weekend bar's open then belongs to Thursday (case xiv of `fx-days-check`).
+
+**Contracts and the oil curve** are in `DESIGN_PLAN_15.md` (its first week).
+
+**Found on the way.** (i) The FINRA margin-debt reader had failed on every run since 26 Nov: two addresses were deleted by
+mistake with the code above them, the module's `try` turned the NameError into "kept 3 previous", and margin debt stayed at
+October. Restored (`7755a3e`), with `tools/names-check.py`, which fails on any name used in `pipeline/` and never defined
+(it reads the syntax trees; no network). (ii) Data health counted 35 lines late where there were 7 on 16 Dec. Twenty-five are
+Malaysian series read from data.gov.my (interest rates, M2 and M3, household loans, electricity, at June 2026; DOSM's
+leading indices at August), which crossed their allowed lateness between 18 and 20 Dec; the reads succeed, so the source
+stops there. data.gov.my cannot be reached from the review environment, so whether it has newer figures is not known. Bank
+Negara publishes most of them itself; moving them to its own API is offered to the owner, not done.
+
+**The review of the first four briefs** (27 Nov, 4, 11 and 18 Dec; 36 lines). Sixteen sources are Reuters and thirteen
+Bloomberg, most of them copies on other sites; CNBC is cited eight times; six lines rest on small sites only. Changed
+(`72ea450`): rule 7 gains *comparisons* (only when a cited report says it, and only after it holds on the dashboard's data:
+the "most against the euro" of 11 Dec); step 4 says where a wire's own story is found; `brief-check.js` warns on a line with
+no wire, newspaper of record or first-hand source. **`publishers.json` is unchanged, and the review is not complete**: only
+the briefs for 27 Nov and 4 Dec have been checked against their articles in a browser. Whether CNBC or other broadcasters
+should count as a first source needs the checks for 11 and 18 Dec.
+
+**Next.** One more check-in is set for Sunday 27 Dec, 17:00 Malaysia time, for what this review could not see: the first
+contract change confirmed under the new rule; the writer's first holiday week (Friday 25 Dec, the `--allow-holiday` path);
+Thursday's currency close on a weekend with no Friday bar; whether the earnings calendar and FINRA read again.

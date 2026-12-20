@@ -272,3 +272,32 @@ November 2026, none late or missing. The same comparison on the live site: 923 o
 that differs is cigarettes' month-on-month change, +2.26% on the page for +2.25% (2.2546%), because the pipeline stores six
 significant digits and that index stands above 1,000 (2,312.605 is kept as 2,312.61). It is the only component series above
 1,000; the storage rule was left alone, since changing it would touch every stored series.
+
+### The record's first week (review of 20 Dec 2026)
+
+**The record held, under harder conditions than planned.** No run completed between Thursday 17 Dec 14:29 UTC and Sunday 20
+Dec 09:08 UTC (see `DESIGN_PLAN_13.md`), so Thursday and Friday were both recorded by one Sunday run, when Yahoo's symbols
+were again pointing at the next contracts. `archive/futures_days.csv` has one line per completed day and row to 17 Dec for
+all six rows, and 18 Dec for gold and natural gas. For **Brent, WTI, silver and copper** Friday 18 Dec **waits** (`pending`
+on the published rows): Yahoo's symbols close that day on Brent March (87.80), WTI February (80.69), silver March (43.139)
+and copper March (5.45), while the contracts in force have their own closes: Brent February 90.02, WTI January 81.25,
+silver December 42.746, copper December 5.383. The page shows those. **No change was written to
+`archive/futures_rolls.csv`**; `repointed` is empty on every row. Without the rule Friday would have read Brent −2.1% for
++0.4%, WTI −1.0% for −0.3%, silver −0.4% for −1.3% and copper +0.7% for −0.5%, and the week to 18 Dec would have carried
+four contract changes. Whether these are real changes (confirmed by Monday's close, taking effect that day, Friday staying
+on the old contract) or the weekend flip of 13 Dec again (back on Monday, nothing recorded) is decided by Monday's
+completed day: the first confirmed change under the rule has still not been seen.
+
+**The weeks on the page.** Week to 4 Dec: Brent +0.9% (−4.0% as quoted) and gold +3.1% (+3.9%), both with "roll" tags, as
+before. Week to 11 Dec: Brent −7.5%, copper −3.4%, no tag, as before. Week to 18 Dec: no change recorded inside it and no
+tag: Brent +6.2%, gold −1.8%, copper −0.1%. `roll-days-check` 14 cases, no failure; `roll-check` and `roll-check --file`
+on the published file: 6 rows clean.
+
+**The oil curve.** Each `archive/OIL_*.csv` gained exactly four lines since 15 Dec (15, 16, 17 and 18 Dec) and lost or
+changed none. Friday's line was written from the pair of the contract in force (Brent February against February 2028,
+90.02 less 74.19), which is right under either outcome above, because a change takes effect on its second day. The card's
+note names 1 Dec and 23 Nov 2026.
+
+**"Producer vs consumer prices" and the PPI breakdown** with November's release: the six pairs draw and the lead buttons
+read as on 15 Dec (headline none; finished goods to core CPI and to CPI services 7 months, 0.72; intermediate goods to core
+finished goods 6 months, 0.73); none of the series is late.
