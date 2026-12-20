@@ -100,8 +100,8 @@ OCC = re.compile(r"^([A-Z_]+?)(\d{6})([CP])(\d{8})$")
 PCV = re.compile(r"\d{6}([CP])\d{8}$")
 
 
-def chain_surface(sym: str) -> dict | None:
-    r = _get(CBOE_CHAIN.format(sym), timeout=90)
+def chain_surface(sym: str, tries: int = 2, timeout: int = 90) -> dict | None:
+    r = _get(CBOE_CHAIN.format(sym), tries=tries, timeout=timeout)
     if r is None:
         return None
     try:
@@ -305,16 +305,24 @@ def cboe_history(name: str) -> pd.Series | None:
 
 
 # ---------------------------------------------------------------- earnings (Nasdaq calendar)
+EARN_BUDGET = 120   # seconds for the whole calendar read (about 43 calls; a healthy run takes about 30 seconds)
 def earnings(symbols: set[str], days: int = 60) -> dict:
     out = {}
     d0 = date.today()
+    t0, silent = time.time(), 0
     for k in range(days):
         dd = d0 + timedelta(days=k)
         if dd.weekday() >= 5:
             continue
-        r = _get("https://api.nasdaq.com/api/calendar/earnings", {"date": dd.isoformat()}, tries=1, timeout=30)
+        if silent >= 3 or time.time() - t0 > EARN_BUDGET:   # the host is not answering, or answers slowly: stop here (20 Dec 2026)
+            print(f"  earnings calendar: stopped at {dd.isoformat()} ({'no answer three times running' if silent >= 3 else f'over {EARN_BUDGET} seconds'})")
+            out["_stopped"] = dd.isoformat()   # the days from here on were not read: build() keeps the dates it already had for them
+            break
+        r = _get("https://api.nasdaq.com/api/calendar/earnings", {"date": dd.isoformat()}, tries=1, timeout=20)
         if r is None:
+            silent += 1
             continue
+        silent = 0
         try:
             rows = (r.json().get("data") or {}).get("rows") or []
         except Exception:
@@ -397,12 +405,22 @@ def build(status: dict) -> None:
                 rows[u["id"]]["dy"] = round(yahoo_weekly(px)[1], 2)
         # 2. option chains (US shares, ADRs, index proxies, currency ETFs)
         chains_wanted = {u["chain"] for u in U if u.get("chain")} | set(FX_CHAINS.values())
-        surfs = {}
-        with ThreadPoolExecutor(4) as ex:
-            for sym, sf in zip(sorted(chains_wanted), ex.map(chain_surface, sorted(chains_wanted))):
-                if sf:
-                    surfs[sym] = sf
-        print(f"  option chains: {len(surfs)} of {len(chains_wanted)}")
+        # One chain is asked first, once, with a short wait (20 Dec 2026). Cboe has refused these since 19 Nov 2026, and from
+        # 17 Dec its refusals came slowly: asking for all 66 on every run took the data step past the workflow's time limit
+        # and nothing was published for three days. Only when that first chain answers are the others read.
+        surfs, order = {}, sorted(chains_wanted)
+        first = chain_surface(order[0], tries=1, timeout=30) if order else None
+        probe = _CODES.get(CBOE_CHAIN.format(order[0])) if order else None   # 200, 401/403 (refused) or None (no answer)
+        if first:
+            surfs[order[0]] = first
+        if probe == 200:
+            with ThreadPoolExecutor(4) as ex:
+                for sym, sf in zip(order[1:], ex.map(chain_surface, order[1:])):
+                    if sf:
+                        surfs[sym] = sf
+            print(f"  option chains: {len(surfs)} of {len(chains_wanted)}")
+        else:
+            print(f"  option chains: the first one was {'refused' if probe in (401, 403) else 'not answered'}; the other {len(order) - 1} were not asked")
         # 3. per underlying
         ratios, skews = [], []
         for u in U:
@@ -484,6 +502,11 @@ def build(status: dict) -> None:
         # 7. earnings dates (US names) + implied move
         us_syms = {uid for uid, x in rows.items() if x["kind"] == "us"}
         er = earnings(us_syms)
+        cut = er.pop("_stopped", None)
+        if cut:   # the calendar was not read to the end: keep the dates already on file from the first unread day on
+            for sym, e in ((old or {}).get("earnings") or {}).items():
+                if sym in us_syms and sym not in er and str(e.get("d", "")) >= cut:
+                    er[sym] = dict(e)
         for sym, e in er.items():
             fr = rows.get(sym, {}).get("front") or []
             days = (date.fromisoformat(e["d"]) - date.today()).days
@@ -506,7 +529,7 @@ def build(status: dict) -> None:
         refused = sum(1 for sym in chains_wanted if _CODES.get(CBOE_CHAIN.format(sym)) in (401, 403))
         chain_last = date.today().isoformat() if n_chain else (om.get("chain_last") or (
             (pd.Timestamp("1970-01-01") + pd.Timedelta(days=pc_last[-1])).date().isoformat() if pc_last[-1] is not None else None))
-        chain_why = "" if n_chain else ("refused" if refused >= len(chains_wanted) // 2 else "no answer")
+        chain_why = "" if n_chain else ("refused" if probe in (401, 403) or refused >= len(chains_wanted) // 2 else "no answer")
         out = {"_meta": {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "tenors": TENORS, "mny": MNY, "barriers": BARRIERS,
                          "horiz": HORIZ, "endk": ENDK, "ratio": round(ratio, 3), "n_chain": n_chain, "chain_last": chain_last, "chain_why": chain_why},
                "under": rows, "baskets": baskets, "earnings": er, "fx": fx, **idx}
@@ -514,7 +537,7 @@ def build(status: dict) -> None:
         H = {uid: {"d": [int((t - pd.Timestamp("1970-01-01")).days) for t in s.index], "v": [float(f"{v:.5g}") for v in s.values]} for uid, s in hist.items()}
         write("structured_hist.json", H)
         status["STRUCTURED"] = "ok"
-        print(f"  wrote {len(rows)} underlyings ({n_chain} with option prices)" + ("" if n_chain else f"; option chains {chain_why} ({refused} of {len(chains_wanted)} refused), last read {chain_last}"))
+        print(f"  wrote {len(rows)} underlyings ({n_chain} with option prices)" + ("" if n_chain else f"; option chains {chain_why}, last read {chain_last}"))
     except Exception as e:
         print(f"  failed ({type(e).__name__}: {e}); kept previous")
         if old:

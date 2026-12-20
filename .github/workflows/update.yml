@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # a healthy full run takes 15 to 20 minutes; it was 30 until 20 Dec 2026, when slow hosts took three days of runs past it
     steps:
       - uses: actions/checkout@v4
 
@@ -79,6 +79,7 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           ESTAT_APP_ID: ${{ secrets.ESTAT_API_KEY || secrets.ESTAT_APP_ID }}
           FULL: ${{ github.event_name != 'schedule' }}
+          PYTHONUNBUFFERED: "1"   # each line reaches the log as it is printed, so the log's times show which step is slow
         run: python pipeline/update.py
 
       # two runs queued close together can both rewrite today's archive rows; if the rebase clashes,
