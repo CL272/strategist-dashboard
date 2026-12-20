@@ -1361,7 +1361,7 @@ function weekLine(end = state.latest) {
     const side = ws.filter(v => Math.sign(v) === dir).map(Math.abs).sort((a, b) => a - b);
     const a = Math.round(side[Math.min(1, side.length - 1)]), b = Math.round(side[Math.max(0, side.length - 2)]);
     eqs = [`world equities ${dir < 0 ? 'fell' : 'rose'} `, { t: a === b ? `about ${a}%` : `${a}–${b}%`, cls: dir < 0 ? 'dn' : 'up' }];
-  } else if (Math.abs(med) < 1) eqs = ['world equities were little changed'];
+  } else if (Math.abs(med) < 1 && Math.abs(eq[0].w) < 2) eqs = ['world equities were little changed'];   // not when the first market, the S&P 500, itself moved 2% or more (week to 18 Dec 2026: +3.3%, Nasdaq +5.8%, Nikkei +5.1%; the median of nine was +0.7%)
   else eqs = [`equities were mixed (${upN} of ${n} higher)`];
   const keep = state.to; state.to = end; const vz = has('VIX') ? moveZ('VIX', 1) : null; state.to = keep;
   const hy = has('HY_OAS') ? wkChange('HY_OAS', end) : null, hyw = hy && hy.w != null ? hy.w : 0;   // bp
