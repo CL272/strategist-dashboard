@@ -782,7 +782,14 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   site looks behind or a brief was not written, look first at `gh run list --workflow "Update data & publish dashboard"`**: runs
   marked "cancelled" at the limit are this fault, and a newer queued run replaces an older queued one (also shown as cancelled,
   after seconds, which is normal). Each pipeline module runs inside a `try` and keeps its previous file when it fails, which is
-  what hid the FINRA fault for three weeks: read "failed" and "kept previous" lines in a run's log after any change to `pipeline/`.
+  what hid the FINRA fault for three weeks: read "failed" and "kept previous" lines in a run's log after any change to `pipeline/`. **FRED allows 120
+  requests a minute for a key**: the loop asks for one series every `FRED_GAP` (0.62) seconds, `get` waits 15 then 30 seconds on
+  "too many requests" (HTTP 429), and with a key the public file is not tried after the API fails (from GitHub's servers it only
+  times out). Before 20 Dec the loop ran at the limit, and the three refreshes started back to back by that day's pushes had two
+  series refused. **Each push to `main` starts a full refresh**: several pushes in a row mean several runs in a row (a queued run
+  is replaced by a newer one, a running one is not), so batch commits where it does not matter. FRED's public pages
+  (`fred.stlouisfed.org`, used for research from the cloud session on 15 and 16 Dec) answered 403 to the session on 20 Dec:
+  do not lean on them, and never try to get past the refusal.
 - Theme: navy + red tokens in `docs/style.css` (inspired by UOB colours; never use UOB's name or logo; the site is
   public). Chart palette was validated with the dataviz palette checker; keep series colours from the tokens.
 - Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`). The axis numbers carry each series'

@@ -873,6 +873,14 @@ records the last full read (`_meta.earn_last`; Data health shows `EARNINGS_CAL` 
 asked first and the other 65 only if it answers (Cboe's refusals were quick, but 66 requests a run for a refusal known since
 19 Nov was never needed); the workflow sets `PYTHONUNBUFFERED`, so each log line has its own time, and its limit is 45
 minutes. The next runs took 14 minutes in the data step (structured products 82 seconds) and published.
+The day's own pushes then showed a second weak point: three full refreshes ran back to back, FRED answered "too many requests"
+twice in one of them (its limit is 120 requests a minute for a key, and the loop of 421 series ran at that pace), two series
+kept their previous figures, and the FRED step took nearly seven minutes waiting on a fallback that times out from GitHub's
+servers. The loop now asks for one series every 0.62 seconds, a refusal of that kind is answered with a pause of 15 then 30
+seconds, and the fallback is tried only without a key (`93670a9`).
+The last run of the day (10:10 UTC) read 1,380 of 1,380 series with no refusal: 16 minutes in the data step, FRED 267 seconds,
+structured products 82. FINRA's three series are at November; with that month in, the margin-debt surge rule (`margin_surge`,
+context only), which had stayed on with October's frozen figure, shows as ended in November.
 
 **The brief.** The scheduled writer ran at 14:48, found Friday's closes missing (exit 2), started the one refresh it may
 start (the command was accepted: its first real use), waited four times, saw that refresh cut off too, wrote nothing, pushed
