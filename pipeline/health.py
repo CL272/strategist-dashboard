@@ -108,6 +108,12 @@ def build_health(status: dict) -> dict:
             rows.append({"id": "CBOE_CHAINS", "label": f"Listed option prices: {why} (put/call ratios stopped; structured products use estimated volatility)",
                          "source": "Cboe delayed quotes", "file": "structured.json", "freq": "daily", "last": last, "age_days": age,
                          "allowed_days": 10, "state": "stale" if age is None or age > 10 else "ok"})
+        # 20 Dec 2026: the earnings calendar (Nasdaq) can stop answering; the dates then stay as last read, and one line says so
+        el = meta.get("earn_last")
+        if el and (today - datetime.strptime(el, "%Y-%m-%d").date()).days > 3:
+            rows.append({"id": "EARNINGS_CAL", "label": "US earnings dates: the calendar did not answer; dates are as last read",
+                         "source": "Nasdaq earnings calendar", "file": "structured.json", "freq": "daily", "last": el,
+                         "age_days": (today - datetime.strptime(el, "%Y-%m-%d").date()).days, "allowed_days": 3, "state": "stale"})
     except Exception:
         pass
     # Design plan 13, Step 2: Bank Negara's 5pm USD/MYR against Yahoo's round-the-clock ringgit on their latest common date.

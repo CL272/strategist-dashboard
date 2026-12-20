@@ -305,22 +305,27 @@ def cboe_history(name: str) -> pd.Series | None:
 
 
 # ---------------------------------------------------------------- earnings (Nasdaq calendar)
+# From 17 Dec 2026 this calendar stopped answering. The reader used to wait 30 seconds on each of its 43 calls, about 22 minutes,
+# which took the data step past the workflow's 30 minutes: nothing was published from 17 to 20 Dec. Now it stops after three
+# unanswered calls in a row or EARN_BUDGET seconds, and build() keeps the dates already on file for every day it did not read.
 EARN_BUDGET = 120   # seconds for the whole calendar read (about 43 calls; a healthy run takes about 30 seconds)
+EARN_SEED = "2026-12-17"   # the last run that read the whole calendar before `earn_last` was recorded
 def earnings(symbols: set[str], days: int = 60) -> dict:
     out = {}
     d0 = date.today()
-    t0, silent = time.time(), 0
+    t0, silent, unread = time.time(), 0, []
     for k in range(days):
         dd = d0 + timedelta(days=k)
         if dd.weekday() >= 5:
             continue
         if silent >= 3 or time.time() - t0 > EARN_BUDGET:   # the host is not answering, or answers slowly: stop here (20 Dec 2026)
             print(f"  earnings calendar: stopped at {dd.isoformat()} ({'no answer three times running' if silent >= 3 else f'over {EARN_BUDGET} seconds'})")
-            out["_stopped"] = dd.isoformat()   # the days from here on were not read: build() keeps the dates it already had for them
+            out["_stopped"] = dd.isoformat()   # the days from here on were not read
             break
         r = _get("https://api.nasdaq.com/api/calendar/earnings", {"date": dd.isoformat()}, tries=1, timeout=20)
         if r is None:
             silent += 1
+            unread.append(dd.isoformat())
             continue
         silent = 0
         try:
@@ -334,6 +339,8 @@ def earnings(symbols: set[str], days: int = 60) -> dict:
                 out[sym] = {"d": dd.isoformat(), "when": "after close" if "after" in t else "before open" if "pre" in t else "",
                             "eps": row.get("epsForecast") or ""}
         time.sleep(0.25)
+    if unread:
+        out["_unread"] = unread   # days asked for and not answered
     return out
 
 
@@ -405,9 +412,8 @@ def build(status: dict) -> None:
                 rows[u["id"]]["dy"] = round(yahoo_weekly(px)[1], 2)
         # 2. option chains (US shares, ADRs, index proxies, currency ETFs)
         chains_wanted = {u["chain"] for u in U if u.get("chain")} | set(FX_CHAINS.values())
-        # One chain is asked first, once, with a short wait (20 Dec 2026). Cboe has refused these since 19 Nov 2026, and from
-        # 17 Dec its refusals came slowly: asking for all 66 on every run took the data step past the workflow's time limit
-        # and nothing was published for three days. Only when that first chain answers are the others read.
+        # One chain is asked first, once, with a short wait (20 Dec 2026): Cboe has refused these since 19 Nov 2026, and one
+        # request a run is enough to learn that. Only when that first chain answers are the other 65 read.
         surfs, order = {}, sorted(chains_wanted)
         first = chain_surface(order[0], tries=1, timeout=30) if order else None
         probe = _CODES.get(CBOE_CHAIN.format(order[0])) if order else None   # 200, 401/403 (refused) or None (no answer)
@@ -502,11 +508,13 @@ def build(status: dict) -> None:
         # 7. earnings dates (US names) + implied move
         us_syms = {uid for uid, x in rows.items() if x["kind"] == "us"}
         er = earnings(us_syms)
-        cut = er.pop("_stopped", None)
-        if cut:   # the calendar was not read to the end: keep the dates already on file from the first unread day on
+        cut, miss = er.pop("_stopped", None), set(er.pop("_unread", []))
+        if cut or miss:   # not every day was read: keep the dates already on file for the days that were not
             for sym, e in ((old or {}).get("earnings") or {}).items():
-                if sym in us_syms and sym not in er and str(e.get("d", "")) >= cut:
+                d = str(e.get("d", ""))
+                if sym in us_syms and sym not in er and d >= date.today().isoformat() and (d in miss or (cut and d >= cut)):
                     er[sym] = dict(e)
+        earn_last = date.today().isoformat() if not (cut or miss) else (((old or {}).get("_meta") or {}).get("earn_last") or EARN_SEED)
         for sym, e in er.items():
             fr = rows.get(sym, {}).get("front") or []
             days = (date.fromisoformat(e["d"]) - date.today()).days
@@ -531,7 +539,8 @@ def build(status: dict) -> None:
             (pd.Timestamp("1970-01-01") + pd.Timedelta(days=pc_last[-1])).date().isoformat() if pc_last[-1] is not None else None))
         chain_why = "" if n_chain else ("refused" if probe in (401, 403) or refused >= len(chains_wanted) // 2 else "no answer")
         out = {"_meta": {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "tenors": TENORS, "mny": MNY, "barriers": BARRIERS,
-                         "horiz": HORIZ, "endk": ENDK, "ratio": round(ratio, 3), "n_chain": n_chain, "chain_last": chain_last, "chain_why": chain_why},
+                         "horiz": HORIZ, "endk": ENDK, "ratio": round(ratio, 3), "n_chain": n_chain, "chain_last": chain_last, "chain_why": chain_why,
+                         "earn_last": earn_last},   # the last day the whole earnings calendar was read
                "under": rows, "baskets": baskets, "earnings": er, "fx": fx, **idx}
         write("structured.json", out)
         H = {uid: {"d": [int((t - pd.Timestamp("1970-01-01")).days) for t in s.index], "v": [float(f"{v:.5g}") for v in s.values]} for uid, s in hist.items()}
