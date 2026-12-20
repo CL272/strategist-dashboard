@@ -106,9 +106,13 @@ def get(url: str, params: dict | None = None, tries: int = 3) -> requests.Respon
             last = f"HTTP {r.status_code}: {r.text[:160].strip()}"
             if 400 <= r.status_code < 500 and r.status_code != 429:
                 break   # client error: retrying will not help
+            if r.status_code == 429 and i < tries - 1:
+                time.sleep(15 * (i + 1))   # "too many requests": the host wants a pause, so 15 then 30 seconds (20 Dec 2026)
+                continue
         except requests.RequestException as e:
             last = type(e).__name__
-        time.sleep(2 * (i + 1))
+        if i < tries - 1:
+            time.sleep(2 * (i + 1))
     last = scrub(last or "unknown error")
     host = url.split("/")[2]
     print(f"      request failed ({host}): {last}")
@@ -293,6 +297,12 @@ def fx_keep(rows: list[tuple]) -> None:
     k.sort_values(["id", "date"]).to_csv(FX_KEPT, index=False, date_format="%Y-%m-%d")
 
 
+# FRED allows 120 requests a minute for a key. The loop used to wait 0.2 seconds after each of its series, which with quick answers
+# ran past that: on 20 Dec 2026, with 421 series, FRED answered "too many requests" and two series kept their previous figures.
+# One series every 0.62 seconds is about 97 a minute; 421 series take about four and a half minutes.
+FRED_GAP = 0.62
+
+
 def fetch_fred(series_id: str, api_key: str | None, start: str = START_DATE) -> pd.Series | None:
     s = None
     if api_key:
@@ -302,13 +312,16 @@ def fetch_fred(series_id: str, api_key: str | None, start: str = START_DATE) -> 
         if r is not None:
             obs = r.json().get("observations", [])
             s = pd.Series({pd.Timestamp(o["date"]): o["value"] for o in obs})
-    if s is None:  # no key, or the API failed: public CSV download
+    if s is None and not api_key:   # no key (a local run): the public file. With a key it is no fallback: from GitHub's servers it
+        # times out, three waits of 30 seconds for each series the API refused (20 Dec 2026)
         r = get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": series_id, "cosd": start})
         if r is None:
             return None
         from io import StringIO
         df = pd.read_csv(StringIO(r.text))
         s = pd.Series(df.iloc[:, 1].values, index=pd.to_datetime(df.iloc[:, 0]))
+    if s is None:
+        return None
     s = pd.to_numeric(s, errors="coerce").dropna()
     return s if len(s) else None
 
@@ -762,6 +775,7 @@ def main() -> int:
     print(f"FRED: {len(FRED)} series")
     fails_in_a_row = 0
     for sid, code, label, group, kind, unit, *rest in FRED:
+        t_one = time.time()
         start = rest[0] if rest else START_DATE
         # if FRED is unreachable, stop hammering it and keep previous data
         s = None if fails_in_a_row >= 3 else fetch_fred(code, fred_key, start)
@@ -780,7 +794,7 @@ def main() -> int:
         else:
             status[sid] = "missing"
         print(f"  {sid:<12} {status[sid]}")
-        time.sleep(0.2)
+        time.sleep(max(0.05, FRED_GAP - (time.time() - t_one)))   # at least FRED_GAP seconds from one series to the next
     write("fred.json", fred)
     _lap("fred", t0)
 
