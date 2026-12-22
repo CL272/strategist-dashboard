@@ -32,6 +32,8 @@ from fetch import ARCHIVE_DIR, avg3, load_existing, month_grid, pack, quarter_gr
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dashboard data refresh)"}
 GSCPI_URL = "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
 ZORI_URL = "https://files.zillowstatic.com/research/public_csvs/zori/Metro_zori_uc_sfrcondomfr_sm_month.csv"
+EBP_URL = "https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv"
+NOWCAST_URL = "https://www.clevelandfed.org/-/media/files/webcharts/inflationnowcasting/nowcast_{}.json?sc_lang=en"
 OECD = "https://sdmx.oecd.org/public/rest/data/{flow}/{key}"
 DGM = "https://api.data.gov.my/data-catalogue/"
 
@@ -338,6 +340,52 @@ def gscpi() -> dict:
         raise RuntimeError("short GSCPI")
     return {"GSCPI": _ser(s, "Global supply chain pressure (NY Fed)", "sd", "Federal Reserve Bank of New York, Global Supply Chain Pressure Index",
                           group="Macro · Inflation")}
+
+
+def ebp() -> dict:
+    """The Fed's excess bond premium (Gilchrist-Zakrajsek; FEDS Notes, updated monthly): the part of US corporate bond spreads
+    not explained by expected defaults, and the Fed staff model's odds of a recession starting within 12 months. From Jan 1973."""
+    r = requests.get(EBP_URL, headers=UA, timeout=60)
+    r.raise_for_status()
+    x = pd.read_csv(io.BytesIO(r.content))
+    x.index = pd.to_datetime(x["date"], errors="coerce")
+    x = x[x.index.notna()]
+    if len(x) < 600 or not {"ebp", "est_prob"} <= set(x.columns):
+        raise RuntimeError("short or changed file")
+    src = "Federal Reserve Board, excess bond premium (Favara, Gilchrist, Lewis and Zakrajsek, FEDS Notes, updated monthly)"
+    return {"EBP": _ser(_month(pd.to_numeric(x["ebp"], errors="coerce")), "Excess bond premium (Fed)", "pp", src),
+            "EBP_PROB": _ser(_month(pd.to_numeric(x["est_prob"], errors="coerce") * 100), "Recession odds from the excess bond premium, 12 months (Fed)", "%", src)}
+
+
+NC_META: dict = {}
+NC_ROWS = (("CPI", "CPI Inflation", "CPI"), ("CORE", "Core CPI Inflation", "Core CPI"), ("PCE", "PCE Inflation", "PCE prices"), ("CPCE", "Core PCE Inflation", "Core PCE prices"))
+
+
+def nowcast() -> dict:
+    """Cleveland Fed inflation nowcasts, updated each working day. For every month: the last nowcast on file (for a month already
+    published, the one standing when it came out) and the figure first published, month on month and on a year. From mid-2013."""
+    out, asof = {}, ""
+    for kind, fname, unit in (("M", "month", "% on the month"), ("Y", "year", "% on a year")):
+        r = requests.get(NOWCAST_URL.format(fname), headers=UA, timeout=60)
+        r.raise_for_status()
+        now, act = {}, {}
+        for m in r.json():
+            y, mm = (int(k) for k in m["chart"]["subcaption"].split("-"))
+            t = pd.Timestamp(y, mm, 1)
+            asof = max(asof, str(m["chart"].get("_comment", ""))[:10])
+            for s in m["dataset"]:
+                v = [float(d["value"]) for d in s.get("data", []) if d.get("value") not in (None, "")]
+                if v:
+                    name = s["seriesname"]
+                    (act if name.startswith("Actual ") else now).setdefault(name.replace("Actual ", ""), {})[t] = v[-1]
+        for sid, name, lab in NC_ROWS:
+            if len(now.get(name, {})) < 100 or len(act.get(name, {})) < 100:
+                raise RuntimeError("short or changed file")
+            src = "Federal Reserve Bank of Cleveland, inflation nowcasting"
+            out[f"NC_{sid}_{kind}"] = _ser(_month(pd.Series(now[name]).sort_index()), f"{lab}: Cleveland Fed nowcast, {unit}", "%", src, group="Macro · Inflation")
+            out[f"NCA_{sid}_{kind}"] = _ser(_month(pd.Series(act[name]).sort_index()), f"{lab}: as first published, {unit}", "%", src, group="Macro · Inflation")
+    NC_META.update(asof=asof)
+    return out
 
 
 def zori() -> dict:
@@ -743,7 +791,9 @@ def build(status: dict) -> None:
     fred, yahoo, asia = load_existing("fred.json"), load_existing("yahoo.json"), load_existing("asia.json")
     files = [fred, yahoo, asia, load_existing("korea.json"), load_existing("taiwan.json"), load_existing("derived.json")]
     out: dict = {}
-    steps = (("GSCPI", gscpi, ("GSCPI",)), ("Zillow rents", zori, ("ZORI_",)), ("OECD leading-index diffusion", cli_diffusion, ("LD_CLI_DIFF",)),
+    steps = (("GSCPI", gscpi, ("GSCPI",)), ("Zillow rents", zori, ("ZORI_",)),
+             ("Fed excess bond premium", ebp, ("EBP",)), ("Cleveland Fed inflation nowcast", nowcast, ("NC_", "NCA_")),   # review of 22 Dec 2026
+             ("OECD leading-index diffusion", cli_diffusion, ("LD_CLI_DIFF",)),
              ("OECD breadth without share prices", cli_diffusion_xsp, ("LD_CLI_DIFF_XSP",)),
              ("OECD money", lambda: money(fred, asia), ("LD_RNM6", "LD_RBM6")), ("Malaysia pulse", malaysia, ("MY_",)),
              ("G10 excess liquidity", lambda: excess_liquidity(fred, yahoo), ("LD_EL_",)),
@@ -770,7 +820,7 @@ def build(status: dict) -> None:
             for k in kept:
                 status[k] = "stale (kept previous)"
     out["_meta"] = {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "cli_econ": CLI_ECON, "money_w": MONEY_W,
-                    "gc": dict(GC_META) if GC_META else (old.get("_meta") or {}).get("gc")}   # Design plan 9: the composite's rule, parts and turns
+                    "gc": dict(GC_META) if GC_META else (old.get("_meta") or {}).get("gc"), "nowcast": dict(NC_META) if NC_META else (old.get("_meta") or {}).get("nowcast")}   # Design plan 9: the composite's rule, parts and turns
     write("leads.json", out)
 
 

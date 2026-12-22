@@ -3,7 +3,8 @@ Entry point for the GitHub workflow, which runs every 30 minutes.
 
 - Headlines are refreshed on every run.
 - The full data refresh (all markets, FRED, curves, Asia) runs when a daily slot
-  has passed since the last full refresh: 22:30 UTC (06:30 SGT) and 10:15 UTC (18:15 SGT).
+  has passed since the last full refresh: 22:05 UTC (06:05 SGT) and 10:15 UTC (18:15 SGT; pipeline/due.py).
+  The headlines workflow starts that refresh on time, because GitHub's own schedule is irregular.
   A manual run or a code push (FULL=true) always does the full refresh.
 """
 from __future__ import annotations
@@ -16,8 +17,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch  # noqa: E402
 import news   # noqa: E402
+from due import SLOTS_UTC   # noqa: E402
 
-SLOTS_UTC = [(22, 30), (10, 15)]
 DATA_FILES = ["yahoo.json", "fred.json", "derived.json", "curves.json", "asia.json", "meta.json"]
 
 

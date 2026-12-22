@@ -4,7 +4,8 @@ on:
   schedule:
     # asked for every 30 minutes, but GitHub fires it only a few times a day at irregular times (2 to 4 runs a day,
     # gaps of about 8 hours and up to 26, measured over 32 days to 10 Dec 2026). Headlines every run; full data refresh
-    # once a daily slot (06:30 and 18:15 Singapore) has passed - see pipeline/update.py. A push or a manual run
+    # once a daily slot (06:05 and 18:15 Singapore) has passed - see pipeline/update.py. Since 22 Dec 2026 the headlines
+    # workflow starts the slot's refresh on time (pipeline/due.py); this schedule is the backup. A push or a manual run
     # ("Run workflow", or gh workflow run) always does the full refresh.
     - cron: "7,37 * * * *"
   workflow_dispatch:           # "Run workflow" button in the Actions tab

@@ -52,6 +52,7 @@ const LB_ROWS = [
   { id: 'NEWORDER', mode: 'yoy', name: 'Core capital-goods orders', group: 'Growth', lead: IPY, claim: '3–6 m', home: ['us', 'ISM'] },
   { id: 'CURVE_3m10y_LONG', mode: 'level', name: 'Yield curve, 10Y − 3M', group: 'Growth', lead: UNR, sign: -1, claim: '6–24 m (inversions before recessions)', home: ['fixed', 'Curves'] },
   { id: 'BAA_10Y', mode: 'chg12', name: 'Corporate bond spread (Baa), 12M change', group: 'Growth', lead: PAY, sign: -1, claim: 'wider spreads lead job cuts', home: ['stress', 'Credit cycle'] },
+  { id: 'EBP', mode: 'level', name: 'Excess bond premium (Fed)', group: 'Growth', lead: PAY, sign: -1, claim: 'about a year ahead of recessions', home: ['stress', 'Credit cycle'] },   // review of 22 Dec 2026
   { id: 'SLOOS_CI', mode: 'level', name: 'Banks tightening loan standards', group: 'Growth', lead: PAY, sign: -1, claim: '2–4 quarters', home: ['stress', 'Credit cycle'] },
   { id: 'NFCI', mode: 'level', name: 'Financial conditions (Chicago Fed)', group: 'Growth', lead: PAY, sign: -1, claim: '6 m', home: ['liquidity', 'Credit, money & rates'] },
   { id: 'M2REAL', mode: 'yoy', name: 'Real M2 money', group: 'Growth', lead: IPY, claim: '6–12 m (monetarist)', home: ['us', 'Cycle sequence'] },
@@ -188,7 +189,7 @@ function ldHistory(groups, months = 120) {   // share of tested leads improving 
   }
   return out;
 }
-state.lbBreadth = 'groups';
+state.lbBreadth = 'all';
 function renderLbBreadth(c) {
   if (ldWait(c)) return;
   const yrs = Math.max(3, Math.round((state.to - state.from) / (365.25 * DAY))), mo = Math.min(240, yrs * 12);
@@ -197,18 +198,23 @@ function renderLbBreadth(c) {
     drawPair(c, { name: 'Tested leads improving, % (growth, global, markets)', data: pts(all, state.from, state.to) }, { name: 'S&P 500, % YoY', data: pts(yoyOf('SPX', 12), state.from, state.to) },
       { fmtA: v => fmtNum(v, 0) + '%', fmtB: pctF1, axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) + '%', zeroB: true });
   } else {
-    const L = [['All growth leads', LB_GROWTH], ['US growth & jobs', ['Growth', 'Jobs']], ['Global & Asia', ['Global & Asia']], ['Market canaries', ['Markets']], ['Inflation (rising)', ['Inflation']]]
-      .map(([name, g]) => ({ name, data: pts(ldHistory(g, mo), state.from, state.to) })).filter(x => x.data.length);
+    // two lines at rest; the three groups on their own view; 3-month averages, because a group of four moves in steps of 25 (five monthly lines were unreadable; 22 Dec 2026)
+    const by = state.lbBreadth === 'groups', avg = h => ({ t: h.t.slice(2), v: h.v.slice(2).map((v, i) => (v + h.v[i + 1] + h.v[i]) / 3) });
+    const L = (by ? [['US growth & jobs', ['Growth', 'Jobs']], ['Global & Asia', ['Global & Asia']], ['Market canaries', ['Markets']]] : [['Growth leads improving', LB_GROWTH], ['Inflation leads rising', ['Inflation']]])
+      .map(([name, g]) => ({ name: name + ', 3M average', data: pts(avg(ldHistory(g, mo)), state.from, state.to) })).filter(x => x.data.length);
     if (!L.length) return setEmpty(c, 'Waiting for data.');
     drawLines(c, L, { fmt: v => fmtNum(v, 0) + '%', axisFmt: v => fmtNum(v, 0) + '%', hlines: [{ y: 50 }], endLabels: false, areas: recessionAreas(state.from, state.to) });
   }
-  setNote(c, 'The breadth of the leads: the share of tested leads whose 3-month direction points to improvement (for inflation: to rising prices). Readings below 50% for several months have come before slowdowns; a rebound from below 30% before recoveries. The leads are chosen with the full history, so this is a description of the past, not a back-tested signal. Shaded: US recessions.');
+  setNote(c, 'The breadth of the leads: the share of tested leads whose 3-month direction points to improvement (for inflation: to rising prices). Drawn as a 3-month average. Readings below 50% for several months have come before slowdowns; a rebound from below 30% before recoveries. The leads are chosen with the full history, so this is a description of the past, not a back-tested signal. Shaded: US recessions.');
   setSource(c, 'Dashboard calculation from the Leading board’s tested rows');
+}
+function lbTurns() {   // leads whose 3-month direction changed in their latest month (also read by the Strategist View's What changed)
+  const out = []; for (const { row, r } of ldBoard()) { const p = ldRead(row, 1); if (!p || p.dir === r.dir || r.dir === 0) continue; out.push({ row, r, p }); }
+  return out;
 }
 function renderLbChanges(c) {
   if (ldWait(c)) return;
-  const b = htmlBody(c), out = [];
-  for (const { row, r } of ldBoard()) { const p = ldRead(row, 1); if (!p || p.dir === r.dir || r.dir === 0) continue; out.push({ row, r, p }); }
+  const b = htmlBody(c), out = lbTurns();
   out.sort((x, y) => (y.r.t - x.r.t) || (y.r.tested - x.r.tested));
   if (!out.length) { b.append(el('div', { class: 'empty', text: 'No lead changed direction in its latest month.' })); return; }
   const tb = el('tbody'), csv = [['Indicator', 'Turned', 'Data month', 'Tested lead']];
@@ -874,7 +880,9 @@ function renderMyPay(c) {
 function renderMyCars(c) {
   if (ldWait(c)) return;
   ldLeadPair(c, ['MY_CARS', 'yoy', 'New car registrations, % YoY'], ['MY_RETAIL_YOY', 'level', 'Retail trade, % YoY'], false, 'Cars are the biggest purchase most households make, so registrations show confidence and credit early.', { fmtA: pctF1, axisA: v => fmtNum(v, 0) + '%' },
-    'Registrations swing with model launches and tax changes (the 2020 sales-tax holiday), so read the trend over several months.');
+    'Registrations swing with model launches and tax changes (the 2020 sales-tax holiday), so read the trend over several months. The axis stops at +100%: the rises of spring 2021 and mid-2022, measured against lockdown months when almost nothing was registered, run off the chart.');
+  if (!c.inst || c.chartEl.hidden) return;   // the lockdown base: April 2021 is thousands of % above April 2020 (22 Dec 2026)
+  c.inst.setOption({ yAxis: [{ min: -100, max: 100 }, {}] }); fixAxisDecimals && fixAxisDecimals(c);
 }
 function renderMyArrivals(c) {
   if (ldWait(c)) return; const L = [['MY_ARR', 'All arrivals'], ['MY_ARR_SG', 'From Singapore'], ['MY_ARR_CN', 'From China']].filter(([id]) => has(id)); if (!L.length) return setEmpty(c, 'Waiting for data.');
@@ -1110,7 +1118,7 @@ function buildLeads() {
   setTimeout(() => loadLeads().then(() => { if (['weekly', 'overview', 'regime', 'us', 'asia', 'my', 'cn'].includes(state.tab)) renderTab(); }), 500);   // small file (~200 KB): loaded after the first page is drawn
   const rg = $('#regGrid');
   makeCard(rg, { key: 'lb_table', title: 'Leading board', wide: true, range: false, seg: { key: 'lbView', options: LB_GROUPS.map(g => [g, g]) }, render: renderLbTable });
-  makeCard(rg, { key: 'lb_breadth', title: 'Breadth of the leads', defaultRange: '10Y', seg: { key: 'lbBreadth', options: [['groups', 'By group'], ['spx', 'vs S&P 500']] }, render: renderLbBreadth });
+  makeCard(rg, { key: 'lb_breadth', title: 'Breadth of the leads', defaultRange: '10Y', seg: { key: 'lbBreadth', options: [['all', 'Growth · inflation'], ['groups', 'By group'], ['spx', 'vs S&P 500']] }, render: renderLbBreadth });
   makeCard(rg, { key: 'lb_changes', title: 'Leads that turned this month', range: false, render: renderLbChanges });
   for (const k of ['lb_table', 'lb_changes']) { const r = cards[k].root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
   const ug = $('#usGrid');
@@ -1140,6 +1148,7 @@ function buildLeads() {
   makeCard(ug, { key: 'inf_paid', title: 'Factory prices paid vs CPI', defaultRange: 'MAX', earliest: Date.UTC(1990, 0, 1),
     ...leadCard('infPaidLead', ['PHILLY_PP', 'level', 'Philadelphia Fed prices paid'], ['CPI', 'yoy', 'CPI, % YoY'], 5, 'Factories report the prices they pay for materials before those costs reach shop prices.') });
   makeCard(ug, { key: 'inf_core', title: 'Underlying inflation', defaultRange: '10Y', render: renderInfCore });
+  makeCard(ug, { key: 'inf_now', title: 'Inflation nowcast (Cleveland Fed)', wide: true, range: false, kw: ['nowcast', 'next cpi', 'cpi estimate', 'pce estimate', 'inflation tracker'], render: renderInfNow });   // review of 22 Dec 2026
   // Run 2: global breadth and money, canaries, Asian trade pulse, China credit, Malaysia pulse, presidential cycle, put/call
   makeCard(rg, { key: 'gl_diff', title: 'Breadth of the leading indices', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1990, 0, 1),
     seg: { key: 'glDiffT', select: true, label: 'Compare with', prefix: 'vs', options: GL_DIFF_T.map(x => [x[0], x[2].replace(/,.*$/, '')]) },
@@ -1165,7 +1174,7 @@ function buildLeads() {
   makeCard(mg, { key: 'my_pulse', title: 'Malaysia pulse', wide: true, range: false, render: renderMyPulse });
   makeCard(mg, { key: 'my_pay', title: 'Online payments (FPX)', defaultRange: '3Y', render: renderMyPay });
   makeCard(mg, { key: 'my_cars', title: 'Car registrations vs retail', defaultRange: '10Y', render: renderMyCars });
-  makeCard(mg, { key: 'my_arrivals', title: 'Tourist arrivals', defaultRange: 'MAX', render: renderMyArrivals });
+  makeCard(mg, { key: 'my_arrivals', title: 'Tourist arrivals', defaultRange: 'MAX', earliest: Date.UTC(2020, 0, 1), render: renderMyArrivals });
   makeCard(mg, { key: 'my_ee', title: 'Electronics exports vs chips', defaultRange: '10Y', render: renderMyEe });
   { const r = cards.my_pulse.root; r.querySelector('[title^="Focus"]').hidden = true; r.querySelector('[title^="Download chart as"]').hidden = true; }
   const sg = $('#seaGrid');
@@ -1452,4 +1461,105 @@ function buildPmi() {
   makeCard(g, { key: 'pmi_table', title: 'PMIs and business surveys', wide: true, range: false, render: renderPmiTable });
   makeCard(g, { key: 'pmi_chart', title: 'Surveys over time', wide: true, defaultRange: '10Y',
     seg: { key: 'pmiView', options: [['pmi', 'US & China PMIs'], ['m', 'Manufacturing'], ['s', 'Services']] }, render: renderPmiChart });
+}
+
+// ------------------------------------------------------------------ Review of 22 Dec 2026: the Fed's excess bond premium (Stress → Credit cycle)
+// The part of US corporate bond spreads that expected defaults do not explain, published monthly by the Federal Reserve Board. The lead is
+// the dashboard's own test, live; the recession odds are the Fed staff model's own published figure beside the New York Fed's curve model.
+state.ccEbp = 'jobs'; state.ccEbpLead = '1';
+function renderCcEbp(c) {
+  if (ldWait(c)) return; if (!has('EBP', 'EBP_PROB')) return setEmpty(c, 'Waiting for data.');
+  const odds = state.ccEbp === 'odds', a = asOf(S.EBP, state.latest), b = asOf(S.EBP, addMonths(a.t, -3)), p = asOf(S.EBP_PROB, state.latest), p3 = asOf(S.EBP_PROB, addMonths(a.t, -3));
+  if (c.seg2El) c.seg2El.hidden = odds;
+  const now = `${sign(a.v)}${fmtNum(Math.abs(a.v), 2)}pp in ${monthLab(a.t)}, from ${sign(b.v)}${fmtNum(Math.abs(b.v), 2)}pp three months earlier; the Fed staff model puts the odds of a recession starting within 12 months at ${fmtNum(p.v, 0)}% (${fmtNum(p3.v, 0)}% then).`;
+  const what = 'The excess bond premium is the part of corporate bond spreads that expected defaults do not explain: how willing investors are to hold credit risk. Above zero = more reluctant than usual.';
+  if (odds) {
+    const L = [{ name: 'From the excess bond premium (Fed)', data: pts(S.EBP_PROB, state.from, state.to) }]; if (has('REC_PROB_NYF')) L.push({ name: 'From the yield curve (NY Fed)', data: pts(S.REC_PROB_NYF, state.from, state.to) });
+    drawLines(c, L, { fmt: v => fmtNum(v, 0) + '%', axisFmt: v => fmtNum(v, 0) + '%', areas: recessionAreas(state.from, state.to), endLabels: false });
+    setNote(c, `${now} ${what} Two models, two inputs: credit and the yield curve. Grey = US recessions. Both also rose at times without a recession.`);
+  } else {
+    const st = ldLeadPair(c, ['EBP', 'level', 'Excess bond premium, pp'], ['PAYEMS', 'yoy', 'Payrolls, % YoY'], state.ccEbpLead === '1', now, { fmtA: v => sign(v) + fmtNum(Math.abs(v), 2), axisA: v => fmtNum(v, 1) }, what);
+    ldLeadLabel(c, st);
+  }
+  setSource(c, 'Federal Reserve Board, excess bond premium (monthly update)' + (odds ? '; NY Fed via FRED' : '; BLS via FRED'));
+}
+
+// ------------------------------------------------------------------ Review of 22 Dec 2026: inflation nowcasts (US → Economy → Inflation)
+// The Cleveland Fed's own daily estimates of the inflation figures not yet published. The usual miss is worked out here from its record.
+const NC_LINES = [['CPI', 'CPI'], ['CORE', 'Core CPI'], ['PCE', 'PCE prices'], ['CPCE', 'Core PCE prices']];
+function renderInfNow(c) {
+  if (ldWait(c)) return; if (!has('NC_CORE_M', 'NCA_CORE_M', 'NC_CORE_Y')) return setEmpty(c, 'Waiting for data.');
+  const b = htmlBody(c), tb = el('tbody'), heads = ['', 'Last published', 'Next release', 'The one after', 'Usual miss', 'Repeating last month'];
+  const csv = [['Measure', 'Month', 'Kind', '% on the month', '% on a year']], pm = v => sign(v) + fmtNum(Math.abs(v), 2) + '%', at = (id, t) => { const x = has(id) ? asOf(S[id], t) : null; return x && x.t === t ? x.v : null; };
+  const cell = (kind, id, t) => { const m = at(`${kind}_${id}_M`, t), y = at(`${kind}_${id}_Y`, t); if (m == null) return el('td', { class: 'num muted', text: '–', title: 'No nowcast yet for that month' });
+    csv.push([id, monthLab(t), kind === 'NC' ? 'nowcast' : 'as first published', m, y]);
+    return el('td', { class: 'num' }, el('b', { text: pm(m) }), y == null ? '' : ` · ${fmtNum(y, 1)}% YoY`, el('span', { class: 'muted small', text: ` ${MONTHS[new Date(t).getUTCMonth()]}` })); };
+  const miss = {};
+  for (const [id, name] of NC_LINES) {
+    if (!has(`NC_${id}_M`, `NCA_${id}_M`)) continue;
+    const A = S[`NCA_${id}_M`], last = A.t[A.t.length - 1], E = [], R = [];
+    for (let i = Math.max(1, A.t.length - 24); i < A.t.length; i++) { const n = at(`NC_${id}_M`, A.t[i]); if (n == null) continue; E.push(Math.abs(n - A.v[i])); if (addMonths(A.t[i], -1) === A.t[i - 1]) R.push(Math.abs(A.v[i] - A.v[i - 1])); }
+    const mean = x => x.length ? x.reduce((p, q) => p + q, 0) / x.length : null; miss[id] = [mean(E), mean(R), E.length];
+    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: name }), cell('NCA', id, last), cell('NC', id, addMonths(last, 1)), cell('NC', id, addMonths(last, 2)),
+      el('td', { class: 'num', text: miss[id][0] == null ? '–' : '±' + fmtNum(miss[id][0], 2), title: `Average gap between the last nowcast and the figure first published, ${E.length} latest releases, percentage points on the month` }),
+      el('td', { class: 'num muted', text: miss[id][1] == null ? '–' : '±' + fmtNum(miss[id][1], 2), title: 'The same gap if the month before is simply repeated' })));
+  }
+  b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { text: h, class: i ? '' : 'l' })))), tb)));
+  c.csv = csv;
+  const nx = ['cpi', 'pce'].map(k => { const d = ipNext(k); return d ? `${k.toUpperCase()} ${d}` : null; }).filter(Boolean), m = LEADS._meta && LEADS._meta.nowcast, k = miss.CORE, L = S.NCA_CORE_M, t = addMonths(L.t[L.t.length - 1], 1), v = at('NC_CORE_M', t);
+  setNote(c, `${v == null ? '' : `The Cleveland Fed’s model puts core CPI for ${monthLab(t)} at ${pm(v)} on the month. `}${nx.length ? `Next releases: ${nx.join('; ')}. ` : ''}Each figure is the Cleveland Fed’s own estimate${m && m.asof ? ` as of ${nice(dayMs(m.asof))}` : ''}, updated each working day from oil and petrol prices and the inflation data already out; core figures barely move between releases. `
+    + (k && k[0] != null && k[1] != null ? `Over the last ${k[2]} core CPI releases it missed by ${fmtNum(k[0], 2)} points on average, against ${fmtNum(k[1], 2)} for repeating the month before. ` : '') + '“Last published” is the figure as first released, so it can differ from the revised one on other cards.');
+  setSource(c, 'Federal Reserve Bank of Cleveland, inflation nowcasting');
+}
+
+// ------------------------------------------------------------------ Review of 22 Dec 2026: Where the evidence disagrees (Strategist View → Mixed evidence)
+// Six questions; for each, readings that are already on the dashboard, one mark each (1 = the first answer, −1 = the second, 0 = neither).
+// A question is split when it has marks on both sides. A count of what the pages say: no score, no weight, no call. The rules are in the
+// card's note (SPLIT_RULES): change both together. Each reading opens the page it comes from.
+const SPLIT_RULES = 'Rules. US growth: growth momentum above or below zero; 60% or more, or 40% or fewer, of the tested US growth and jobs leads improving; GDPNow at 2.5% or more, or 1% or less. US inflation: inflation momentum; the same shares of the inflation leads; 10-year breakeven up or down 15bp in 3 months; the Cleveland Fed’s core CPI rate 0.1 point above or below the last one published. The Fed: what futures price; core PCE inflation at 2.5% or more, or 2% or less; unemployment down 0.2 or up 0.3 point in 12 months. US shares: the S&P 500 above its 200-day average with positive 12-1 month momentum, or below with negative; 60% or more, or 40% or fewer, of large caps above their 200-day average; the same shares of the market canaries. Credit and stress: stress composite below its 50th or at its 75th percentile; the excess bond premium down or up 0.15 point in 3 months; no more banks tightening than easing, or 20% net tightening; VIX curve normal or inverted; peak signposts at half their average at past peaks, or at that average. Outside the US: the shares of the global and Asian leads; of the other equity indices above their 200-day average; China’s official factory PMI at 50.5 or more, or 49.5 or less.';
+function splitRows() {
+  const T = state.latest, B = ldBoard(), out = [], cut = (v, hi, lo) => v == null ? null : v >= hi ? 1 : v <= lo ? -1 : 0, r1 = v => Math.round(v * 100) / 100;
+  const q = (name, yes, no, L) => { L = L.filter(x => x && x.m != null); const up = L.filter(x => x.m > 0), dn = L.filter(x => x.m < 0); if (L.length > 1) out.push({ name, yes, no, up, dn, mid: L.filter(x => x.m === 0), split: Math.min(up.length, dn.length) }); };
+  const R = (m, txt, ...go) => ({ m, txt, go });
+  const leads = (g, lab) => { const k = ldCount(B, g); return k.n >= 3 ? R(cut(k.up / k.n, 0.6, 0.4), `${k.up} of ${k.n} ${lab}`, 'regime', 'Leading board') : null; };
+  const val = (id, f) => { if (!has(id)) return null; const a = asOf(S[id], T); return a ? f(a) : null; }, ago = (id, t, m) => { const x = asOf(S[id], addMonths(t, -m)); return x ? x.v : null; };
+  const quad = has('REG_QUAD') ? asOf(S.REG_QUAD, T) : null, rg = quad ? `, regime ${QUADS[quad.v].name}` : '';
+  q('US growth', 'Stronger', 'Weaker', [val('REG_GM', a => R(Math.sign(a.v), `growth momentum ${zf(a.v)}${rg} (${monthLab(a.t)})`, 'regime', 'Regime now')), leads(['Growth', 'Jobs'], 'growth and jobs leads improving'),
+    val('GDPNOW', a => R(cut(a.v, 2.5, 1), `GDPNow ${sign(a.v)}${fmtNum(Math.abs(a.v), 1)}%`, 'us', 'Growth & jobs'))]);
+  q('US inflation', 'Rising', 'Easing', [val('REG_IM', a => R(Math.sign(a.v), `inflation momentum ${zf(a.v)} (${monthLab(a.t)})`, 'regime', 'Regime now')), leads(['Inflation'], 'inflation leads rising'),
+    val('BE10Y', a => { const p = ago('BE10Y', a.t, 3); return p == null ? null : R(cut(r1(a.v - p), 0.15, -0.15), `10-year breakeven ${bp((a.v - p) * 100)} in 3 months`, 'fixed', 'Curves & yields'); }),
+    val('NCA_CORE_Y', a => { const n = asOf(S.NC_CORE_Y, addMonths(a.t, 1)); return n && n.t > a.t ? R(cut(r1(n.v - a.v), 0.1, -0.1), `core CPI nowcast ${fmtNum(n.v, 1)}% after ${fmtNum(a.v, 1)}%`, 'us', 'Inflation') : null; })]);
+  const f = typeof FP !== 'undefined' && FP ? fedRow() : null, pce = has('CORE_PCE') ? asOf(yoyOf('CORE_PCE'), T) : null;
+  q('The Fed', 'Higher rates', 'Lower rates', [f && f.read !== '–' ? R(f.read === 'Hikes priced' ? 1 : f.read === 'Cuts priced' ? -1 : 0, f.gauge, 'cbwatch', 'Policy monitor') : null,
+    pce ? R(cut(r1(pce.v), 2.5, 2), `core PCE inflation ${fmtNum(pce.v, 1)}% (${monthLab(pce.t)})`, 'us', 'Inflation') : null,
+    val('UNRATE', a => { const p = ago('UNRATE', a.t, 12); return p == null ? null : R(cut(r1(p - a.v), 0.2, -0.3), `unemployment ${fmtNum(a.v, 1)}%, ${sign(a.v - p)}${fmtNum(Math.abs(a.v - p), 1)} in a year`, 'us', 'Growth & jobs'); })]);
+  const tr = has('SPX') ? trendStats('SPX') : null, br = TICK ? breadth('US') : null, b2 = br && br.t.length ? asOf(brSer(br, 'a200'), T) : null;
+  q('US shares', 'Firm', 'Weak', [tr && tr.mom != null ? R(tr.vs200 > 0 && tr.mom > 0 ? 1 : tr.vs200 < 0 && tr.mom < 0 ? -1 : 0, `S&P 500 ${fmtNum(Math.abs(tr.vs200), 1)}% ${tr.vs200 >= 0 ? 'above' : 'below'} its 200-day average`, 'markets', 'Breadth & trend') : null,
+    b2 ? R(cut(b2.v, 60, 40), `${fmtNum(b2.v, 0)}% of large caps above theirs`, 'us', 'Equities') : null, leads(['Markets'], 'market canaries improving')]);
+  const vx = has('VIX', 'VIX3M') ? asOf(S.VIX3M, T).v / asOf(S.VIX, T).v : null; let sg = null;
+  if (SIGN) { const n = SIGN.n_peaks, pk = SIGN.share.slice(0, n).filter(x => x != null), av = pk.reduce((x, y) => x + y, 0) / pk.length; let j = SIGN.share.length - 1; while (j > n && SIGN.share[j] == null) j--;
+    if (SIGN.share[j] != null && j >= n) sg = R(SIGN.share[j] >= av ? -1 : SIGN.share[j] <= av / 2 ? 1 : 0, `${SIGN.triggered[j]} of ${SIGN.evaluated[j]} peak signposts triggered`, 'stress', 'Peak signposts'); }
+  q('Credit and stress', 'Calm', 'Strained', [val('STRESS_COMPOSITE', a => R(a.v < 50 ? 1 : a.v >= 75 ? -1 : 0, `stress composite ${ordinal(Math.max(1, a.v))} percentile`, 'stress', 'Stress composite')),
+    val('EBP', a => { const p = ago('EBP', a.t, 3); return p == null ? null : R(cut(r1(p - a.v), 0.15, -0.15), `excess bond premium ${sign(a.v - p)}${fmtNum(Math.abs(a.v - p), 2)} in 3 months`, 'stress', 'Credit cycle'); }),
+    val('SLOOS_CI', a => R(a.v <= 0 ? 1 : a.v >= 20 ? -1 : 0, `${fmtNum(a.v, 0)}% of banks net tightening`, 'stress', 'Credit cycle')), vx == null ? null : R(vx < 1 ? -1 : 1, `VIX curve ${vx < 1 ? 'inverted' : 'normal'} (${fmtNum(vx, 2)})`, 'posvol', 'Volatility'), sg]);
+  const ix = OV_EQ.filter(id => has(id) && !/^(SPX|NDX|DJI|RUT|SOX)/.test(id)).map(id => { const a = asOf(S[id], T), m = a && ma(S[id], a.i, 200); return m ? a.v > m : null; }).filter(x => x != null), iu = ix.filter(Boolean).length;
+  if (has('CN_BCI') && typeof cnPmiPrep === 'function') cnPmiPrep();
+  q('Outside the US', 'Stronger', 'Weaker', [leads(['Global & Asia'], 'global and Asian leads improving'), ix.length ? R(cut(iu / ix.length, 0.6, 0.4), `${iu} of ${ix.length} equity indices above their 200-day average`, 'markets', 'Breadth & trend') : null,
+    val('CN_PMI', a => R(cut(r1(a.v), 50.5, 49.5), `China factory PMI ${fmtNum(a.v, 1)} (${monthLab(a.t)})`, 'regime', 'PMIs & surveys'))]);
+  return out.sort((x, y) => (y.split > 0) - (x.split > 0));   // split questions first, otherwise in the order above
+}
+function renderOvSplit(c) {
+  if (ldWait(c)) return;
+  const b = htmlBody(c), L = splitRows(), n = L.filter(x => x.split).length, tb = el('tbody'), csv = [['Question', 'Answer', 'Reading']];
+  const links = (xs, cl) => xs.flatMap((x, i) => [i ? ' · ' : '', el('a', { href: '#', class: 'sp-l' + (cl || ''), text: x.txt, title: 'Open the page it comes from', onclick: e => { e.preventDefault(); goSub(...x.go); } })]);
+  for (const x of L) {
+    const side = (word, xs) => el('td', { class: xs.length ? 'l' : 'l sp-0' }, xs.length ? el('b', { text: word + ': ' }) : el('span', { class: 'muted', text: 'none' }), ...links(xs));
+    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l' }, el('b', { text: x.name }), el('div', { class: 'small ' + (x.split ? 'sp-on' : 'muted'), text: x.split ? `Split ${x.up.length} to ${x.dn.length}` : x.up.length + x.dn.length > 1 ? 'One way' : x.up.length + x.dn.length ? 'One reading only' : 'No clear reading' })),
+      side(x.yes, x.up), side(x.no, x.dn), el('td', { class: x.mid.length ? 'l muted' : 'l muted sp-0' }, ...(x.mid.length ? links(x.mid, ' muted') : ['–']))));
+    for (const [w, xs] of [[x.yes, x.up], [x.no, x.dn], ['Neither', x.mid]]) for (const y of xs) csv.push([x.name, w, y.txt]);
+  }
+  b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table sp-table' }, el('thead', {}, el('tr', {}, ...['Question', 'Evidence one way', 'Evidence the other way', 'Neither'].map(h => el('th', { class: 'l', text: h })))), tb)));
+  c.csv = csv; setCount(c, `${n} of ${L.length} questions split`);
+  setNote(c, `${n ? `The dashboard’s own pages point both ways on ${L.filter(x => x.split).map(x => x.name.replace(/^The Fed$/, 'the Fed').replace(/^(Credit|Outside)/, s => s.toLowerCase())).join(', ')}.` : 'On every question the readings with a clear direction agree.'} Each reading counts once, with no weights: a split shows where to look, not which side is right. ${SPLIT_RULES}`);
+  setSource(c, 'Dashboard calculation from the pages linked');
 }

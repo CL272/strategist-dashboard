@@ -92,7 +92,8 @@ const allowed = (card, label) => ALLOW.some(([k, re]) => (k === '*' || k === car
               if (pick) state[pick.key] = v; state[leadSeg.key] = '0'; c.render(); await W(60); const a = first();
               state[leadSeg.key] = '1'; c.render(); await W(60); const z = first(); out.presses++;
               const box = c.seg2El && leadSeg === c.seg2 ? c.seg2El : [...c.root.querySelectorAll('.card-tools .seg')].find(s => s.textContent.includes('As measured')), btn = box ? box.querySelectorAll('button')[1] : null;
-              if (a === z && !(btn && btn.title === 'No lead found')) out.dead.push(`${id} · the lead button does not move the line${v != null ? ` (${v})` : ''}`);
+              if (a === z && !(btn && (btn.title === 'No lead found' || !btn.offsetParent)))   // a view without a lead hides the button (excess bond premium, Recession odds)
+                out.dead.push(`${id} · the lead button does not move the line${v != null ? ` (${v})` : ''}`);
             }
             state[leadSeg.key] = keep[0]; if (pick) state[pick.key] = keep[1]; c.render(); await W(40);
           }

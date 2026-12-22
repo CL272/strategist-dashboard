@@ -9,7 +9,8 @@ How a signal is tested
   - For each horizon (1, 3, 6, 12 months): the target's move after each event against its move in all months over the
     same period (the baseline): median, quartiles, share of rises (hit rate), edge = median after events − baseline.
   - Tier (at the best horizon): "Tested edge" = 12+ events, hit rate at least 12 points away from the baseline's in the
-    signal's direction, and the edge has the same sign in both halves of the history. "Thin evidence" = 6 to 11 events
+    signal's direction, the edge has the same sign in both halves of the history, and random timing does as well at most
+    5% of the time (`luck`; a rule that fails only this is "Thin evidence"). "Thin evidence" = 6 to 11 events
     and at least 20 points. "Not enough history" = fewer than 6 events. Otherwise "Context only".
 Ideas = signals that are on now and still inside their best horizon, grouped by target and direction.
 Divergences = pairs that normally move together, now apart by more than 2 standard deviations (weekly data).
@@ -19,6 +20,7 @@ Isolated: a failure keeps the previous file.
 from __future__ import annotations
 
 import json
+import zlib
 from datetime import datetime, timezone
 
 import numpy as np
@@ -31,6 +33,7 @@ from leads import GC_TURN   # Design plan 9: the global cycle composite's turn r
 FILES = ["yahoo.json", "fred.json", "derived.json", "asia.json", "cbwatch.json", "korea.json", "taiwan.json", "gpu.json", "ramp.json", "leads.json", "structured.json"]
 HORIZONS = (1, 3, 6, 12)
 TIER_W = {"Tested edge": 3, "Thin evidence": 1, "Context only": 0, "Not enough history": 0}
+LUCK_N, LUCK_MAX = 1000, 0.05   # chance test: random placements per rule, and the most often chance may do as well for "Tested edge"
 DOWN = {"Tested edge": "Thin evidence", "Thin evidence": "Context only"}
 NAMES = {"TWSE": "Taiwan Weighted", "KOSPI": "KOSPI", "JCI": "Jakarta Composite", "NIFTY": "Nifty 50", "COPPER": "Copper", "IN_10Y": "India 10Y yield",
          "AAXJ": "Asia ex-Japan (AAXJ)", "LH_SPX": "S&P 500", "SPX": "S&P 500", "UST10Y": "US 10Y yield", "GOLD": "Gold", "KLCI": "FBM KLCI",
@@ -49,7 +52,7 @@ REGION = {"TWSE": ["Taiwan", "US"], "KOSPI": ["Korea", "US"], "JCI": [], "NIFTY"
 # BIS China credit about a year; regional Fed surveys, canary ratios and online payments none
 LAG2 = ("TIC_", "QUITS", "JOLTS", "LD_CLI_DIFF", "LD_GC", "LD_RNM6", "LD_RBM6", "MY_CARS", "MY_ARR", "MY_ELEC", "MY_EXP_EE", "MY_EXP_VOL",
         "AU_TRIM_YOY", "AU_LOANS", "AU_HOUSE_PX", "AU_WPI_YOY")   # Australian quarterly data: published about 4 to 8 weeks after the quarter
-LAG1 = ("FINRA_", "CARTS", "UMS_", "UMC_", "UME_", "CNP_", "CNR_", "PERMIT1", "HSN1F", "MSACSR", "TEMPHELPS", "AWOTMAN", "FT_EMP", "RES_JOBS", "LD_BASKET", "ZORI_US", "GSCPI", "WAGE_ATL", "LD_ASIA_PULSE",
+LAG1 = ("EBP", "FINRA_", "CARTS", "UMS_", "UMC_", "UME_", "CNP_", "CNR_", "PERMIT1", "HSN1F", "MSACSR", "TEMPHELPS", "AWOTMAN", "FT_EMP", "RES_JOBS", "LD_BASKET", "ZORI_US", "GSCPI", "WAGE_ATL", "LD_ASIA_PULSE",
         "IMPORT_PX", "PPI_FD", "CPI_SHELTER", "CPI_GOODS", "STICKY_CPI", "AU_UNEMP", "AU_HSI", "AU_CPI_M",
         "PPI_FG", "PPI_INT", "CPI_SVC",   # Design plan 15 (PPI_FD covers PPI_FD_CORE, PPI_FG covers PPI_FG_CORE)
         "JP_MEM")   # Design plan 8: the Bank of Japan's memory-chip price indices, published the month after
@@ -413,6 +416,49 @@ def study(cond: pd.Series, target: pd.Series, kind: str, d: int, gap: int) -> di
                 stats={str(h): v for h, v in stats.items()}, best_h=best, tier=tier, history_from=str(start.date()) if start is not None else None, wf=wf)
 
 
+def luck(ev, target: pd.Series, kind: str, d: int, best: int | None, start, key: str) -> dict | None:
+    """Could the record be chance? (22 Dec 2026: with 126 rules, some earn a tier by luck.) The rule's switch-on dates are moved
+    together to a random later point of the same history (wrapping round), so their number and spacing stay and only their timing is
+    random, LUCK_N times, and graded by the same tier test, best horizon included. p = the share of placements whose best hit-rate
+    gap is at least the rule's own; pass_ = the share that would have earned "Tested edge" (the old test alone), pass_new = with the
+    chance test too. Seeded by the rule's id, so a tier does not flicker from one run to the next."""
+    t = target[(target.index >= max(start, target.first_valid_index()))]
+    L = len(t)
+    pos = t.index.get_indexer(pd.DatetimeIndex(ev))
+    pos = pos[pos >= 0]
+    if best is None or L < 60 or len(pos) < 6:
+        return None
+    rng = np.random.default_rng(zlib.crc32(key.encode()))
+    F = {h: fwd(t, h, kind).to_numpy(dtype=float) for h in (3, 6, 12)}
+    base = {h: (float((f[~np.isnan(f)] > 0).mean() * 100), float(np.nanmedian(f))) for h, f in F.items() if (~np.isnan(F[h])).sum() >= 24}
+
+    def grade(p):   # (best gap, passes the old "Tested edge" test) for one placement
+        g = None
+        for h, (bh, bm) in base.items():
+            x = F[h][p]
+            ok = ~np.isnan(x)
+            if ok.sum() and (g is None or d * ((x[ok] > 0).mean() * 100 - bh) > g[0]):
+                g = (d * ((x[ok] > 0).mean() * 100 - bh), h, int(ok.sum()), d * (float(np.median(x[ok])) - bm))
+        if g is None:
+            return -999.0, False
+        gap, h, n, edge = g
+        if n < 12 or gap < 12 or edge <= 0:
+            return gap, False
+        q, f = np.sort(p), F[h]
+        mid = q[len(q) // 2]
+        for lo, hi in ((0, mid), (mid, L)):
+            x, b = f[q[(q >= lo) & (q < hi)]], f[lo:hi]
+            x, b = x[~np.isnan(x)], b[~np.isnan(b)]
+            if len(x) < 2 or len(b) < 12 or d * (np.median(x) - np.median(b)) <= 0:
+                return gap, False
+        return gap, True
+    own = grade(pos)[0]
+    G = [grade((pos + s) % L) for s in rng.integers(1, L, LUCK_N)]
+    gaps, ok = np.array([g[0] for g in G]), np.array([g[1] for g in G])
+    cut = float(np.quantile(gaps, 1 - LUCK_MAX))
+    return dict(p=round(float((gaps >= own - 1e-9).mean()), 3), pass_old=round(float(ok.mean()), 4), pass_new=round(float((ok & (gaps >= cut)).mean()), 4))
+
+
 def walk_forward(ev, target, kind, d, valid) -> dict | None:
     """Out-of-sample check: pick the best horizon on the first 60% of the history only, then test that horizon on the
     last 40% (events and baseline from that period alone). Passes if the later events still beat the baseline in the
@@ -552,6 +598,10 @@ def build(status: dict) -> None:
                 if sp:   # owner's rule: keep, but one tier lower (circular with equity markets, and revised after the fact)
                     res["tier"] = DOWN.get(res["tier"], res["tier"])
                     res["downgrades"].append("contains share prices")
+                lk = res["luck"] = luck([pd.Timestamp(x) for x in res["events"]], tgt_full, r["kind"], r["dir"], res["best_h"], cond.first_valid_index(), r["id"])
+                if res["tier"] == "Tested edge" and (lk is None or lk["p"] > LUCK_MAX):
+                    res["tier"] = DOWN["Tested edge"]
+                    res["downgrades"].append("random timing does as well too often")
                 wf = res.get("wf") or {}
                 if wf.get("verdict") == "failed" and TIER_W[res["tier"]] > 0:   # did not hold up out of sample
                     res["tier"] = DOWN.get(res["tier"], res["tier"])
@@ -614,7 +664,10 @@ def build(status: dict) -> None:
             w = v.resample("W-FRI").last().dropna()
             ex[k] = {"label": NAMES.get(k, k), "kind": "price", "d": [int((t - pd.Timestamp("1970-01-01")).days) for t in w.index], "v": [round(float(x), 6) for x in w.values]}
         out = dict(generated=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), signals=sigs, ideas=out_ideas, divergences=divs, log=log, extra=ex,
-                   tiers=list(TIER_W), horizons=list(HORIZONS))
+                   tiers=list(TIER_W), horizons=list(HORIZONS),
+                   luck=dict(n=LUCK_N, max=LUCK_MAX, tested=sum(s["tier"] == "Tested edge" for s in sigs), rules=len(sigs),
+                             expected=round(sum((s["luck"] or {}).get("pass_new", 0) for s in sigs), 1),
+                             expected_old=round(sum((s["luck"] or {}).get("pass_old", 0) for s in sigs), 1)))
         write("signals.json", out)
         status["SIGNALS"] = "ok"
         n_on = sum(s["on"] for s in sigs)

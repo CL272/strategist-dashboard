@@ -2,6 +2,14 @@
 
 The owner cannot edit code; every change is made here and published by GitHub Actions to GitHub Pages.
 
+**Review of 22 Dec 2026** (the owner asked Opus for a review of looks, data, leading indicators and anything else a strategist
+needs; "go ahead and build the first batch" the same day). Built: the refresh on time, a chance check on the signals, monthly
+series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
+evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
+"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. Offered and not built: the
+San Francisco Fed's daily news sentiment, Treasury auctions and withheld tax, a regime-odds table, release scenarios. Tested and
+left out: business applications (its lead on payrolls goes without 2020–21).
+
 **Design plan 15** (`DESIGN_PLAN_15.md`, written by Fable on 15 Dec 2026 from the owner's two answers and one request of that
 day, researched first; built the same day by two Opus sub-agents side by side, each reviewed by Fable before its push). **Part A**:
 a firm record of which futures contract each completed day belongs to, and a change of contract only once it is confirmed on a
@@ -208,6 +216,15 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   late): both fixed by Design plan 13, see the next two points.
   **The brief's page**: "Data out this week" shows a release dated only by its usual window as the window ("1–8 Dec"), never the
   window's first day, and the week ahead leaves out a windowed release whose figure is already out (Australia's GDP, 9 Dec 2026).
+- **Refresh on time** (22 Dec 2026; `pipeline/due.py`): GitHub fires the update workflow's schedule only a few times a day, so the US
+  close was on the site by 09:00 Malaysia time on 4 of 21 mornings. The headlines workflow (`news.yml`) runs round the clock, so on
+  each 10-minute round it asks `due.py`, which says yes when a weekday slot (`SLOTS_UTC`, the one list, also used by `update.py`:
+  22:05 UTC = 06:05 Malaysia time, after the US close and once currency closes are final; 10:15 UTC) passed less than 3 hours ago
+  and no run of `update.yml` that was not cancelled or failed was created since; at most three tries a slot. The schedule stays as the
+  backup. This is the site's own workflow, not the Weekly brief's writer, whose permissions did not change.
+- **Monthly series have no weekly change** (22 Dec 2026; `slowSer` in app.js: a median gap of more than 14 days over the last dozen
+  readings): China's 10-year yield, the SGS 10Y and SORA rows show "–" for 1D, 1W and the 1W σ, and `moveZ` leaves them out of
+  "What moved". A release whose figure is out leaves "Week ahead" at once.
 - **Commodity futures: one contract at a time** (Design plan 13, Steps 3 and 4, 9 Dec 2026). Yahoo's front-month symbols (`BZ=F`,
   `GC=F`, `HG=F` …) jump on the day Yahoo moves to the next contract (Brent −5.46% on 1 Dec 2026, natural gas +11.90% on 27 Nov) and
   flip between contracts during a day. `pipeline/futures.py` (registry `FUT`: BRENT, WTI, GOLD, SILVER, COPPER, NATGAS; iron ore
@@ -378,6 +395,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Signals are research prompts, never recommendations. A rule whose input has stopped (older than Data health allows:
   `stopped` in `signals.py`, sharing `allowed_for` and `classify` with `health.py`) is not read on its frozen figure: it
   shows "no recent data" (`no_recent`), logs nothing and keeps its record.
+- **Chance check on signals** (22 Dec 2026; the owner approved a higher bar; `luck` in `signals.py`): with 126 rules, some look good
+  by luck. Each rule's switch-on dates are moved together to a random point of the same history (`LUCK_N` = 1,000 times, seeded by the
+  rule's id so tiers do not flicker) and graded the same way, best horizon included; `p` = how often that did at least as well.
+  "Tested edge" now also needs p ≤ `LUCK_MAX` (5%); a rule failing only this is "Thin evidence". On 22 Dec 2026 seven rules went from
+  tested to thin (`cu_au_dn`, `regime_1`, `vix_low`, `r_aaxj_acwi_dn`, `r_sox_spx_dn`, `bci_us_dn_twse`, `bci_us_dn_kospi`): 8 tested, where
+  luck alone would give about 2.5 (15 against about 9 before). The figure is in the All signals table ("Chance"), beside each idea and in
+  the method text, worked out by the engine (`luck` in `signals.json`): never typed.
 - **Structured products** live in `docs/sp.js` (page), `docs/sp-model.js` (pricing maths, shared with the Monte Carlo worker
   `docs/sp-worker.js`) and `pipeline/structured.py` (data). Generic structure names only, never issuer or product brand
   names; every figure says "indicative … not a quote". The upfront commission (`comm`, owner's request 20 Nov 2026) is applied
@@ -417,6 +441,22 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   US CPI has no October 2025, and no year-on-year value for October 2026, in any test or lead card.
   Add publication delays for new series to `PUB_LAG` (app.js) and `lag_of` (signals.py). Tiles for app.js pages are added
   through `EXTRA_HOOKS` (renderTab calls them before `fitTiles`). Old links: hashes carry `v=3`; `SUB_PREV` maps older ones.
+- **Excess bond premium** (22 Dec 2026; `cc_ebp`, Stress → Credit cycle; `ebp` in `pipeline/leads.py`): the Federal Reserve Board's
+  monthly file (`EBP`, `EBP_PROB`, from 1973). "vs payrolls" with the measured lead (8 months, −0.50 on 22 Dec 2026; it holds without
+  2020–21), or "Recession odds" (the Fed staff model's published figure beside the New York Fed's). One `LB_ROWS` line, tested.
+- **Inflation nowcast** (22 Dec 2026; `inf_now`, US → Economy → Inflation, wide; `nowcast` in `pipeline/leads.py`): the Cleveland Fed's own
+  daily estimates for CPI, core CPI, PCE and core PCE (`NC_*` = last nowcast, which stops the day before the release; `NCA_*` = as first
+  published; `_M` on the month, `_Y` on a year; from mid-2013). The usual miss over the last 24 releases, and that of repeating the
+  month before, are worked out live. The Cleveland Fed's estimate, never the dashboard's forecast.
+- **What changed, the scorecard and three charts** (22 Dec 2026): the What changed card (never the brief: `slow: true` in `whatChanged`)
+  also lists tested leads that turned in their latest month and signals with a record switched on or off this month or last. The
+  Country scorecard's Growth column is an arrow and a 10-year percentile of each economy's own measure (the raw change on hover),
+  because the measures have different units; its "Read" text is on the row's hover. Car registrations stop at +100% (lockdown base).
+  Breadth of the leads: growth and inflation as 3-month averages, the three groups on "By group".
+- **Where the evidence disagrees** (22 Dec 2026; `ov_split`, Strategist View → **Mixed evidence**; `splitRows` in leads.js): six
+  questions (US growth, US inflation, the Fed, US shares, credit and stress, outside the US), each with readings already on other pages,
+  marked one way, the other or neither; "split" = marks on both sides. A count: no score, weight or call; each reading links to its page.
+  The rules are printed from `SPLIT_RULES`: change both together. It is a sub-tab of its own because Where we are has no height left.
 - **Household saving rates** (owner's request, 20 Nov 2026) come from `pipeline/leads.py` (`savings_oecd`: OECD quarterly
   GROSS rate `SAVQ_*` and annual NET rate `SAVA_*` (China: the OECD annual rate only; the bureau's quarterly figure came from
   its database, which refuses cloud servers, and was removed in Design plan 5); `savings_japan`: OECD quarterly sector accounts, households, NET rate
@@ -798,7 +838,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   data file failed or more than 2% of series are late (a few always are). On 20 Dec 2026 Data health counted 35 late lines where there
   were 7 four days before: 25 Malaysian series read from data.gov.my (interest rates, M2 and M3, household loans, electricity)
   stop at June 2026 and DOSM's leading indices at August, and crossed their allowed lateness together. The reads succeed, so the
-  source stops there; data.gov.my cannot be reached from the cloud session, so that is not confirmed. Offered to the owner, not
+  source stops there; confirmed on 22 Dec 2026 on `api.data.gov.my`, which the cloud session can read. Offered to the owner, not
   done: read them from Bank Negara's own API.
 
 ## Data and privacy

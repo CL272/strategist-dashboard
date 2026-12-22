@@ -514,11 +514,11 @@ function renderSgLoans(c) {
 }
 
 // ------------------------------------------------------------------ build and wiring
-const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol', 'gold_base', 'gold_cn'] };   // pages whose own render function lists its cards: render these too
+const EXTRA_RENDER = { fixed: ['inc_menu', 'inc_chart'], stress: ['cc_std', 'cc_ebp', 'cc_delinq', 'cc_ccc', 'cc_credit', 'bk_table', 'bk_chart'], markets: ['gold_real', 'gold_dxy', 'gold_ccy', 'gold_ratio', 'gold_vol', 'gold_base', 'gold_cn'] };   // pages whose own render function lists its cards: render these too
 SUBTABS.fixed.push(['Income menu', ['inc_menu', 'inc_chart']]);
 SUBTABS.regime.push(['Playbook', ['pb_chart', 'pb_table', 'pb_events', 'la_chart'], 'Leading']);
 SUBTABS.asia[0][1].push('etf_flows');   // Asia ex-Japan → Across Asia
-SUBTABS.stress.push(['Credit cycle', ['cc_std', 'cc_delinq', 'cc_ccc', 'cc_credit']]);
+SUBTABS.stress.push(['Credit cycle', ['cc_std', 'cc_ebp', 'cc_credit', 'cc_delinq', 'cc_ccc']]);
 SUBTABS.stress.push(['Bank health', ['bk_table', 'bk_chart']]);
 SUBTABS.my.push(['Credit', ['#sa_my_credit', 'my_hh_flow', 'my_hh_purpose', 'my_banks']]);   // part of Malaysia's Economy, split for height
 SUBTABS.sg.find(x => x[0] === 'Economy')[1].push('sg_loans');
@@ -546,9 +546,11 @@ function buildMore() {
     c.root.querySelector('.card-head').after(el('div', { class: 'pairsel' }, el('span', { class: 'muted small', text: 'Also show' }), c.alsoSel)); }
   const sg = $('#stGrid');
   makeCard(sg, { key: 'cc_std', title: 'Lending standards vs credit spreads', wide: true, defaultRange: 'MAX', render: renderCcStd });
+  makeCard(sg, { key: 'cc_ebp', title: 'Excess bond premium (Fed)', defaultRange: 'MAX', earliest: Date.UTC(1973, 0, 1), seg: { key: 'ccEbp', options: [['jobs', 'vs payrolls'], ['odds', 'Recession odds']] },
+    seg2: { key: 'ccEbpLead', options: [['0', 'As measured'], ['1', 'Lead']] }, kw: ['ebp', 'gilchrist', 'credit spread', 'risk appetite', 'recession probability'], render: c => renderCcEbp(c) });   // review of 22 Dec 2026 (leads.js)
   makeCard(sg, { key: 'cc_delinq', title: 'Loan delinquencies', defaultRange: 'MAX', render: renderCcDelinq });
   makeCard(sg, { key: 'cc_ccc', title: 'Weakest vs best junk bonds', defaultRange: '10Y', render: renderCcCcc });
-  makeCard(sg, { key: 'cc_credit', title: 'Bank credit growth', wide: true, defaultRange: '10Y', render: renderCcCredit });
+  makeCard(sg, { key: 'cc_credit', title: 'Bank credit growth', defaultRange: '10Y', render: renderCcCredit });
   makeCard($('#asiaGrid'), { key: 'etf_flows', title: 'Country funds: yields and flows', wide: true, range: false, render: renderEtfFlows });
   { const x = cards.etf_flows.root; x.querySelector('[title^="Focus"]').hidden = true; x.querySelector('[title^="Download chart as"]').hidden = true; }
   makeCard(sg, { key: 'bk_table', title: 'Bank health across markets', wide: true, range: false, render: renderBkTable });

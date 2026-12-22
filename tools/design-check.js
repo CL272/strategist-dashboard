@@ -144,7 +144,7 @@ function dupFunctions() {
   // weeks before (the dates where a recorded change of contract falls)
   const roll = await page.evaluate(() => {
     if (typeof FUT_ROWS === 'undefined') return ['FUT_ROWS is missing from the page'];
-    const out = [], keep = [state.perfClass, state.perfSub, state.to];
+    const out = [], keep = [state.perfClass, state.perfSub, state.to], had3 = state.perfExtra.has('3M'); state.perfExtra.add('3M');   // 3M is off by default: shown here so that its tag is tested too
     setTab('markets'); setSub('markets', 0); state.perfClass = 'Commodities & crypto'; state.perfSub = 'All'; renderPerfTable();
     const rows = perfRows(), cols = ['1D', '1W', '1M', '3M', 'YTD', '1Y'];
     for (const tr of document.querySelectorAll('#tab-markets table tbody tr.row')) {
@@ -159,7 +159,7 @@ function dupFunctions() {
         const want = x.r.fut.lfl && Math.abs(x.r.fut.v - x.r.fut.q) > FUT_TAG_MIN, got = !!x.tr.querySelector('.roll');
         if (want !== got) out.push(`brief, week to ${iso(end)}: ${id} ${want ? 'shows the like-for-like week without a "roll" tag' : 'carries a "roll" tag but equals the quoted week'}`); }
     }
-    [state.perfClass, state.perfSub, state.to] = keep; return out;
+    [state.perfClass, state.perfSub, state.to] = keep; if (!had3) state.perfExtra.delete('3M'); return out;
   });
   for (const x of roll) problems.push(`roll: ${x}`);
   // Design plan 3, Step 3: the Evidence board is a tally of evidence, never advice: no buy, sell, overweight or recommend.

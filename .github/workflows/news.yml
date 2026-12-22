@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [pipeline/news.py, .github/workflows/news.yml]
+    paths: [pipeline/news.py, pipeline/due.py, .github/workflows/news.yml]
 
 permissions:
   contents: write
-  actions: write   # to start the next run when this one ends
+  actions: write   # to start the next run when this one ends, and the full data refresh at its slots
 
 concurrency:
   group: live-news
@@ -55,6 +55,10 @@ jobs:
                 git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" live-news
               ) && echo "pushed headlines at $(date -u +%H:%M) UTC" || echo "push failed"
               rm -rf "$tmp"
+            fi
+            # the site's full data refresh, on time (22 Dec 2026; pipeline/due.py says when and why)
+            if python pipeline/due.py; then
+              gh workflow run update.yml --repo "$REPO" --ref main && echo "started the full data refresh" || echo "could not start the refresh; trying again next round"
             fi
             sleep 600
           done

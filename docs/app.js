@@ -1107,8 +1107,17 @@ function futTag(id, r) {   // the "roll" tag beside a row's name, when the figur
 }
 // z-score of the latest h-week change vs the previous 5 years of h-week changes (futures rows: the latest like for like, and the
 // weeks holding a recorded change of contract left out of the history)
+// a series published monthly has no change over a day or a week: its latest step is a month's (22 Dec 2026)
+const slowCache = new Map();
+function slowSer(s) {
+  if (slowCache.has(s)) return slowCache.get(s);
+  const n = s.t.length, g = []; for (let i = Math.max(1, n - 12); i < n; i++) g.push(s.t[i] - s.t[i - 1]);
+  const r = g.length > 3 && g.sort((a, b) => a - b)[g.length >> 1] > 14 * DAY; slowCache.set(s, r); return r;
+}
+const SLOW_TIP = 'Published monthly: there is no weekly change to show';
 function moveZ(id, h) {
-  const s = S[id], W = sampled(id, 'W');
+  const s = S[id]; if (h < 4 && slowSer(s)) return null;
+  const W = sampled(id, 'W');
   const k = upperIdx(W.t, state.to) - 1; if (k < h + 110) return null;
   const f = s.kind === 'price' ? (a, b) => Math.log(b / a) : (a, b) => b - a;
   let now = f(W.v[k - h], W.v[k]);
@@ -1219,8 +1228,8 @@ function renderWhere(c) {
       const row = [g, s0.label, a.v];
       const tags = [];
       cols.forEach(([k, fn], j) => {   // Design plan 13: futures rows like for like up to three months (futWin)
-        const bb = asOf(s, fn(a.t)), f = bb && bb.t < a.t && FUT_ROWS.includes(id) ? futWin(id, s, bb, a, tgt) : null, v = f ? f.v : bb ? chg(s, bb.v, a.v) : null;
-        const td = moveCell(s, v, scale[s.kind][j], a.v), n = futNote(id, f); if (n) td.title = `${k}: ${n}`;
+        const slow = k === '1W' && slowSer(s0), bb = slow ? null : asOf(s, fn(a.t)), f = bb && bb.t < a.t && FUT_ROWS.includes(id) ? futWin(id, s, bb, a, tgt) : null, v = f ? f.v : bb ? chg(s, bb.v, a.v) : null;
+        const td = moveCell(s, v, scale[s.kind][j], a.v), n = futNote(id, f); if (n) td.title = `${k}: ${n}`; if (slow) td.title = SLOW_TIP;
         if (futTag(id, f)) tags.push(`${k}: ${n}`);
         tr.append(td); row.push(v == null ? '' : v.toFixed(2));
       });
@@ -1300,7 +1309,7 @@ function renderPoints(c) {
 // Rule-based list of changes over the week to `end`, most important first. Monthly signals (regime, signposts)
 // count as changed when the latest data month differs from the one before.
 function goSub(tab, name) { setTab(tab); if (name && SUBTABS[tab]) { const i = subIndexOf(tab, name); if (i >= 0) setSub(tab, i); } }
-function whatChanged(end = state.latest, { moves = true, notes = true } = {}) {
+function whatChanged(end = state.latest, { moves = true, notes = true, slow = false } = {}) {
   // each item: pri (1 = most important), text (one sentence), head + detail (two-part form for lists), tab/sub to open,
   // phrase (a short clause for the week's lead sentence; only regime, stress band, breadth and VIX-curve changes have one)
   const out = [], wk = end - 7 * DAY, add = (pri, text, tab, sub, head, detail, phrase) => out.push({ pri, text, tab, sub, head: head || text, detail: detail || '', phrase: phrase || null });
@@ -1343,6 +1352,17 @@ function whatChanged(end = state.latest, { moves = true, notes = true } = {}) {
   if (moves) { const keep = state.to; state.to = end; const mv = movers(1).filter(r => Math.abs(r.z) >= 2).slice(0, 3); state.to = keep;
     for (const r of mv) add(Math.abs(r.z) >= 3 ? 1 : 2, `${S[r.id].label} ${fmtMove(S[r.id], r.chg)} on the week (${zf(r.z)}σ vs its 5-year norm).`, 'markets', 'Performance',
       `${S[r.id].label} ${fmtMove(S[r.id], r.chg)}`, `${zf(r.z)}σ vs its 5-year norm`); }
+  // the slower evidence (22 Dec 2026; the What changed card only): tested leads that turned in their latest month, signals with a
+  // record that switched on or off this month or last
+  if (slow) {
+    const few = (L, n = 3) => L.slice(0, n).join(', ') + (L.length > n ? ` and ${L.length - n} more` : ''), m0 = addMonths(Date.UTC(new Date(end).getUTCFullYear(), new Date(end).getUTCMonth(), 1), -1);
+    if (typeof lbTurns === 'function' && LEADS) { const T = lbTurns().filter(x => x.r.tested && x.r.t >= addMonths(m0, -1));
+      for (const [word, L] of [['weaker', T.filter(x => x.row.group !== 'Inflation' && x.r.dir < 0)], ['stronger', T.filter(x => x.row.group !== 'Inflation' && x.r.dir > 0)]])
+        if (L.length) add(3, `Tested leads that turned ${word} in their latest month: ${L.map(x => x.row.name).join('; ')}.`, 'regime', 'Leading board', `${L.length} lead${L.length > 1 ? 's' : ''} turned ${word}`, few(L.map(x => x.row.name.replace(/,.*$/, '')), 2)); }
+    if (SIG) { const R = SIG.signals.filter(x => TIER_W[x.tier] > 0);
+      for (const [word, L] of [['on', R.filter(x => x.on && x.since && dayMs(x.since) >= m0)], ['off', R.filter(x => !x.on && x.off_since && dayMs(x.off_since) >= m0)]])
+        if (L.length) add(3, `Signals switched ${word} this month or last: ${L.map(x => x.name).join('; ')}.`, 'signals', 'All signals', `${L.length} signal${L.length > 1 ? 's' : ''} switched ${word}`, few(L.map(x => x.name), 2)); }
+  }
   // stale data
   if (HEALTH && HEALTH.n_bad) add(4, `${HEALTH.n_bad} data series stale or missing (Data health page).`, 'health', null, `${HEALTH.n_bad} data series stale`, 'see Data health');
   if (notes && typeof spNoteAlerts === 'function') { try { for (const [p, t] of spNoteAlerts()) add(p, t, 'sp', 'My notes'); } catch (e) { console.warn('note alerts', e); } }   // the owner's structured notes (browser only)
@@ -1386,14 +1406,14 @@ function renderOvLead() {   // Strategist View → Today: the week in one senten
   box.append(el('div', { class: 'eyebrow', text: `This week · to ${dLong(w.t)}` }), lineEl('h2', w));
 }
 function renderChanges(c) {   // Design plan 2: at most five rows (dot, subject, one line); market moves live in What moved
-  const b = htmlBody(c), L = whatChanged(state.latest, { moves: false });
-  setCount(c, L.length ? `${L.length} this week` : '');
+  const b = htmlBody(c), L = whatChanged(state.latest, { moves: false, slow: true });
+  setCount(c, L.length ? `${L.length} change${L.length > 1 ? 's' : ''}` : '');
   if (!L.length) { b.append(el('div', { class: 'muted', text: 'Nothing crossed a threshold this week.' })); return; }
   b.append(el('ul', { class: 'rows chg' }, ...L.slice(0, 5).map(x => el('li', {},
     el('span', { class: 'dot', style: `--st:${tok(x.pri === 1 ? '--critical' : x.pri === 2 ? '--warning' : '--muted')}` }),
     el('button', { type: 'button', class: 'lnk t wrap', title: x.text + (x.tab ? ' (click to open)' : ''), onclick: () => x.tab && goSub(x.tab, x.sub) },
       el('b', { text: x.head }), x.detail ? ` · ${x.detail}` : '')))));
-  const rules = el('p', { class: 'muted small', hidden: true, text: 'Rules: regime switch or new raw signal; stress band change; more peak signposts; breadth crossing 20% or 80%; VIX curve inverting or recovering; a central bank rate change or a gauge move over 15bp; an idea hitting its target or stop; stale data. Market moves of 2σ or more are in What moved. Red = most important; click a line to open its page.' });
+  const rules = el('p', { class: 'muted small', hidden: true, text: 'Rules: regime switch or new raw signal; stress band change; more peak signposts; breadth crossing 20% or 80%; tested leads that turned in their latest month, and signals with a record switched on or off this month or last; VIX curve inverting or recovering; a central bank rate change or a gauge move over 15bp; an idea hitting its target or stop; stale data. Market moves of 2σ or more are in What moved. Red = most important; click a line to open its page.' });
   b.append(el('div', { class: 'card-foot' }, el('span', { text: L.length > 5 ? `${L.length - 5} more on the Weekly brief` : '' }),
     el('a', { href: '#', text: 'How the rules work ▸', onclick: e => { e.preventDefault(); rules.hidden = !rules.hidden; e.target.textContent = rules.hidden ? 'How the rules work ▸' : 'Hide the rules ▴'; } })), rules);
   c.csv = [['priority', 'change', 'page'], ...L.map(x => [x.pri, x.text, x.tab])];
@@ -1435,11 +1455,12 @@ function buildOverview() {   // Design plan 2: two rows of three cards, then the
   const g = $('#ovGrid'); g.classList.add('g3');
   makeCard(g, { key: 'moved', range: false, title: 'What moved', source: 'Yahoo Finance, FRED',
     seg: { key: 'ovHorizon', options: [['W', '1 week'], ['M', '4 weeks']] }, render: renderMoved });
-  makeCard(g, { key: 'changes', range: false, title: 'What changed', source: 'Dashboard rules on its own data', render: renderChanges });
+  makeCard(g, { key: 'changes', range: false, title: 'What changed', source: 'Dashboard rules', render: renderChanges });
   makeCard(g, { key: 'ov_signals', range: false, title: 'Signals', render: renderOvSignals });
   makeCard(g, { key: 'fragile', range: false, title: 'Stress gauges', source: 'FRED, Yahoo Finance', render: renderFragile });
   makeCard(g, { key: 'cal_next', range: false, title: 'Week ahead', source: 'FRED release calendar; central bank schedules; estimated windows for Asian releases', render: renderCalNext });
   makeCard(g, { key: 'headlines', range: false, title: 'Headlines', render: renderHeadlinesCard });
+  makeCard(g, { key: 'ov_split', range: false, title: 'Where the evidence disagrees', wide: true, kw: ['conflict', 'contradiction', 'mixed signals', 'both sides', 'disagreement'], render: c => renderOvSplit(c) });   // review of 22 Dec 2026 (leads.js)
   makeCard(g, { key: 'where', range: false, title: 'Where we are', wide: true, sub: 'Cross-asset snapshot. Switch the currency to see equity and commodity returns as a USD, SGD, MYR, EUR, GBP, JPY or AUD investor.', source: 'Yahoo Finance, FRED',
     seg: { key: 'ovCcy', select: true, label: 'Currency for equity moves', options: CCY_CHOICES }, render: renderWhere });
   const tp = makeCard(g, { key: 'points', range: false, title: 'Talking points', wide: true, source: 'FRED, Yahoo Finance', render: renderPoints });
@@ -1461,7 +1482,7 @@ function applyPairToggles() { for (const k of ['ism_ip', 'ism_sv', 'bc_cn', 'bc_
 function applySources() { for (const [k, v] of Object.entries(CARD_SOURCES)) if (cards[k]) setSource(cards[k], v); }
 function renderOverview() {
   overviewKpis(); renderOvLead();
-  ['moved', 'changes', 'ov_signals', 'fragile', 'cal_next', 'headlines', 'where', 'points'].forEach(k => cards[k].render());
+  ['moved', 'changes', 'ov_signals', 'fragile', 'cal_next', 'headlines', 'ov_split', 'where', 'points'].forEach(k => cards[k].render());
 }
 
 // ------------------------------------------------------------------ REGIME
@@ -4755,7 +4776,9 @@ function perfRows() {
     const s = mktSeries(id), a = asOf(s, state.to);
     if (!a) return null;
     const r = { id, s, last: a.v, t: a.t, fut: {} };
+    const slow = slowSer(S[id]);
     for (const [k, fn] of PERIODS) {
+      if (slow && (k === '1D' || k === '1W')) { r[k] = null; continue; }   // monthly series: no daily or weekly change
       const b = k === '1D' ? (a.i > 0 ? { v: s.v[a.i - 1], t: s.t[a.i - 1] } : null) : asOf(s, fn(a.t));
       if (b && FUT_ROWS.includes(id) && b.t < a.t) { const f = futWin(id, s, b, a, state.mktCcy); r[k] = f.v; r.fut[k] = f; }   // Design plan 13: 1D to 3M like for like
       else r[k] = b ? chg(s, b.v, a.v) : null;
@@ -5103,7 +5126,7 @@ function brTile(box, mk) {   // "Malaysia: above 200-day" tile, used on Markets 
   const p = asOf(a, addMonths(x.t, -1)), tkn = x.v >= 70 ? '--good' : x.v >= 40 ? '--warning' : '--critical';
   box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: `${BR_MKTS[mk].name}: above 200-day` }),
     el('div', { class: 'k-value' }, el('span', { class: 'qdot', style: `background:${tok(tkn)}` }), fmtNum(x.v, 0) + '%'),
-    el('div', { class: 'k-delta', text: p ? `1M ${sign(x.v - p.v)}${fmtNum(Math.abs(x.v - p.v), 0)} pts · ${x.v >= 70 ? 'broad uptrend' : x.v >= 40 ? 'mixed' : 'narrow / weak'}` : '' }),
+    el('div', { class: 'k-delta', text: p ? `1M ${sign(x.v - p.v)}${fmtNum(Math.abs(x.v - p.v), 0)} pts · ${x.v >= 70 ? 'broad uptrend' : x.v >= 40 ? 'mixed' : 'narrow'}` : '' }),
     el('div', { class: 'k-asof', text: `${b.members.length} ${BR_MKTS[mk].who} · ${nice(x.t)}` })));
 }
 function brKpis() {
@@ -5124,7 +5147,7 @@ function renderBrCross(c) {
     const b = breadth(mk); if (!b || !b.t.length) continue;
     const a = asOf(brSer(b, 'a200'), state.to), p = a && asOf(brSer(b, 'a200'), addMonths(a.t, -1)), f = asOf(brSer(b, 'a50'), state.to), h = asOf(brSer(b, 'hl'), state.to);
     if (!a) continue;
-    const read = a.v >= 70 ? 'broad uptrend' : a.v >= 40 ? 'mixed' : 'narrow / weak';
+    const read = a.v >= 70 ? 'broad uptrend' : a.v >= 40 ? 'mixed' : 'narrow';
     rows.push([BR_MKTS[mk].name, a.v, p ? a.v - p.v : null, f ? f.v : null, h ? h.v : null, read]);
     tb.append(el('tr', { class: 'row', style: 'cursor:pointer', title: `Open ${BR_MKTS[mk].name} → Equities`, onclick: () => goSub(BR_PAGE[mk], 'Equities') },
       el('td', { class: 'l', text: BR_MKTS[mk].name, title: `${b.members.length} ${BR_MKTS[mk].who}` }), el('td', { class: 'num', text: pc0(a.v) }),
@@ -5871,6 +5894,10 @@ function scRow(r) {
   const o = { r };
   const gs = scSer(r.g[0]);
   if (gs) { const k = r.g[1] === 'chg3' ? 3 : 6, x = scAgo(gs, k); if (x) { o.g = r.g[1] === 'pct6' ? (x.a.v / x.b.v - 1) * 100 : x.a.v - x.b.v; o.gT = x.a.t; } }
+  // the growth measures come in different units (index points, % and percentage points), so each is read against its own history:
+  // the percentile of the latest change among the same changes over the last ten years (22 Dec 2026)
+  if (o.g != null) { const k = r.g[1] === 'chg3' ? 3 : 6, h = []; for (let i = idxLE(gs, addMonths(o.gT, -120)) + 1; i <= idxLE(gs, o.gT); i++) { const y = asOf(gs, addMonths(gs.t[i], -k)); if (y) h.push(r.g[1] === 'pct6' ? (gs.v[i] / y.v - 1) * 100 : gs.v[i] - y.v); }
+    if (h.length >= 24) o.gP = h.filter(x => x <= o.g).length / h.length * 100; }
   const cs = scSer(r.cpi);
   if (cs) { const x = scAgo(cs, 3); if (x) { o.cpi = x.a.v; o.cpi3 = x.a.v - x.b.v; o.cpiT = x.a.t; } }
   const rs = scSer(r.rate);
@@ -5889,27 +5916,26 @@ function scRow(r) {
   return o;
 }
 function renderScorecard(c) {
-  const b = htmlBody(c), heads = ['Economy', 'Growth', 'Inflation', 'Policy (real)', 'Equities', 'Currency', '10Y yield', 'Read'];
+  const b = htmlBody(c), heads = ['Economy', 'Growth', 'Inflation', 'Policy (real)', 'Equities', 'Currency', '10Y yield'];
   const tbl = el('table', { class: 'perf asset-table sc-table' }); tbl.append(el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { text: h })))));
-  const tb = el('tbody'), csv = [['Economy', 'Growth momentum', 'CPI %', 'CPI 3M change', 'Policy rate', 'Real rate', 'Rate 6M change', 'Equities vs 200d %', 'Equities vs world 3M (USD)', 'Currency vs USD 3M %', 'REER percentile (20y)', '10Y %', '10Y 3M change bp', 'Read']];
+  const tb = el('tbody'), csv = [['Economy', 'Growth momentum', 'Growth percentile (10y)', 'CPI %', 'CPI 3M change', 'Policy rate', 'Real rate', 'Rate 6M change', 'Equities vs 200d %', 'Equities vs world 3M (USD)', 'Currency vs USD 3M %', 'REER percentile (20y)', '10Y %', '10Y 3M change bp', 'Read']];
   const arrow = (v, good = 1, flat = 0) => v == null ? '' : Math.abs(v) <= flat ? '→ ' : (v > 0 ? '▲ ' : '▼ ');
   const cls = (v, good = 1, flat = 0) => v == null || Math.abs(v) <= flat ? '' : (v * good > 0 ? 'up' : 'dn');
   state.scRows = SC_ROWS.map(scRow);
   for (const o of state.scRows) { const r = o.r;
     const td = (txt, cl, tip) => el('td', { class: 'num ' + (cl || ''), text: txt, title: tip || '' });
-    tb.append(el('tr', { class: 'row', style: 'cursor:pointer', title: `Open ${r.n}`, onclick: () => r.go.length > 1 ? goSub(r.go[0], r.go[1]) : setTab(r.go[0]) },
+    tb.append(el('tr', { class: 'row', style: 'cursor:pointer', title: `${o.read ? o.read[0].toUpperCase() + o.read.slice(1) + '. ' : ''}Open ${r.n}`, onclick: () => r.go.length > 1 ? goSub(r.go[0], r.go[1]) : setTab(r.go[0]) },
       el('td', { text: r.n }),
-      td(o.g == null ? '–' : arrow(o.g) + sign(o.g) + fmtNum(Math.abs(o.g), r.g[1] === 'chg6' ? 2 : 1), cls(o.g), `${G_SRC[r.g[0]] || 'OECD leading index'}: ${G_LAB[r.g[1]]}${o.gT ? ' · ' + monthLab(o.gT) : ''}`),
+      td(o.g == null ? '–' : arrow(o.g) + (o.gP == null ? '' : `${ordinal(Math.max(1, o.gP))} pct`), cls(o.g), `${o.g == null ? '' : `${sign(o.g)}${fmtNum(Math.abs(o.g), r.g[1] === 'chg6' ? 2 : 1)}${{ chg6: ' index points', pct6: '%', chg3: ' percentage points' }[r.g[1]]}${o.gP == null ? '' : `, ${ordinal(Math.max(1, o.gP))} percentile of the last 10 years`} · `}${G_SRC[r.g[0]] || 'OECD leading index'}: ${G_LAB[r.g[1]]}${o.gT ? ' · ' + monthLab(o.gT) : ''}`),
       td(o.cpi == null ? '–' : `${fmtNum(o.cpi, 1)}% ${arrow(o.cpi3, 1, 0.15).trim()}`, cls(o.cpi3, -1, 0.15), `CPI year on year${r.tgt != null ? `; target ${r.tgt}%` : ''}; ${o.cpi3 == null ? '' : `${sign(o.cpi3)}${fmtNum(Math.abs(o.cpi3), 1)}pp over 3 months`}${o.cpiT ? ' · ' + monthLab(o.cpiT) : ''}`),
       td(o.real == null ? (o.rate == null ? '–' : fmtNum(o.rate, 2) + '%') : `${sign(o.real)}${fmtNum(Math.abs(o.real), 1)}% ${arrow(o.rate6, 1, 0.05).trim()}`, o.rate6 == null || Math.abs(o.rate6) <= 0.05 ? '' : o.rate6 > 0 ? 'dn' : 'up',
         o.rate == null ? 'No policy or short rate on file' : `Policy / short rate ${fmtNum(o.rate, 2)}% minus CPI; arrow = rate change over 6 months (${sign(o.rate6)}${fmtNum(Math.abs(o.rate6 * 100), 0)}bp)`),
       td(o.eq200 == null ? '–' : `${o.eqRel == null ? '' : (sign(o.eqRel) + fmtNum(Math.abs(o.eqRel), 1) + '% · ')}${o.eqUp ? 'up' : 'down'}trend`, cls(o.eqRel, 1, 2), `${S[r.eq] ? S[r.eq].label : r.eq}: ${o.eqUp ? 'uptrend' : 'downtrend'} (50/200-day), ${pctF1(o.eq200)} vs 200-day; 3-month return in USD against world equities (ACWI)`),
       td(o.fx == null ? '–' : `${sign(o.fx)}${fmtNum(Math.abs(o.fx), 1)}%${o.reer != null ? ` · ${ordinal(Math.max(1, o.reer))} pct` : ''}`, cls(o.fx, 1, 1), `3-month move against the US dollar (+ = ${r.n === 'United States' ? 'dollar index up' : 'local currency stronger'})${o.reer != null ? `; real effective rate at the ${ordinal(o.reer)} percentile of 20 years (low = cheap)` : ''}`),
-      td(o.y10 == null ? '–' : `${fmtNum(o.y10, 2)}% ${sign(o.y3)}${fmtNum(Math.abs(o.y3), 0)}bp`, cls(o.y3, -1, 5), '10-year government bond yield and its 3-month change'),
-      el('td', { class: 'muted small sc-read', text: o.read })));
-    csv.push([r.n, o.g, o.cpi, o.cpi3, o.rate, o.real, o.rate6, o.eq200, o.eqRel, o.fx, o.reer, o.y10, o.y3, o.read]); }
+      td(o.y10 == null ? '–' : `${fmtNum(o.y10, 2)}% ${sign(o.y3)}${fmtNum(Math.abs(o.y3), 0)}bp`, cls(o.y3, -1, 5), '10-year government bond yield and its 3-month change')));
+    csv.push([r.n, o.g, o.gP, o.cpi, o.cpi3, o.rate, o.real, o.rate6, o.eq200, o.eqRel, o.fx, o.reer, o.y10, o.y3, o.read]); }
   tbl.append(tb); b.append(el('div', { class: 'table-wrap' }, tbl)); c.csv = csv;
-  setNote(c, `Green = supportive for that market (growth up, inflation easing, rates falling, equities beating the world, currency firm, yields falling), red = the opposite. Growth = OECD leading index 6-month change (Euro area: business confidence; Taiwan: industrial production; Singapore: exports; Malaysia: DOSM leading index). Policy = policy or 3-month rate minus CPI; arrow = direction over 6 months. Currency = 3-month move against USD and the real effective rate's 20-year percentile. Hover any cell for the detail; click a row to open that economy's page. Data to ${nice(state.latest)}.`);
+  setNote(c, `Blue = supportive for that market (growth up, inflation easing, rates falling, equities beating the world, currency firm, yields falling), red = the opposite. Growth = OECD leading index 6-month change (Euro area: business confidence; Taiwan: industrial production; Singapore: exports; Malaysia: DOSM leading index): the arrow is its direction, the percentile where that change stands in the economy’s own last 10 years, so the rows compare. Policy = policy or 3-month rate minus CPI; arrow = direction over 6 months. Currency = 3-month move against USD and the real effective rate's 20-year percentile. Hover any cell for the detail; click a row to open that economy's page. Data to ${nice(state.latest)}.`);
   setSource(c, 'OECD, FRED, ECB, BoJ, DOSM, DGBAS, SingStat/MAS, RBA, BIS (REER), Yahoo Finance; calculated');
 }
 function scTiles() {
@@ -5964,7 +5990,9 @@ function sigEvidence(x) {
   const way = x.dir > 0 ? 'up' : 'down', pc = v => fmtNum(x.dir > 0 ? v : 100 - v, 0);   // bearish rules: how often it fell
   return `${st.n} time${st.n === 1 ? '' : 's'} since ${yr}: median ${what} ${sigMove(x.kind, st.med)} over ${h} months, ${way} ${pc(st.hit)}% of the time; in all months ${sigMove(x.kind, st.base_med)}, ${way} ${pc(st.base_hit)}%.`;
 }
-function sigOos(x) {   // one line on the out-of-sample check
+const sigLuck = x => x.luck ? `Chance check: random dates did as well ${x.luck.p < 0.01 ? 'under 1' : fmtNum(x.luck.p * 100, 0)}% of the time.` : '';
+function sigOos(x) { return [sigOosOnly(x), sigLuck(x)].filter(Boolean).join(' '); }
+function sigOosOnly(x) {   // one line on the out-of-sample check
   const w = x.wf; if (!w) return '';
   const way = x.dir > 0 ? 'up' : 'down', pc = v => fmtNum(x.dir > 0 ? v : 100 - v, 0);
   if (w.verdict === 'held up') return `Out of sample (after ${w.split.slice(0, 4)}): held up, ${w.n_oos} events, ${way} ${pc(w.hit_oos)}% of the time vs ${pc(w.base_hit_oos)}% normally.`;
@@ -6013,10 +6041,10 @@ function renderSigContext(c) {
   const b = htmlBody(c); if (!SIG) return; setSource(c, 'Dashboard signal engine (pipeline/signals.py); calculated');
   const L = SIG.signals.filter(x => x.on && (x.active || x.months_on <= 12) && TIER_W[x.tier] === 0);
   if (!L.length) { b.append(el('div', { class: 'muted', text: 'None.' })); return; }
-  const ul = el('ul', { class: 'changes sig-list' });
-  for (const x of L) ul.append(el('li', {}, el('a', { href: '#', text: x.name, onclick: e => { e.preventDefault(); state.sigSel = x.id; goSub('signals', 'All signals'); } }),
+  const ul = el('ul', { class: 'changes sig-list' }), show = state.sigCtxAll ? L : L.slice(0, 8);
+  for (const x of show) ul.append(el('li', {}, el('a', { href: '#', text: x.name, onclick: e => { e.preventDefault(); state.sigSel = x.id; goSub('signals', 'All signals'); } }),
     el('span', { class: 'muted small', text: ` · ${x.tier.toLowerCase()} · since ${x.since ? monthLab(dayMs(x.since)) : '–'}` })));
-  b.append(ul);
+  b.append(ul); if (L.length > show.length) b.append(el('button', { type: 'button', class: 'ghost more-btn', text: `Show all ${L.length}`, onclick: () => { state.sigCtxAll = true; c.render(); } }));
   setNote(c, 'Switched on, but their history shows no reliable edge (or too little history to tell). Worth knowing, not worth acting on alone.');
 }
 // exit prompts: rules with a record that switched off lately (the engine's off_since = first month off)
@@ -6037,18 +6065,18 @@ state.sigFam = 'All'; state.sigSel = null;
 function renderSigTable(c) {
   const b = htmlBody(c); if (!SIG) { b.append(el('div', { class: 'empty', text: 'Waiting for the signal engine.' })); return; }
   const L = SIG.signals.filter(x => state.sigFam === 'All' || x.family === state.sigFam).sort((p, q) => (q.on - p.on) || (TIER_W[q.tier] - TIER_W[p.tier]));
-  const heads = ['Signal', 'Now', 'Tier', 'Best', 'After signal', 'All months'];
+  const heads = ['Signal', 'Now', 'Tier', 'Chance', 'Best', 'After signal', 'All months'];
   const tbl = el('table', { class: 'perf watch llt' }); tbl.append(el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { text: h })))));
-  const tb = el('tbody'), csv = [['Signal', 'Family', 'On', 'Since', 'Tier', 'Best horizon', 'Events', 'Median after', 'Hit after', 'Median all', 'Hit all']];
+  const tb = el('tbody'), csv = [['Signal', 'Family', 'On', 'Since', 'Tier', 'Best horizon', 'Events', 'Median after', 'Hit after', 'Median all', 'Hit all', 'Chance p']];
   if (!state.sigSel && L.length) state.sigSel = L[0].id;
   for (const x of L) { const st = x.best_h ? x.stats[String(x.best_h)] : null;
     tb.append(el('tr', { class: 'row' + (x.id === state.sigSel ? ' sel' : ''), style: 'cursor:pointer', title: x.rule + (x.revised ? ' · uses revised data' : '') + ' · click for detail', onclick: () => { state.sigSel = x.id; c.render(); cards.sig_detail.render(); } },
       el('td', { text: x.name + (x.share_prices ? ' ⓢ' : ''), title: (x.share_prices ? 'Contains share prices (OECD leading index or the dashboard’s US leading index). ' : '') + sigOos(x) + sigWhy(x) }), sigNoData(x) ? el('td', { class: 'num muted', text: 'no recent data', title: sigNoData(x) }) : el('td', { class: 'num ' + (x.on ? (x.dir > 0 ? 'up' : 'dn') : 'muted'), text: x.on ? (sigSide(x) > 0 ? '▲ ' : '▼ ') + (x.since ? 'on · ' + sinceF(dayMs(x.since)) : 'on') : 'off' }),
-      el('td', {}, sigChip(x.tier)), el('td', { class: 'num', text: x.best_h ? x.best_h + 'm' : '–' }),
+      el('td', {}, sigChip(x.tier)), el('td', { class: 'num', text: x.luck ? (x.luck.p < 0.01 ? '<1%' : fmtNum(x.luck.p * 100, 0) + '%') : '–', title: sigLuck(x) || 'Too few events to test' }), el('td', { class: 'num', text: x.best_h ? x.best_h + 'm' : '–' }),
       el('td', { class: 'num', text: st ? `${sigMove(x.kind, st.med)} · ${fmtNum(st.hit, 0)}% up · n${st.n}` : '–' }), el('td', { class: 'num muted', text: st ? `${sigMove(x.kind, st.base_med)} · ${fmtNum(st.base_hit, 0)}% up` : '–' })));
-    csv.push([x.name, x.family, x.on, x.since || '', x.tier, x.best_h || '', st ? st.n : '', st ? st.med : '', st ? st.hit : '', st ? st.base_med : '', st ? st.base_hit : '']); }
+    csv.push([x.name, x.family, x.on, x.since || '', x.tier, x.best_h || '', st ? st.n : '', st ? st.med : '', st ? st.hit : '', st ? st.base_med : '', st ? st.base_hit : '', x.luck ? x.luck.p : '']); }
   tbl.append(tb); b.append(el('div', { class: 'table-wrap' }, tbl)); capRows(tb, 'sig_' + state.sigFam, 14); c.csv = csv;
-  setNote(c, `${SIG.signals.length} rules. Best = the horizon (3, 6 or 12 months) where the record differs most from normal. "After signal" = median move of the target after the rule switched on, share of rises, number of times; "All months" = the same for every month in the period. Click a row for the detail. ⓢ = built on a leading index that contains share prices (circular with equity markets and revised after the fact), so graded down one tier.`);
+  setNote(c, `${SIG.signals.length} rules${SIG.luck ? `: ${SIG.luck.tested} earn “Tested edge”, where chance alone would give about ${fmtNum(SIG.luck.expected, 1)}` : ''}. Chance = how often the same number of switch-ons at random dates would have looked as good (at most ${SIG.luck ? fmtNum(SIG.luck.max * 100, 0) : 5}% for “Tested edge”). Best = the horizon (3, 6 or 12 months) where the record differs most from normal. "After signal" = median move of the target after the rule switched on, share of rises, number of times; "All months" = the same for every month in the period. Click a row for the detail. ⓢ = built on a leading index that contains share prices (circular with equity markets and revised after the fact), so graded down one tier.`);
   setSource(c, 'Dashboard signal engine; calculated');
 }
 // Design plan 8: a rule whose input has stopped (older than Data health allows) is not read on the frozen figure
@@ -6116,7 +6144,8 @@ function renderSigHow(c) {
   const P = t => el('p', { text: t });
   b.append(P('What this is: a fixed list of rules applied to the dashboard’s own public data. Each rule is a condition (for example, “Korea’s OECD leading index is higher than six months ago”) and a target market. The page shows which rules are on now and how the target behaved after each past switch-on.'),
     P('How a rule is tested: monthly data; macro data is moved forward by its publication delay, so the test only uses what was known at the time. Each switch-on (at least six months after the previous one) is an event; the target’s move 1, 3, 6 and 12 months later is compared with its move in all months over the same period.'),
-    P('Tiers: Tested edge = at least 12 events, a hit rate at least 12 points better than normal in the signal’s direction, and the edge holding in both halves of the history. Thin evidence = 6 to 11 events and at least 20 points. Context only = on, but the record is no better than normal. Not enough history = fewer than 6 events.'),
+    P('Tiers: Tested edge = at least 12 events, a hit rate at least 12 points better than normal in the signal’s direction, the edge holding in both halves of the history, and a chance check of 5% or less. Thin evidence = 6 to 11 events and at least 20 points. Context only = on, but the record is no better than normal. Not enough history = fewer than 6 events.'),
+    P(`Chance check (since 22 Dec 2026): with ${SIG ? SIG.signals.length : 'many'} rules, some look good by luck. Each rule’s switch-on dates are moved together to a random point of the same history 1,000 times and graded the same way; the figure is how often that did at least as well as the rule. ${SIG && SIG.luck ? `Across all rules, luck alone would now earn “Tested edge” about ${fmtNum(SIG.luck.expected, 1)} times; ${SIG.luck.tested} rules have it. Under the test used before, luck would have earned it about ${fmtNum(SIG.luck.expected_old, 0)} times.` : ''} Even now, expect a few of the tested rules to be luck.`),
     P('Out-of-sample check: the best horizon is chosen on the first 60% of each rule’s history only, then tested on the last 40%. A rule that no longer beats normal there (hit rate at least 5 points better, median edge the right way, at least 4 events) is graded down one tier; one with too few later events is marked “not testable yet”. Rules built on leading indices that contain share prices are also graded down one tier.'),
     P('Ideas to investigate: rules that are on and still within their best horizon, grouped by market and direction; a market with rules on both sides shows the count against. Divergences: pairs that normally move together whose 3-month moves are more than 2 standard deviations apart.'),
     P('Limits: samples are small; past patterns break; leading indicators are revised after the fact; everything here uses public data that the market also sees. The track record starts on the day the engine went live and is the real test. Research prompts for further work, not investment advice.'));
@@ -6129,7 +6158,7 @@ function sigTiles() {
   const nUp = ideas.filter(g => sigSide(g) > 0).length;
   tile('Ideas to investigate', String(ideas.filter(g => !dis[g.target + '|' + g.dir]).length), `${nUp} bullish · ${ideas.length - nUp} bearish${Object.keys(st.watched || {}).length ? ` · ${Object.keys(st.watched).length} watched` : ''}`, 'engine ' + SIG.generated.slice(0, 10));
   const on = SIG.signals.filter(x => x.on);
-  tile('Tested-edge signals on', String(on.filter(x => x.tier === 'Tested edge').length), `${on.length} of ${SIG.signals.length} rules on`, 'see All signals');
+  tile('Tested-edge signals on', String(on.filter(x => x.tier === 'Tested edge').length), `${on.length} of ${SIG.signals.length} rules on`, SIG.luck ? `${SIG.luck.tested} tested rules; about ${fmtNum(SIG.luck.expected, 1)} expected by luck` : 'see All signals');
   const m0 = Date.UTC(new Date(state.latest).getUTCFullYear(), new Date(state.latest).getUTCMonth() - 1, 1);
   tile('Switched on recently', String(on.filter(x => x.since && dayMs(x.since) >= m0).length), 'this month or last', 'month-end data');
   const dv = SIG.divergences.filter(d => Math.abs(d.z) >= 2); tile('Unusual divergences', String(dv.length), dv.length ? dv.map(d => d.name_b).slice(0, 2).join(', ') : 'none', 'beyond 2 standard deviations');
@@ -7189,7 +7218,8 @@ function renderCalNext(c) {   // Design plan 2: at most six key events in the ne
   if (!CAL || !CAL.events) { b.append(el('div', { class: 'empty', text: 'The calendar arrives with the next full data refresh.' })); return; }
   const today = sgToday();
   const list = CAL.events.filter(e => e.hi).map(e => { const [a, z] = calSpan(e); return { e, a, z }; })
-    .filter(({ a, z }) => z >= today && a <= today + 7 * DAY).map(({ e, a }) => ({ e, day: Math.max(a, today) }))
+    .filter(({ e, a, z }) => z >= today && a <= today + 7 * DAY && (e.actual == null || e.actual === ''))   // a figure already out is not ahead (22 Dec 2026)
+   .map(({ e, a }) => ({ e, day: Math.max(a, today) }))
     .sort((x, y) => (x.day - y.day) || (x.e.sgt || '99').localeCompare(y.e.sgt || '99'));
   const ul = el('ul', { class: 'rows cal' }); let day = null;
   for (const { e, day: d } of list.slice(0, 6)) {
@@ -7208,7 +7238,7 @@ function renderCalNext(c) {   // Design plan 2: at most six key events in the ne
 // ------------------------------------------------------------------ sub-tabs
 // Each page is split into sub-tabs so only one section shows at a time. Entries are card keys or '#element-id'.
 const SUBTABS = {
-  overview: [['Today', ['#ovLead', 'moved', 'changes', 'ov_signals', 'fragile', 'cal_next', 'headlines', 'points']], ['Where we are', ['where']]],
+  overview: [['Today', ['#ovLead', 'moved', 'changes', 'ov_signals', 'fragile', 'cal_next', 'headlines', 'points']], ['Where we are', ['where']], ['Mixed evidence', ['ov_split']]],
   liquidity: [['Fed & reserves', ['netliq', 'comp', 'fund', 'scarcity', 'hf_basis', 'gcb']], ['Credit, money & rates', ['credit', 'nfci', 'm2', 'rates']]],
   alloc: [['Portfolio', ['#poBar', '#poKpis', '#poChanges', 'idea_model', 'po_side', 'idea_modelchart', 'po_src', 'idea_stress']]],   // Design plan 4 (was "Model portfolio"); Design plan 6 folded "Add a fund" in
   markets: [['Performance', ['rebased', 'yields', '#perfCard']], ['Breadth & trend', ['#brKpis', '#sa_mkt_br', 'br_cross', 'br_ew', 'tr_table', 'rs_table', 'rs_chart']], ['Seasonality', ['sea_chart', 'sea_path', 'sea_table']], ['Commodities', ['#sa_mkt_cm', 'cm_rebased', 'cm_curve', 'cm_table']]],
@@ -7218,7 +7248,7 @@ const SUBTABS = {
   regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],
     ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['gl_cycle', 'bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
   us: [['Equities', ['#sig_us', 'us_eq', 'br_hl_US', 'br_trend_US', 'br_table_US', 'us_margin']], ['Sectors & styles', ['sty_ratio', 'sty_sect', 'sty_style']], ['Rates & bonds', ['#sa_us_rates', 'us_rates', 'us_be', 'us_fed']], ['Currency', ['#sa_us_fx', 'us_usd_drv']],
-    ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl_parts', 'infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
+    ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl_parts', 'inf_now', 'infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
     ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
   europe: [['Equities', ['#sig_europe', 'eu_eq']], ['Rates & bonds', ['#sa_europe_rates', 'eu_yields', 'eu_spread', 'eu_hy', 'eu_ecb']], ['Currency', ['#sa_europe_fx', 'eu_fx']], ['Economy', ['eu_infl', 'eu_unemp', 'eu_gdp', 'eu_bci', 'eu_m3']], ['Countries compared', ['#sa_eu_cmp', 'eu_cmp']]],
   de: [['Equities', ['#sig_de', 'eq_de', 'lead_de']], ['Rates & bonds', ['#sa_de_rates', 'y10_de', 'de_ecb']], ['Economy', ['infl_de', 'jobs_de', 'gdp_de', 'act_de', 'conf_de']]],
@@ -7441,7 +7471,7 @@ function filterKpis(boxSel, groupOf) {   // show only the KPI tiles that belong 
 // Same shape on each page: tiles, then economy, rates & markets and a short policy summary that links to Central banks.
 // Existing cards are moved here (REGION_MOVES), not copied.
 const REGION_MOVES = {
-  us: ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule', 'gdpnow', 'sahm', 'recprob', 'infl_parts', 'infl', 'claims'],
+  us: ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule', 'gdpnow', 'sahm', 'recprob', 'infl_parts', 'inf_now', 'infl', 'claims'],
   japan: ['jp_infl', 'jp_policy', 'jp_tankan', 'jp_act', 'jp_boj'],
   australia: ['aurates', 'auinfl', 'audiff', 'augrowth', 'autot'],
   my: ['my_sec_table', 'my_sec_rs', 'my_sec_drv', 'myrates', 'mylend', 'myrfx', 'myrtbl', 'mylead', 'mygrowth', 'mytrade', 'myprices', 'mymoney'],
