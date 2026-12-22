@@ -6,8 +6,8 @@ The owner cannot edit code; every change is made here and published by GitHub Ac
 needs; "go ahead and build the first batch" the same day). Built: the refresh on time, a chance check on the signals, monthly
 series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
 evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
-"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"). Offered and not built: the
-San Francisco Fed's daily news sentiment, Treasury auctions and withheld tax, release scenarios. Tested and
+"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). Offered and not
+built: the San Francisco Fed's daily news sentiment, withheld tax, release scenarios. Tested and
 left out: business applications (its lead on payrolls goes without 2020–21).
 
 **Design plan 15** (`DESIGN_PLAN_15.md`, written by Fable on 15 Dec 2026 from the owner's two answers and one request of that
@@ -570,6 +570,17 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   (`meta.uk_with_islands`). By country of custody: never read as who owns the bonds. Views: Countries · Total · **By type**
   (FRED, quarterly from 1970: `US_DEBT_PUB` FYGFGDQ188S, `US_DEBT_FGN` HBFIGDQ188S, `US_DEBT_FED` FDHBFRBN ÷ GDP; everyone else is
   what is left; only quarters every part has). A card's `earliest` may be a function of its view (Countries from 2000, By type from 1970).
+- **Treasury auctions** (22 Dec 2026, the owner: "Yes proceed"; `us_auc`, wide, second card of US → Economy → Public finances, `renderUsAuctions`
+  in `docs/more.js`; `auctions` in `pipeline/leads.py`): the seven nominal notes and bonds, one row per auction in `archive/auctions.csv` from 1979
+  (size and bidder awards $m; bid-to-cover from the late 1990s, bidder split from 2008), `AUC_BTC_<n>` and `AUC_PD_<n>` (dealers' share),
+  the last 13 rows of each and the next auctions in `_meta.auc`. **Sources**: Fiscal Data (`auctions_query`) stopped taking results on 15 Oct
+  2026, so it gave the history once; TreasuryDirect gives the results since. Its working calls are `TA_WS/securities/auctioned?format=json&type=Note`
+  (or `Bond`: the latest 250 each) and `upcoming?format=json`; the auction date is `competitiveAuctionCloseDate`; `search` with dates answers 500
+  or ignores them. 486 auctions in both sources agreed on every field. A reopening ("9-Year 11-Month") counts with its original maturity. Two
+  $25m records (21 Jun 2019, 2 Dec 2021) are live tests of the Treasury's backup system, for primary dealers only: left out (under $500m).
+  **Demand** = the average of two scores against the 12 auctions before, bid-to-cover and the dealers' share (`AUC_CUT` 1; printed in the note:
+  change both together). What followed weak and strong auctions is worked out live (`aucStats`): the yield mostly rises on the day of a weak one,
+  and nothing useful follows. Never a signal. The traders' "tail" needs licensed when-issued prices: never shown; "Above middle bid" is not it.
 - **Federal debt and the long yield** (Design plan 11, chart 10; `us_debt`, wide, MAX, Public finances): total federal debt, % of GDP
   (`US_DEBT_GDP` = FRED GFDEGDQ188S, quarterly) against the 30-year yield as the Fed's monthly average of DGS30 (`UST30Y_LONG` = FRED
   `GS30`, from Feb 1977; the daily `UST30Y` from 2005 is left alone), from 1977, no fit and no lead. FRED notes the 30-year series was
@@ -812,7 +823,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (112 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (117 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its

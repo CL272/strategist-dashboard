@@ -349,7 +349,7 @@ function freqOf(s) {
 }
 const FREQ_NAME = { d: 'daily', w: 'weekly', m: 'monthly', q: 'quarterly', y: 'annual' };
 function dateLab(t, f) { const d = new Date(t); return f === 'm' ? monthLab(t) : f === 'q' ? `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}` : f === 'y' ? String(d.getUTCFullYear()) : nice(t); }
-function setAsOf(c, t, f = 'd') { c.asOf = t ? { t: typeof t === 'number' ? t : Date.parse(t), f } : null; }
+function setAsOf(c, t, f = 'd', only = false) { c.asOf = t ? { t: typeof t === 'number' ? t : Date.parse(t), f, only } : null; }   // only: this date alone, whatever else the card read
 // cards built from a data file rather than the series store: the file's own date ("Updated …" when it is a fetch time)
 const utcT = x => x ? Date.parse(String(x).replace(' UTC', 'Z').replace(' ', 'T')) : NaN;
 const ASOF_FILES = [
@@ -373,6 +373,7 @@ function showAsOf(c) {
   const best = {};
   for (const r of rows) if (!best[r.f] || r.t > best[r.f]) best[r.f] = r.t;
   if (c.asOf && !isNaN(c.asOf.t) && (!best[c.asOf.f] || c.asOf.t > best[c.asOf.f])) best[c.asOf.f] = c.asOf.t;
+  if (c.asOf && c.asOf.only && !isNaN(c.asOf.t)) { for (const f in best) delete best[f]; best[c.asOf.f] = c.asOf.t; }
   if (best.d && best.w && best.d - best.w < 10 * DAY) delete best.w;   // a weekly series a few days behind the daily ones adds nothing
   let fs = Object.keys(best).sort((a, b) => 'dwmqy'.indexOf(a) - 'dwmqy'.indexOf(b));
   if (fs.length > 3) fs = [fs[0], ...fs.slice(-2)];   // the freshest, then the two slowest kinds; the rest are in the tooltip
@@ -7391,7 +7392,7 @@ function buildSeeAlso() {
   seeAlso('sa_uk_rates', $('#ukGrid'), [['Policy monitor (all central banks)', 'cbwatch', 'Policy monitor'], ['Yields across markets', 'fixed', 'Yields', 'teny']]);
   seeAlso('sa_uk_fx', $('#ukGrid'), [['Asian FX: carry and value (incl. GBP)', 'asia', 'Asian FX', 'fx_carry'], ['Euro and sterling', 'europe', 'Currency', 'eu_fx']]);
   seeAlso('sa_eu_cmp', $('#europeGrid'), [['Germany', 'de'], ['France', 'fr'], ['Italy', 'it'], ['Spain', 'es'], ['UK', 'uk'], ['Euro periphery spreads', 'europe', 'Rates & bonds', 'eu_spread']]);
-  seeAlso('sa_us_fx', $('#usGrid'), [['Rate differentials vs FX', 'fixed', 'FX & hedging', 'diff'], ['Asian FX: carry and value', 'asia', 'Asian FX', 'fx_carry']]);
+  seeAlso('sa_us_fx', $('#usGrid'), [['Treasury auctions', 'us', 'Public finances', 'us_auc'], ['Rate differentials vs FX', 'fixed', 'FX & hedging', 'diff'], ['Asian FX: carry and value', 'asia', 'Asian FX', 'fx_carry']]);
 }
 // Design plan 2, Step 4 (owner's approval, 25 Nov 2026): on the smaller country and region pages the thin asset-class
 // sub-tabs merge, in the fixed order, into one "Markets" sub-tab (Singapore merges only rates and currency). Each card

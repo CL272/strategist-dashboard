@@ -55,6 +55,8 @@ MYR_GAP = 0.6   # %: Design plan 13, Step 2, Bank Negara's USD/MYR against Yahoo
 def allowed_for(sid: str, default: int) -> int:
     if sid.startswith("RAMP_TOK_"):
         return 45
+    if sid.startswith("AUC_"):
+        return 50   # each maturity is auctioned every month (22 Dec 2026)
     if sid.startswith("FSI_"):
         return 400   # IMF soundness indicators arrive two to three quarters after the quarter
     if sid.startswith("MY_HH_"):

@@ -634,7 +634,7 @@ function buildProfits() {
 // file from Mar 2000 and the current 13-month table, archived), by country of custody, with a gap at each yearly survey break the
 // history file marks; the total; and, from FRED, debt held by the public split into foreign investors, the Federal Reserve and
 // everyone else, % of GDP.
-const PUBF_SUB = ['Public finances', ['us_holders', 'us_debt', 'us_int'], 'Economy'];   // pushed last on the US page in init, after Profits
+const PUBF_SUB = ['Public finances', ['us_holders', 'us_auc', 'us_debt', 'us_int'], 'Economy'];   // pushed last on the US page in init, after Profits
 state.usHoldView = 'countries';
 const TIC_LINES = [['TIC_JP', 'Japan'], ['TIC_UK', 'United Kingdom'], ['TIC_CN', 'China'], ['TIC_IN', 'India'], ['TIC_AE', 'United Arab Emirates']];
 function ticPts(id) {   // the series over the range shown, broken before each yearly survey break (figures either side are on different bases)
@@ -789,12 +789,82 @@ function pubfTiles() {   // EXTRA_HOOKS.us: the five tiles of Public finances (T
   const F = pubfQ('US_DEBT_FGN', 'US_DEBT_PUB'), f = F && F.length ? last({ t: F.map(x => x[0]), v: F.map(x => x[1] / x[2] * 100) }) : null;
   if (f) tile('Foreign-held share', fmtNum(f.v, 1) + '%', 'of debt held by public' + ch(f), 'Treasury · ' + q(f.t));
 }
+// Treasury auctions (22 Dec 2026): demand at each auction of the seven nominal notes and bonds, from the Treasury's own results
+// (auctions in pipeline/leads.py). "Demand" compares an auction with the twelve before it at the same maturity: the average of two scores in
+// standard deviations, bid-to-cover (higher = stronger) and the primary dealers' share (lower = stronger); +1 or more "Stronger", −1 or less
+// "Weaker", else "Usual". AUC_CUT and the note say the same: change both together. What weak auctions have been followed by is worked out live.
+const AUC_T = [2, 3, 5, 7, 10, 20, 30], AUC_CUT = 1, AUC_N = 12;
+state.aucView = 'last'; state.aucTen = '10';
+let aucStatCache = null;
+const aucMean = L => L.reduce((a, b) => a + b, 0) / L.length, aucZ = (x, L) => { const m = aucMean(L), sd = Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / (L.length - 1)); return sd ? (x - m) / sd : 0; };
+function aucDemand(t) {   // [auction day, score] for every auction with twelve before it, on the days both figures exist
+  if (!has('AUC_BTC_' + t, 'AUC_PD_' + t)) return [];
+  const B = S['AUC_BTC_' + t], P = new Map(S['AUC_PD_' + t].t.map((x, i) => [x, S['AUC_PD_' + t].v[i]])), R = B.t.map((x, i) => [x, B.v[i], P.get(x)]).filter(r => r[2] != null);
+  return R.map((r, i) => i < AUC_N ? null : [r[0], (aucZ(r[1], R.slice(i - AUC_N, i).map(z => z[1])) - aucZ(r[2], R.slice(i - AUC_N, i).map(z => z[2]))) / 2]).filter(Boolean);
+}
+const aucWord = z => z >= AUC_CUT ? 'Stronger' : z <= -AUC_CUT ? 'Weaker' : 'Usual';
+function aucStats() {   // weak and strong auctions since 2009: the same maturity's yield on the day, and over the 21 trading days after
+  if (aucStatCache && aucStatCache.src === S.AUC_BTC_10) return aucStatCache;
+  const day = { weak: [], strong: [] }, later = { weak: [], strong: [] };
+  for (const t of AUC_T) { const id = `UST${t}Y`; if (!has(id)) continue; const Y = S[id], at = new Map(Y.t.map((x, i) => [x, i]));
+    for (const [d, z] of aucDemand(t)) { const k = z <= -AUC_CUT ? 'weak' : z >= AUC_CUT ? 'strong' : null, i = at.get(d); if (!k || !i) continue;
+      day[k].push(Y.v[i] - Y.v[i - 1]); if (i + 21 < Y.v.length) later[k].push(Y.v[i + 21] - Y.v[i]); } }
+  const up = L => L.length ? L.filter(x => x > 0).length / L.length * 100 : null;
+  return aucStatCache = { src: S.AUC_BTC_10, n: [day.weak.length, day.strong.length], day: [up(day.weak), up(day.strong)], later: [up(later.weak), up(later.strong)] };
+}
+function renderUsAuctions(c) {
+  if (ldWait(c)) return;
+  const M = LEADS._meta && LEADS._meta.auc; if (!M || !has('AUC_BTC_10', 'AUC_PD_10')) return setEmpty(c, 'The Treasury’s auction results arrive with the next data refresh.');
+  const all = state.aucView === 'last', dt = d => Date.parse(d + 'T00:00:00Z'), today = Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+  if (c.seg2El) c.seg2El.hidden = all;
+  const pill = c.root.querySelector('.range-pill'); if (pill) pill.hidden = all;   // the table is always the latest auctions
+  const q = aucStats(), defs = 'Bid-to-cover = bids received for each dollar sold. Primary dealers must bid at every auction, so they take what other buyers leave: a large share means weak demand. Direct bidders bid for themselves; indirect bidders, such as fund managers and foreign central banks, go through a dealer or the New York Fed. ';
+  const rule = `Demand compares the auction with the ${AUC_N} before it at the same maturity: the average of bid-to-cover (higher = stronger) and the dealers’ share (lower = stronger), in standard deviations; ${AUC_CUT} or more is “Stronger”, −${AUC_CUT} or less “Weaker”. `;
+  const hist = q.n[0] >= 30 && q.n[1] >= 30 ? `Since 2009 the yield rose on the day of ${fmtNum(q.day[0], 0)}% of the ${q.n[0]} weaker auctions and ${fmtNum(q.day[1], 0)}% of the ${q.n[1]} stronger ones; over the next 21 trading days it rose after ${fmtNum(q.later[0], 0)}% and ${fmtNum(q.later[1], 0)}%${q.later[0] <= q.later[1] + 5 ? ', so a weak auction has not pointed to higher yields later' : ''} (maturities with a daily yield on the dashboard). ` : '';
+  const end = 'Fixed-rate notes and bonds only (no bills, inflation-linked or floating-rate issues); a reopening counts with its original maturity. The “tail” that traders quote, against the yield just before the auction, needs licensed prices and is not shown.';
+  const src = 'US Treasury, auction results (TreasuryDirect; history from Fiscal Data)';
+  const nx = (M.next || []).filter(x => dt(x[0]) >= today && !((M.rows || {})[x[1]] || []).some(r => r[0] === x[0])).slice(0, 4);
+  c.subEl.textContent = nx.length ? 'Next: ' + nx.map(x => `${x[1]}-year ${dShort(dt(x[0]))}${x[2] ? ` ($${fmtNum(x[2], 0)}bn)` : ''}`).join(' · ') : '';
+  if (!all) {
+    const t = state.aucTen, B = S['AUC_BTC_' + t], P = S['AUC_PD_' + t]; c.chartEl.hidden = false; const w = c.root.querySelector('.html-body'); if (w) w.hidden = true;
+    drawPair(c, { name: 'Bid-to-cover (left)', data: pts(B, state.from, state.to) }, { name: 'Primary dealers’ share, % (right)', data: pts(P, state.from, state.to) }, { fmtA: v => fmtNum(v, 2), fmtB: v => fmtNum(v, 1) + '%', axisA: v => fmtNum(v, 1), axisB: v => fmtNum(v, 0) + '%' });
+    const y5 = P.t.findIndex(x => x >= addMonths(P.t[P.t.length - 1], -120)), avg = (s, a, b) => aucMean(s.v.slice(a, b));
+    setNote(c, `At the last ${t}-year auction (${dShort(B.t[B.t.length - 1])}) bids were ${fmtNum(B.v[B.v.length - 1], 2)} times the amount sold and primary dealers took ${fmtNum(P.v[P.v.length - 1], 0)}%${P.t[0] < addMonths(P.t[P.t.length - 1], -110) ? `, against ${fmtNum(avg(P, y5, y5 + AUC_N), 0)}% ten years earlier (average of ${AUC_N} auctions)` : ''}. `
+      + defs + 'The dealers’ share has fallen over the years as funds bid directly, so compare an auction with recent ones. ' + hist + end);
+    setAsOf(c, B.t[B.t.length - 1], 'd', true); return setSource(c, src);
+  }
+  const b = htmlBody(c), tb = el('tbody'), k = Object.fromEntries(['date', ...M.cols].map((x, i) => [x, i])), out = [], share = (r, z) => { const n = r[k.dealers] + r[k.direct] + r[k.indirect]; return n ? r[k[z]] / n * 100 : null; };
+  c.csv = [['Maturity', 'Auction', 'Size $bn', 'Yield %', 'Bid-to-cover', `Average of ${AUC_N} before`, 'Dealers %', 'Average', 'Direct %', 'Average', 'Indirect %', 'Average', 'Yield above the middle bid, bp', 'Average', 'Score', 'Demand']];
+  let latest = 0;
+  for (const t of AUC_T) {
+    const R = (M.rows || {})[t]; if (!R || R.length < AUC_N + 1) continue;
+    const L = R[R.length - 1], prev = R.slice(-AUC_N - 1, -1), D = aucDemand(t), z = D.length ? D[D.length - 1][1] : null, word = z == null ? '–' : aucWord(z), av = f => aucMean(prev.map(f)); latest = Math.max(latest, dt(L[0]));
+    const F = [[r => r[k.btc], v => fmtNum(v, 2)], [r => share(r, 'dealers'), v => fmtNum(v, 0) + '%'], [r => share(r, 'direct'), v => fmtNum(v, 0) + '%'], [r => share(r, 'indirect'), v => fmtNum(v, 0) + '%'], [r => (r[k.yield] - r[k.median]) * 100, v => fmtNum(v, 1) + 'bp']];
+    out.push([t, word, dt(L[0])]);
+    c.csv.push([t + '-year', L[0], L[k.size] / 1000, L[k.yield], ...F.flatMap(([f]) => [f(L).toFixed(2), av(f).toFixed(2)]), z == null ? '' : z.toFixed(2), word]);
+    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: `${t}-year` }), el('td', { class: 'l', text: dShort(dt(L[0])) }),
+      el('td', { class: 'l', title: z == null ? '' : `Score ${zf(z)} against the ${AUC_N} auctions before` }, el('b', { style: word === 'Weaker' ? `color:${tok('--neg')}` : word === 'Stronger' ? `color:${tok('--pos')}` : 'font-weight:400', text: word })),
+      el('td', { class: 'num', text: '$' + fmtNum(L[k.size] / 1000, 0) + 'bn' }), el('td', { class: 'num', text: fmtNum(L[k.yield], 2) + '%' }),
+      ...F.map(([f, fmt]) => el('td', { class: 'num' }, el('span', { text: fmt(f(L)) }), el('span', { class: 'muted small', text: ` avg ${fmt(av(f))}` })))));
+
+  }
+  const H = [['Maturity', 1], ['Auction', 1], ['Demand', 1], ['Size'], ['Yield'], ['Bid-to-cover'], ['Dealers took'], ['Direct'], ['Indirect'], ['Above middle bid', 0, 'The yield paid less the middle bid: a wider gap means the last buyers asked for more']];
+  b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...H.map(h => el('th', { class: h[1] ? 'l' : '', title: h[2] || '', text: h[0] })))), tb)));
+  const pick = w => out.filter(x => x[1] === w).map(x => x[0] + '-year'), wk = pick('Weaker'), st = pick('Stronger'), list = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
+  setNote(c, `${!wk.length && !st.length ? `Demand at the latest auction of each maturity was in its usual range` : `At the latest auctions demand was ${[st.length ? `stronger than usual for the ${list(st)}` : '', wk.length ? `weaker than usual for the ${list(wk)}` : ''].filter(Boolean).join(' and ')}${out.length > wk.length + st.length ? ', and in its usual range for the others' : ''}`}. `
+    + `“avg” = the ${AUC_N} auctions before at that maturity. ` + defs + '“Above middle bid” = the yield paid less the median bid; a wider gap means the last buyers asked for more. ' + rule + hist + end);
+  setAsOf(c, latest, 'd', true); setSource(c, src);
+}
 function buildPubFin() {
   const g = $('#usGrid'); if (!g) return;
   makeCard(g, { key: 'us_holders', title: 'Who holds US Treasuries', wide: true, defaultRange: '10Y', render: renderUsHolders,   // Design plan 11, chart 9
     earliest: () => state.usHoldView === 'type' ? Date.UTC(1970, 0, 1) : Date.UTC(2000, 2, 1),
     seg: { key: 'usHoldView', options: [['countries', 'Countries'], ['total', 'Total'], ['type', 'By type']] },
     kw: ['treasury holders', 'foreign holders', 'tic', 'who owns us debt', 'china treasuries', 'japan treasuries', 'federal debt holders'] });
+  makeCard(g, { key: 'us_auc', title: 'Treasury auctions', wide: true, defaultRange: '10Y', render: renderUsAuctions, earliest: Date.UTC(2008, 3, 1),
+    seg: { key: 'aucView', options: [['last', 'Latest'], ['time', 'Over time']] },
+    seg2: { key: 'aucTen', select: true, label: 'Maturity', options: AUC_T.map(t => [String(t), `${t}-year`]) },
+    kw: ['auction', 'bid to cover', 'bid-to-cover', 'primary dealers', 'indirect bidders', 'treasury supply', 'bond auction', 'auction demand', 'auction tail'] });
   makeCard(g, { key: 'us_debt', title: 'Federal debt and the long yield', wide: true, defaultRange: 'MAX', render: renderUsDebt,   // Design plan 11, chart 10
     earliest: () => state.usDebtView === 'pub' ? Date.UTC(1970, 0, 1) : Date.UTC(1977, 0, 1),
     seg: { key: 'usDebtView', options: [['total', 'Debt & 30Y yield'], ['pub', 'Held by public · deficit']] },

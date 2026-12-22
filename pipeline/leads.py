@@ -277,6 +277,91 @@ def _tic_cur(text: str) -> dict:
     return vals
 
 
+# ---- US Treasury auctions (22 Dec 2026; the owner: "yes proceed"). Results by auction for the seven nominal notes and bonds. The Treasury's
+# Fiscal Data table (auctions_query, from 1979) stopped taking results on 15 Oct 2026, so it gave the history once and TreasuryDirect, the
+# Treasury's own auction site, gives the results since (within minutes of an auction; 486 auctions in both agree on every field).
+AUC_TD = "https://www.treasurydirect.gov/TA_WS/securities/"
+AUC_FD = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query"
+AUC_ARCH = ARCHIVE_DIR / "auctions.csv"
+AUC_TENORS = (2, 3, 5, 7, 10, 20, 30)
+AUC_COLS = ("size", "yield", "median", "btc", "dealers", "direct", "indirect")   # $m, %, %, ratio, $m, $m, $m
+AUC_META: dict = {}
+
+
+def _auc_tenor(term: str):
+    """The benchmark a term belongs to: a reopening ("9-Year 10-Month") counts with its maturity (10)."""
+    m = re.match(r"(\d+)-Year(?: (\d+)-Month)?$", term or "")
+    y = int(m[1]) + int(m[2] or 0) / 12 if m else 0
+    return next((t for t in AUC_TENORS if t - 1 < y <= t + 0.05), None)
+
+
+def _auc_rows(rows: list, k: dict) -> dict:
+    """{(date, tenor): figures} from either source; inflation-linked and floating-rate notes, and auctions without a result, are left out."""
+    num = lambda x: None if x in (None, "", "null") else float(x)
+    out = {}
+    for r in rows:
+        t = _auc_tenor(r.get(k["term"]))
+        if not t or r.get(k["tips"]) == "Yes" or r.get(k["frn"]) == "Yes" or num(r.get(k["yield"])) is None:
+            continue
+        v = [num(r.get(k[c])) for c in AUC_COLS]
+        if (num(r.get(k["size"])) or 0) < 5e8:   # the live tests of the backup auction system (21 Jun 2019, 2 Dec 2021: $25m, primary dealers only) are not sales
+            continue
+        out[(str(r[k["date"]])[:10], t)] = [None if x is None else round(x / 1e6, 1) if c in ("size", "dealers", "direct", "indirect") else x for c, x in zip(AUC_COLS, v)]
+    return out
+
+
+def auctions() -> dict:
+    import csv
+    arch = {}
+    if AUC_ARCH.exists():
+        for r in csv.DictReader(AUC_ARCH.open()):
+            arch[(r["date"], int(r["tenor"]))] = [float(r[c]) if r[c] else None for c in AUC_COLS]
+    if len(arch) < 2000:   # the history, once
+        r = requests.get(AUC_FD, params={"filter": "security_type:in:(Note,Bond)", "sort": "auction_date", "page[size]": 10000}, headers=UA, timeout=120)
+        r.raise_for_status()
+        arch = {**_auc_rows(r.json()["data"], dict(date="auction_date", term="security_term", tips="inflation_index_security", frn="floating_rate", size="offering_amt", median="avg_med_yield",
+                                                  btc="bid_to_cover_ratio", dealers="primary_dealer_accepted", direct="direct_bidder_accepted", indirect="indirect_bidder_accepted", **{"yield": "high_yield"})), **arch}
+    keys = dict(date="competitiveAuctionCloseDate", term="securityTerm", tips="inflationProtected", frn="floatingRate", size="offeringAmount", median="medianYield", btc="bidToCoverRatio",
+                dealers="primaryDealersCompetitiveParAwarded", direct="directBiddersCompetitiveParAwarded", indirect="indirectBiddersCompetitiveParAwarded", **{"yield": "highYield"})
+    new = {}
+    for ty in ("Note", "Bond"):   # the latest 250 of each
+        r = requests.get(AUC_TD + "auctioned", params={"format": "json", "type": ty}, headers=UA, timeout=60)
+        r.raise_for_status()
+        new.update(_auc_rows(r.json(), keys))
+    if len(new) < 200 or max(d for d, _ in new) < (pd.Timestamp.today() - pd.DateOffset(days=45)).strftime("%Y-%m-%d"):
+        raise RuntimeError(f"TreasuryDirect: short or stale ({len(new)} auctions)")
+    allv = {**arch, **new}
+    body = "date,tenor," + ",".join(AUC_COLS) + "\n" + "".join(f"{d},{t}," + ",".join("" if x is None else f"{x:g}" if abs(x) < 1000 else f"{x:.1f}" for x in v) + "\n" for (d, t), v in sorted(allv.items()))
+    ARCHIVE_DIR.mkdir(exist_ok=True)
+    if not AUC_ARCH.exists() or AUC_ARCH.read_text() != body:
+        AUC_ARCH.write_text(body)
+    nxt = []
+    try:   # the next auctions, as the Treasury lists them
+        r = requests.get(AUC_TD + "upcoming", params={"format": "json"}, headers=UA, timeout=60)
+        r.raise_for_status()
+        for x in r.json():
+            t = _auc_tenor(x.get("securityTerm"))
+            if t and x.get("type") in ("Note", "Bond") and x.get("inflationProtected") != "Yes" and x.get("floatingRate") != "Yes":
+                nxt.append([str(x["competitiveAuctionCloseDate"])[:10], t, round(float(x["offeringAmount"]) / 1e9, 1) if x.get("offeringAmount") else None])
+    except Exception as e:
+        print(f"    upcoming auctions not read ({type(e).__name__}: {str(e)[:80]})")
+    out, src = {}, "US Treasury, auction results (TreasuryDirect; history from Fiscal Data)"
+    for t in AUC_TENORS:
+        k = sorted(d for d, x in allv if x == t and d >= "2000-01-01")
+        b = pd.Series({pd.Timestamp(d): allv[(d, t)][3] for d in k}, dtype="float64").dropna()
+        p = pd.Series({pd.Timestamp(d): _auc_share(allv[(d, t)]) for d in k}, dtype="float64").dropna()
+        out[f"AUC_BTC_{t}"] = _ser(b, f"{t}-year Treasury auction: bid-to-cover", "x", src, group="Rates · US", freq="M")
+        out[f"AUC_PD_{t}"] = _ser(p, f"{t}-year Treasury auction: primary dealers' share", "%", src, group="Rates · US", freq="M")
+    AUC_META.update(cols=list(AUC_COLS), rows={str(t): [[d, *allv[(d, t)]] for d in sorted(d for d, x in allv if x == t)[-13:]] for t in AUC_TENORS}, next=sorted(nxt))
+    return out
+
+
+def _auc_share(v: list, i: int = 4):
+    """A buyer group's share (default: primary dealers) of what the three groups were awarded, %."""
+    tot = sum(x or 0 for x in v[4:7])
+    return None if v[i] is None or not tot else round(v[i] / tot * 100, 2)
+
+
 def tic_holders() -> dict:
     """$bn by month. The current table wins where it has the month, then the history file; months in neither come from the
     archive. Series breaks (each June from 2002 to 2011 and December 2011, the yearly surveys) go into the meta, with the
@@ -803,6 +888,7 @@ def build(status: dict) -> None:
              ("Euro area household saving (ECB sector accounts)", savings_ea, ("SAVQ_EA",)),
              ("FINRA margin statistics", finra_margin, ("FINRA_",)),
              ("Treasury TIC major foreign holders", tic_holders, ("TIC_",)),   # Design plan 11, chart 9
+             ("US Treasury auctions", auctions, ("AUC_",)),
              ("derived", lambda: derived(files, out), ("LD_OI", "LD_PP", "LD_BASKET", "CAN_", "LD_ASIA", "LD_CN")))
     for name, fn, prefixes in steps:
         try:
@@ -820,7 +906,8 @@ def build(status: dict) -> None:
             for k in kept:
                 status[k] = "stale (kept previous)"
     out["_meta"] = {"fetched_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "cli_econ": CLI_ECON, "money_w": MONEY_W,
-                    "gc": dict(GC_META) if GC_META else (old.get("_meta") or {}).get("gc"), "nowcast": dict(NC_META) if NC_META else (old.get("_meta") or {}).get("nowcast")}   # Design plan 9: the composite's rule, parts and turns
+                    "gc": dict(GC_META) if GC_META else (old.get("_meta") or {}).get("gc"), "nowcast": dict(NC_META) if NC_META else (old.get("_meta") or {}).get("nowcast"),
+                    "auc": dict(AUC_META) if AUC_META else (old.get("_meta") or {}).get("auc")}   # Design plan 9: the composite's rule, parts and turns
     write("leads.json", out)
 
 
