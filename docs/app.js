@@ -1675,6 +1675,81 @@ function renderRegimeTable(c) {
     'Same month: each month’s return is matched to that month’s regime, which is only known with hindsight. ') +
     'Average monthly return ×12, then the share of months it was up. ' + (state.regSpan === 'long' ? 'Long history: assets with data back to the 1960s–80s (S&P 500 is price only; the 10Y Treasury is an approximate total return built from yields; commodities start 1984). Ignores the date bar.' : state.regSpan === 'etf' ? 'ETFs and indices since 2005, ignoring the date bar.' : `Months in ${rangeLabel()} only.`));
 }
+// ---- Regime odds (22 Dec 2026; Regime & Leading → Regime now): what followed each regime in the past, and how long each lasted.
+// Counts of months, matched by date; nothing is typed. Each horizon carries its own record: from RO_FROM months of history on, the odds
+// known at the time against simply using the long-run averages (mean squared error over the four regimes). "Yes" = the error was at least
+// RO_GOOD lower and lower in both halves of the record; "Slightly" = lower in both halves, by less; otherwise "No". The rule is printed in
+// the note: change both together. A clear signal = strength of 0.5 or more (strengthLabel: moderate or strong).
+const RO_H = [1, 2, 3, 6, 12], RO_FROM = 240, RO_GOOD = 0.1, RO_MIN = 12;
+state.roView = 'next'; state.roFrom = null;
+let roCache = null;
+function regimeOdds(to) {
+  if (roCache && roCache.to === to && roCache.src === S.REG_QUAD) return roCache;
+  const q = S.REG_QUAD, st = new Map(has('REG_STRENGTH') ? S.REG_STRENGTH.t.map((t, i) => [t, S.REG_STRENGTH.v[i]]) : []), at = new Map(), M = [];
+  for (let i = 0; i < q.t.length && q.t[i] <= to; i++) { const w = st.get(q.t[i]); at.set(q.t[i], q.v[i]); M.push({ t: q.t[i], v: q.v[i], w: w == null ? null : w >= 0.5 ? 1 : 0 }); }
+  for (const m of M) m.f = RO_H.map(h => at.get(addMonths(m.t, h)) || null);
+  const runs = []; for (const m of M) { const l = runs[runs.length - 1]; if (l && l.v === m.v) l.n++; else runs.push({ v: m.v, n: 1, t: m.t }); }
+  const share = (L, k) => { const n = L.reduce((a, b) => a + b, 0); return n ? L.map(x => x / n) : null; };
+  const count = (xs, k) => { const L = [0, 0, 0, 0]; for (const m of xs) if (m.f[k]) L[m.f[k] - 1]++; return L; };
+  const rec = RO_H.map((h, k) => {   // walk forward: at month i only the months whose outcome was already in
+    const all = [0, 0, 0, 0], by = {}, e = []; let j = 0;
+    for (let i = 0; i < M.length; i++) {
+      while (j < i && addMonths(M[j].t, h) <= M[i].t) { const m = M[j++]; if (!m.f[k]) continue; all[m.f[k] - 1]++; for (const key of [m.v, `${m.v}|${m.w}`]) (by[key] = by[key] || [0, 0, 0, 0])[m.f[k] - 1]++; }
+      if (i < RO_FROM || !M[i].f[k]) continue;
+      const tot = L => L ? L.reduce((a, b) => a + b, 0) : 0, err = L => share(L).reduce((a, p, r) => a + (p - (r + 1 === M[i].f[k] ? 1 : 0)) ** 2, 0);
+      const A = by[M[i].v], B = by[`${M[i].v}|${M[i].w}`]; if (tot(A) < RO_MIN) continue;
+      e.push([err(all), err(A), err(tot(B) < RO_MIN ? A : B)]);
+    }
+    const gain = (a, b, c) => { const x = e.slice(a, b), sum = z => x.reduce((p, r) => p + r[z], 0); return x.length ? 1 - sum(c) / sum(0) : null; }, n = e.length, half = n >> 1;
+    const g = gain(0, n, 1), both = n >= 60 && gain(0, half, 1) > 0 && gain(half, n, 1) > 0;
+    return { h, n, gain: g, split: gain(0, n, 2), word: n < 60 ? 'too short' : both ? (g >= RO_GOOD ? 'Yes' : 'Slightly') : 'No' };
+  });
+  return roCache = { to, src: S.REG_QUAD, M, runs, rec, share, count };
+}
+function renderRegOdds(c) {
+  if (!has('REG_QUAD')) return setEmpty(c, NO_FRED);
+  const R = regimeOdds(state.to), { M, runs, rec, share, count } = R, b = htmlBody(c), cur = M[M.length - 1], run = runs[runs.length - 1], N = [1, 2, 3, 4], pc = x => x == null ? '–' : fmtNum(x * 100, 0) + '%';
+  if (!state.roFrom) state.roFrom = String(cur.v);
+  const from = +state.roFrom, nm = n => QUADS[n].name, len = state.roView === 'len', past = runs.slice(1, -1), med = L => { const x = [...L].sort((a, z) => a - z), m = x.length >> 1; return !x.length ? null : x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2; };
+  if (c.seg2El) { c.seg2El.hidden = len; c.seg2El.value = state.roFrom; for (const o of c.seg2El.options) o.textContent = `From ${nm(+o.value)}${+o.value === cur.v ? ' (now)' : ''}`; }
+  const shade = (n, p) => p == null ? '' : `background:${hexA(qColor(n), Math.min(1, p) * 0.4)}`, dot = n => el('span', { class: 'qdot', style: `background:${qColor(n)}` });
+  const table = (heads, body) => b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { class: i && !h[2] ? '' : 'l', title: h[1] || '', text: h[0] })))), el('tbody', {}, ...body))));
+  if (!len) {
+    const xs = M.filter(m => m.v === from), nr = runs.filter(r => r.v === from).length;
+    c.csv = [['From', 'Months later', ...N.map(nm), 'Still the same, clear signal', 'Still the same, weak signal', 'Months counted', ...N.map(n => `${nm(n)}, average`), 'Better than the averages?', 'Error against the averages', 'Months tested']];
+    const same = (k, w) => { const L = count(xs.filter(m => m.w === w), k), n = L.reduce((a, z) => a + z, 0); return { p: n >= RO_MIN ? L[from - 1] / n : null, n }; };
+    const body = RO_H.map((h, k) => {
+      const L = count(xs, k), p = share(L) || [null, null, null, null], a = share(count(M, k)), n = L.reduce((x, z) => x + z, 0), r = rec[k], no = r.word === 'No', s1 = same(k, 1), s0 = same(k, 0);
+      c.csv.push([nm(from), h, ...p.map(x => x == null ? '' : (x * 100).toFixed(1)), s1.p == null ? '' : (s1.p * 100).toFixed(1), s0.p == null ? '' : (s0.p * 100).toFixed(1), n, ...a.map(x => (x * 100).toFixed(1)), r.word, r.gain == null ? '' : (-r.gain * 100).toFixed(1) + '%', r.n]);
+      const cell = s => el('td', { class: 'num', text: pc(s.p), title: s.p == null ? `Only ${s.n} months` : `${s.n} months` });
+      return el('tr', { class: 'row' + (no ? ' ro-no' : '') }, el('td', { class: 'l', text: `${h} month${h > 1 ? 's' : ''} later` }),
+        ...N.map((x, i) => el('td', { class: 'num heat', style: no ? '' : shade(x, p[i]), title: `${nm(x)}: ${L[i]} of ${n} months. In any month: ${pc(a[i])}` }, el(x === from ? 'b' : 'span', { text: pc(p[i]) }), el('span', { class: 'muted small', text: ` avg ${pc(a[i])}` }))),
+        cell(s1), cell(s0),
+        el('td', { class: 'l', text: r.word === 'too short' ? 'Too short to say' : r.word, title: r.gain == null ? '' : `Tested on ${r.n} months with only what was known then: the error was ${fmtNum(Math.abs(r.gain) * 100, 0)}% ${r.gain >= 0 ? 'lower' : 'higher'} than with the averages` + (r.split == null ? '' : ` (${fmtNum(Math.abs(r.split) * 100, 0)}% ${r.split >= 0 ? 'lower' : 'higher'} when split by signal strength)`) }));
+    });
+    table([['Data month'], ...N.map(n => [nm(n), QUADS[n].tag]), ['Same, clear signal', `Still ${nm(from)}, counting only months with a signal strength of 0.5 or more`], ['Same, weak signal', `Still ${nm(from)}, counting only months with a signal strength below 0.5`], ['Better than the averages?', 'Did these odds beat simply using each regime’s long-run share?', true]], body);
+    const p3 = share(count(xs, 2)), s1 = same(2, 1), s0 = same(2, 0), good = rec.filter(r => r.word === 'Yes' || r.word === 'Slightly'), reach = good.length ? good[good.length - 1].h : 0, r3 = rec[2];
+    const tail = !reach ? 'these odds did no better than the averages at any horizon' : reach < 12 ? `beyond ${reach} month${reach > 1 ? 's' : ''} these odds did no better than the averages (grey rows)` : '', now = w => from === cur.v && cur.w === w ? ', as now' : '';
+    const lead = p3 ? `Three months after a past ${nm(from)} month it was still ${nm(from)} ${pc(p3[from - 1])} of the time${s1.p != null && s0.p != null ? ` (${pc(s1.p)} after a clear signal${now(1)}, ${pc(s0.p)} after a weak one${now(0)})` : ''}` : '';
+    setNote(c, [lead, tail].filter(Boolean).join('; ') + '. '
+      + `Shares of past months since ${monthLab(M[0].t)}: ${xs.length} ${nm(from)} months, but only ${nr} separate spells, so read them as rough. “avg” = that regime’s share of all months. `
+      + `Part of the persistence is built in: momentum is measured over 6 months and a new regime needs two months to be confirmed. “Better than the averages?”: after ${RO_FROM / 12} years of history, each month’s odds using only what was known then, against the averages; “Yes” = at least ${RO_GOOD * 100}% less error, and less in both halves of the record; “Slightly” = less in both halves, but by a smaller margin. `
+      + (r3.gain != null && r3.split != null ? `At 3 months the error was ${fmtNum(Math.abs(r3.gain) * 100, 0)}% ${r3.gain >= 0 ? 'lower' : 'higher'}, and ${fmtNum(Math.abs(r3.split) * 100, 0)}% ${r3.split >= 0 ? 'lower' : 'higher'} when split by signal strength. ` : '')
+      + 'Months count from the data month, which is published 2 to 6 weeks later. The history uses today’s revised data. A record of the past, not a forecast.');
+  } else {
+    c.csv = [['Regime', 'Past spells', 'Typical length (median), months', 'Shortest', 'Longest', ...N.map(n => `Next: ${nm(n)}`)]];
+    const body = N.map(n => {
+      const L = past.filter(r => r.v === n).map(r => r.n), nx = N.map(k => past.reduce((a, r, i) => a + (r.v === n && (past[i + 1] || run).v === k ? 1 : 0), 0));
+      c.csv.push([nm(n), L.length, med(L), Math.min(...L), Math.max(...L), ...nx]);
+      return el('tr', { class: 'row' }, el('td', { class: 'l' }, dot(n), nm(n) + (n === cur.v ? ` · now, month ${run.n}` : '')), el('td', { class: 'num', text: String(L.length) }), el('td', { class: 'num', text: fmtNum(med(L), med(L) % 1 ? 1 : 0) }),
+        el('td', { class: 'num', text: `${Math.min(...L)} to ${Math.max(...L)}` }), ...N.map((k, i) => el('td', { class: 'num heat', style: k === n ? '' : shade(k, nx[i] / L.length), title: k === n ? '' : `${nx[i]} of ${L.length} ${nm(n)} spells were followed by ${nm(k)}`, text: k === n ? '–' : String(nx[i]) })));
+    });
+    table([['Regime'], ['Past spells'], ['Typical length, months', 'The middle one (median)'], ['Shortest to longest', 'Months'], ...N.map(n => [`Then ${nm(n)}`, 'How many of the spells were followed by this regime'])], body);
+    const got = past.filter(r => r.v === cur.v && r.n >= run.n).map(r => r.n - run.n), more = got.filter(x => x > 0).length, mr = med(got);
+    setNote(c, `This ${nm(cur.v)} is in month ${run.n} (${monthLab(cur.t)} data)` + (got.length >= 5 ? `; of the ${got.length} earlier ones that got this far, ${more} went on; the middle one lasted ${mr ? `${fmtNum(mr, mr % 1 ? 1 : 0)} more month${mr === 1 ? '' : 's'}` : 'no longer'} and the longest ${Math.max(...got)} more. ` : `; only ${got.length} earlier one${got.length === 1 ? '' : 's'} got this far. `)
+      + `A spell is a run of months in the same confirmed regime since ${monthLab(M[0].t)}; the first and the current one are left out because their full length is not known. A new regime needs two months to be confirmed, so the shortest spell is two months. Few spells: read them as rough. A record of the past, not a forecast.`);
+  }
+}
 // ---- regime robustness, methodology and leading indicators
 const REG_METHODS = [['REG_QUAD', 'Live model: 6m momentum, all-history z, confirmed 2 months'], ['REG_Q_A', 'Same, before confirmation'],
   ['REG_Q_B', '6m momentum, 10-year rolling z'], ['REG_Q_C', '3m momentum, all-history z'], ['REG_Q_D', '6m momentum, sign vote (no scaling)'],
@@ -2386,6 +2461,9 @@ function buildRegime() {
     render: c => { if (!has('REG_G', 'REG_I')) return setEmpty(c, NO_FRED);
       drawLines(c, [{ name: 'Growth', data: pts(S.REG_G, state.from, state.to), color: col(0) }, { name: 'Inflation', data: pts(S.REG_I, state.from, state.to), color: col(1) }],
         { fmt: zf, axisFmt: v => v.toFixed(1), zero: true, areas: recessionAreas(state.from, state.to) }); } });
+  makeCard(g, { key: 'reg_odds', range: false, title: 'Regime odds', wide: true, source: 'Dashboard calculation from FRED', kw: ['transition', 'regime odds', 'how long do regimes last', 'what comes next', 'regime probability'],
+    seg: { key: 'roView', options: [['next', 'What followed'], ['len', 'How long they lasted']] },
+    seg2: { key: 'roFrom', select: true, label: 'Starting regime', options: ['1', '2', '3', '4'].map(n => [n, `From ${QUADS[n].name}`]) }, render: renderRegOdds });
   const hist = makeCard(g, { key: 'reghist', title: 'Regime history', wide: true, source: 'FRED, Yahoo Finance',
     seg: { key: 'regAsset', options: [['SPX', 'S&P 500'], ['NDX', 'Nasdaq'], ['TLT', 'Long UST'], ['GOLD', 'Gold'], ['COPPER', 'Copper'], ['DXY', 'USD']] }, render: renderRegimeHistory });
   makeCard(g, { key: 'regtable', range: false, title: 'What worked in each regime', wide: true, source: 'FRED, Yahoo Finance',
@@ -7245,7 +7323,7 @@ const SUBTABS = {
   cbwatch: [['Policy monitor', ['cb_table', 'cb_rates', 'cb_real', 'cb_breadth']],
     ['Path vs dots', ['fp_path', 'fp_years'], 'Fed'], ['By meeting', ['fp_table', 'fp_bars'], 'Fed'], ['Pricing history', ['fp_hist', 'fp_2y'], 'Fed'],
     ...Object.keys(CBS).map(k => [CBS[k].sub, [`cb_path_${k}`, `cb_spread_${k}`, `cb_info_${k}`], 'Asia & Europe'])],
-  regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],
+  regime: [['Regime now', ['#regMethod', '#regNow', 'quad', 'comp_gi', 'reg_odds', 'reghist', 'regtable'], 'Regime'], ['What’s driving it', ['reg_contrib', 'reg_now', 'zin'], 'Regime'],
     ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['gl_cycle', 'bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
   us: [['Equities', ['#sig_us', 'us_eq', 'br_hl_US', 'br_trend_US', 'br_table_US', 'us_margin']], ['Sectors & styles', ['sty_ratio', 'sty_sect', 'sty_style']], ['Rates & bonds', ['#sa_us_rates', 'us_rates', 'us_be', 'us_fed']], ['Currency', ['#sa_us_fx', 'us_usd_drv']],
     ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl_parts', 'inf_now', 'infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],

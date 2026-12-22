@@ -57,16 +57,20 @@ function dupFunctions() {
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(URL + '#tab=overview');
-  await page.waitForTimeout(6000);
+  const errors = [], sizes = {};
+  const desktop = async () => { const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(URL + '#tab=overview');
+    await page.waitForTimeout(6000); return page; };
+  const page = await desktop();
   const tabs = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabs button[data-tab]:not([data-pin])')].map(b => b.dataset.tab))]);
   const problems = [...dupFunctions()];
-  const FIND = [];   // Design plan 8, Step 4: what each card draws (series ids, first-column table rows), for search: docs/find.json
-  for (const t of tabs) {
+  // The pages do not depend on one another, so they are read side by side (22 Dec 2026): JOBS browser pages take the next tab each, then
+  // the small laptop, the brief and the phone run together. JOBS=1 reads one at a time; SIZES=file writes every height, to compare the two
+  const JOBS = Math.max(1, +(process.env.JOBS || 3)), queue = [...tabs], found = {};
+  const scan = async page => { for (let t; (t = queue.shift());) {
+  const FIND = found[t] = [];   // Design plan 8, Step 4: what each card draws (series ids, first-column table rows), for search: docs/find.json
     await page.evaluate(t => setTab(t), t);
     await page.waitForTimeout(700);
     const subs = await page.evaluate(t => (SUBTABS[t] || (t === 'calendar' ? CAL_VIEWS : [[t]])).map(x => x[0]), t);
@@ -120,6 +124,7 @@ function dupFunctions() {
         if (!FIND.some(y => y.k === x.k)) FIND.push(x);
       for (const title of stuck) if (!allowed(t, subs[i], 'stuck')) problems.push(`${where}: stuck: card "${title}" still says "Loading" after 8 seconds`);
       if (m.height > LIMITS.height) problems.push(`${where}: page is ${m.height}px tall (limit ${LIMITS.height})`);
+      sizes[where] = [m.height, m.firstCard, m.tiles];
       const cap = PAGE_CAPS[`${t}|${subs[i]}`];
       if (cap) { const extra = await page.evaluate(`(${LEAD_EXTRA})(document.querySelector('#tab-${t}'))`); if (m.height > cap + extra) problems.push(`${where}: page is ${m.height}px tall (Design plan 2 cap ${capNote(cap, extra)})`); }
       if (m.tiles > LIMITS.tiles) problems.push(`${where}: ${m.tiles} tiles (limit ${LIMITS.tiles})`);
@@ -133,7 +138,9 @@ function dupFunctions() {
       for (const [title, n] of m.titles) if (n > LIMITS.titleLines) problems.push(`${where}: card title "${title}" wraps to ${n} lines`);
       for (const [title, n] of m.controls) if (n > LIMITS.controls) problems.push(`${where}: card "${title}" shows ${n} controls in its header (limit ${LIMITS.controls})`);
     }
-  }
+  } };
+  await Promise.all(Array.from({ length: JOBS }, async (_, k) => { const pg = k ? await desktop() : page; await scan(pg); if (k) await pg.close(); }));
+  const FIND = []; for (const t of tabs) for (const x of found[t]) if (!FIND.some(y => y.k === x.k)) FIND.push(x);
   // Design plan 3, Step 1: the menu is a tree; with every group open and the region trees closed the list scrolls at most 200px
   const menu = await page.evaluate(() => { localStorage.setItem('sd-nav-fold-v1', '[]'); for (const p of Object.keys(NAV_OPEN)) navOpen(p, false); setTab('overview'); navGroupsApply();
     const n = document.querySelector('.side .tabs'); return { scroll: n.scrollHeight - n.clientHeight, heads: n.querySelectorAll('.nav-sec > .nav-head').length }; });
@@ -190,6 +197,8 @@ function dupFunctions() {
       if (r.no) problems.push(`see also "${x.lab}" (${x.id}) → ${x.key}: ${r.no}`);
       else if (r.top > r.vh - 200 || r.bottom < 200) problems.push(`see also "${x.lab}" (${x.id}) → ${x.key}: the card is out of view after the click (top ${r.top}px of ${r.vh})`);
     } }
+  await page.close();
+  const laptop = async () => {
   // the daily pages again on a small laptop (1280x720), and the brief on one A4 page
   const lap = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   lap.on('pageerror', e => errors.push(e.message));
@@ -208,7 +217,8 @@ function dupFunctions() {
       if (!allowed(t, sub, 'cut')) for (const x of await lap.evaluate(CUT_JS, t)) problems.push(`${t} › ${sub} (1280x720): cut: ${x} ends in “…”`);
     }
   }
-  await lap.close();
+  await lap.close(); };
+  const brief = async () => {
   const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'brief', 'fixture.json'), 'utf8'));
   const pdfPages = async pg => { const pdf = await pg.pdf({ format: 'A4', printBackground: true }); return (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; };
   for (const [W, H] of [[1440, 900], [1280, 720]]) for (const fx of [false, true]) {
@@ -236,6 +246,8 @@ function dupFunctions() {
     }
     await pg.close();
   }
+  };
+  const small = async () => {
   // phone width (390px): sub-tab bars on one line, first card within reach, nothing scrolls the page sideways
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
   phone.on('pageerror', e => errors.push(e.message));
@@ -253,9 +265,13 @@ function dupFunctions() {
       if (m.first > LIMITS.phoneFirstCard && !allowed(t, m.sub, 'first')) problems.push(`${where}: the first card starts ${m.first}px down (limit ${LIMITS.phoneFirstCard})`);
       if (m.wide) problems.push(`${where}: the page scrolls sideways`);
       for (const h of m.squeezed) problems.push(`${where}: card title "${h}" is squeezed onto more than 3 lines`);
+      sizes[where] = [m.first];
     }
   }
+  };
+  if (JOBS > 1) await Promise.all([laptop(), brief(), small()]); else { await laptop(); await brief(); await small(); }
   await browser.close();
+  if (process.env.SIZES) fs.writeFileSync(process.env.SIZES, JSON.stringify(sizes));
   if (errors.length) problems.push(...[...new Set(errors)].map(e => 'script error: ' + e));
   // Design plan 12, Step 4: the Weekly brief's files (docs/brief/) and the fixture pass the writer's checker
   for (const a of [[], [path.join('tools', 'brief', 'fixture.json')]]) {

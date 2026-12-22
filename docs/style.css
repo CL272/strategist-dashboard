@@ -1424,3 +1424,6 @@ table.ip-tbl td.l:first-child { overflow-wrap: normal; }   /* a whole word per l
   table.sp-table tr.row td, table.sp-table tr.row td:first-child { display: block; position: static; width: auto; max-width: none; height: auto; padding: 2px 0; border: 0; white-space: normal; box-shadow: none; }
   table.sp-table tr.row td.sp-0 { display: none; }
 }
+
+/* Regime odds: horizons where the odds did no better than the averages */
+table.asset-table tr.ro-no td:not(:first-child), table.asset-table tr.ro-no td:not(:first-child) * { color: var(--muted); font-weight: 400; }

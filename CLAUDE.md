@@ -6,8 +6,8 @@ The owner cannot edit code; every change is made here and published by GitHub Ac
 needs; "go ahead and build the first batch" the same day). Built: the refresh on time, a chance check on the signals, monthly
 series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
 evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
-"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. Offered and not built: the
-San Francisco Fed's daily news sentiment, Treasury auctions and withheld tax, a regime-odds table, release scenarios. Tested and
+"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"). Offered and not built: the
+San Francisco Fed's daily news sentiment, Treasury auctions and withheld tax, release scenarios. Tested and
 left out: business applications (its lead on payrolls goes without 2020–21).
 
 **Design plan 15** (`DESIGN_PLAN_15.md`, written by Fable on 15 Dec 2026 from the owner's two answers and one request of that
@@ -457,6 +457,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   questions (US growth, US inflation, the Fed, US shares, credit and stress, outside the US), each with readings already on other pages,
   marked one way, the other or neither; "split" = marks on both sides. A count: no score, weight or call; each reading links to its page.
   The rules are printed from `SPLIT_RULES`: change both together. It is a sub-tab of its own because Where we are has no height left.
+- **Regime odds** (22 Dec 2026, the owner: "follow your preference"; `reg_odds`, `regimeOdds` and `renderRegOdds` in app.js, Regime & Leading →
+  Regime now, wide, no date range). **What followed**: from the regime chosen, the share of past months in each regime 1, 2, 3, 6 and 12
+  months later, beside that regime's share of all months ("avg"), and how often it was unchanged after a clear signal (`REG_STRENGTH` 0.5 or
+  more) and after a weak one. **How long they lasted**: past spells, median length, range and what came next. "Better than the averages?" is a
+  walk-forward test worked out live (`RO_FROM`, `RO_GOOD`; the rule is printed in the note: change both together). On 22 Dec 2026: yes at 1
+  and 2 months, slightly at 3 (5% less error, 9% split by strength), no from 4 months on: those rows are grey and stay so. Part of the
+  persistence is built in (6-month momentum, two months to confirm). A record of the past, never a forecast or a signal.
 - **Household saving rates** (owner's request, 20 Nov 2026) come from `pipeline/leads.py` (`savings_oecd`: OECD quarterly
   GROSS rate `SAVQ_*` and annual NET rate `SAVA_*` (China: the OECD annual rate only; the bureau's quarterly figure came from
   its database, which refuses cloud servers, and was removed in Design plan 5); `savings_japan`: OECD quarterly sector accounts, households, NET rate
@@ -790,7 +797,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `docs/find.json` (each card's series and table rows): commit it with the code. Matching: every word must match; a whole
   word beats the start of a word, which beats letters inside a word; exact names, then pages and sections, come first.
   When a search comes up empty, add an alias or a `kw`, then a pair to `tools/search-check.js`.
-- **Before every push**: serve `docs/` and run `node tools/design-check.js`. It fails on height, tiles, rows, title
+- **Before every push**: serve `docs/` and run `node tools/design-check.js`. (about 4 minutes since 22 Dec 2026: it reads
+  three pages side by side; `JOBS=1` reads one at a time, and gave the same 267 measurements.) It fails on height, tiles, rows, title
   wrapping, header controls, a wrapping sub-tab bar, the first card starting more than 260px down, and script errors;
   then repeats at phone width (390px: bar, first card within 380px, no sideways scroll, no squeezed titles).
   Since Design plan 2 it also fails on a lone half-width card (`lone`), a desktop sub-tab bar that hides tabs (`bar-hidden`),
