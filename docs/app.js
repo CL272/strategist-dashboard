@@ -3592,7 +3592,7 @@ function llCorrAt(A, B, k, lo = -Infinity, hi = Infinity) {
 const PUB_LAG = id => /^CLI_|^BCI_|^KR_LI_XSP/.test(id) ? 2 : /^MY_LEAD/.test(id) ? 3 : S[id] && /Yahoo/.test(S[id].source || '') ? 0 : /^(UST|DXY|BRENT|SOX|COPPER)/.test(id) ? 0
   // WP51: canary ratios and the dashboard's own option volumes are live; regional Fed surveys come out in the survey month;
   // JOLTS, OECD money and leading-index diffusion about two months late; Malaysian monthly data about two; BIS China credit about a year
-  : /^(CAN_|SP_PC|LB_|PHILLY|EMPIRE|LD_OI|LD_PP|MY_FPX)/.test(id) ? 0 : /^(QUITS|JOLTS|LD_CLI_DIFF|LD_GC|LD_RNM6|LD_RBM6|MY_CARS|MY_ARR|MY_ELEC|MY_EXP_EE|MY_EXP_VOL)/.test(id) ? 2
+  : /^(CAN_|SP_PC|NEWS_|LB_|PHILLY|EMPIRE|LD_OI|LD_PP|MY_FPX)/.test(id) ? 0 : /^(QUITS|JOLTS|LD_CLI_DIFF|LD_GC|LD_RNM6|LD_RBM6|MY_CARS|MY_ARR|MY_ELEC|MY_EXP_EE|MY_EXP_VOL)/.test(id) ? 2
   : /^(LD_CN_|CN_CREDIT)/.test(id) ? 12 : /^TIC_/.test(id) ? 2 : 1;   // Treasury's TIC tables: about seven weeks after the month
 function leadStats(a, ma, b, mb, k) {
   if (!has(a, b)) return null;
@@ -7328,7 +7328,7 @@ const SUBTABS = {
     ['Indicators', ['lei', 'leidrv', 'leadlag', 'cli'], 'Leading'], ['Global business cycle', ['gl_cycle', 'bc_all', 'bc_table', 'bc_cn', 'bc_my', 'bc_ea'], 'Leading'], ['Market signals', ['cugold', 'cycdef'], 'Leading']],
   us: [['Equities', ['#sig_us', 'us_eq', 'br_hl_US', 'br_trend_US', 'br_table_US', 'us_margin']], ['Sectors & styles', ['sty_ratio', 'sty_sect', 'sty_style']], ['Rates & bonds', ['#sa_us_rates', 'us_rates', 'us_be', 'us_fed']], ['Currency', ['#sa_us_fx', 'us_usd_drv']],
     ['Growth & jobs', ['us_jobs', 'us_retail', 'us_realwage', 'gdpnow', 'claims'], 'Economy'], ['Inflation', ['infl_parts', 'inf_now', 'infl'], 'Economy'], ['ISM', ['ism_main', 'ism_ip', 'ism_sv', 'bc_mkt', 'ism_rule'], 'Economy'],
-    ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
+    ['Housing & consumer', ['us_starts', 'us_hpi', 'us_sent', 'us_news', 'us_party', 'us_mort', 'us_carts'], 'Economy'], ['Recession watch', ['sahm', 'recprob'], 'Economy']],
   europe: [['Equities', ['#sig_europe', 'eu_eq']], ['Rates & bonds', ['#sa_europe_rates', 'eu_yields', 'eu_spread', 'eu_hy', 'eu_ecb']], ['Currency', ['#sa_europe_fx', 'eu_fx']], ['Economy', ['eu_infl', 'eu_unemp', 'eu_gdp', 'eu_bci', 'eu_m3']], ['Countries compared', ['#sa_eu_cmp', 'eu_cmp']]],
   de: [['Equities', ['#sig_de', 'eq_de', 'lead_de']], ['Rates & bonds', ['#sa_de_rates', 'y10_de', 'de_ecb']], ['Economy', ['infl_de', 'jobs_de', 'gdp_de', 'act_de', 'conf_de']]],
   fr: [['Equities', ['#sig_fr', 'eq_fr', 'lead_fr']], ['Rates & bonds', ['#sa_fr_rates', 'y10_fr']], ['Economy', ['infl_fr', 'jobs_fr', 'gdp_fr', 'act_fr', 'conf_fr']]],
@@ -7627,6 +7627,8 @@ function buildRegions() {
     setSource(c, 'Freddie Mac via FRED (MORTGAGE30US); FRED (DGS10)'); } });
   makeCard(us, { key: 'us_sent', title: 'Consumer sentiment', defaultRange: '10Y', render: c => {
     lines(c, ['UMCSENT'], v => fmtNum(v, 1), v => fmtNum(v, 0), { areas: recessionAreas(state.from, state.to) }); setSource(c, 'University of Michigan via FRED (UMCSENT)'); } });
+  makeCard(us, { key: 'us_news', title: 'News sentiment', defaultRange: '10Y', render: c => renderUsNews(c), earliest: () => state.usNews === 'day' ? Date.UTC(2005, 0, 1) : Date.UTC(1980, 0, 1),   // 23 Dec 2026, docs/leads.js
+    seg: { key: 'usNews', options: [['svy', 'vs consumer survey'], ['day', 'Daily']] }, kw: ['news sentiment', 'daily sentiment', 'media tone', 'newspaper', 'economic news', 'sf fed', 'san francisco fed', 'news tone'] });
   // Design plan 5, Step 3: Michigan sentiment by party (sentiment.json) and the Chicago Fed's weekly retail sales (FRED CARTS)
   makeCard(us, { key: 'us_party', title: 'Consumer sentiment by party', defaultRange: 'MAX', earliest: Date.UTC(2017, 0, 1),
     seg: { key: 'usParty', options: [['S', 'Sentiment'], ['E', 'Expectations'], ['C', 'Current conditions']] }, render: renderUsParty });
@@ -8344,7 +8346,7 @@ const TILE_SETS = {   // keyed by the sub-tab labels as shown (after mergeMarket
     'Inflation': ['CPI', 'Core PCE', '10Y breakeven', 'UMich 1Y expectations', 'Wage tracker'],
     'Inflation pipeline': ['Prices paid', 'Asking rents', 'Wage tracker', 'CPI', 'Core PCE'],
     'ISM': ['ISM manufacturing', 'Manufacturing output', 'Services payrolls'],
-    'Housing & consumer': ['Housing starts', 'Home prices', 'Mortgage rate', 'Consumer sentiment'],
+    'Housing & consumer': ['Housing starts', 'Home prices', 'Mortgage rate', 'Consumer sentiment', 'News sentiment'],
     'Public finances': ['Interest bill (% GDP)', 'Interest ÷ revenue', 'Debt held by public', 'Deficit, 12M', 'Foreign-held share'],
   },
   europe: { 'Countries compared': ['Euro Stoxx 50', 'ECB deposit rate', 'Euro HICP', 'Italy − Germany', 'EUR/USD'], 'Markets': ['Euro Stoxx 50', 'EUR/USD', 'ECB deposit rate', 'Italy − Germany', 'Euro HICP'], '*': ['ECB deposit rate', 'Euro HICP', 'Euro unemployment', 'Italy − Germany', 'EUR/USD'] },

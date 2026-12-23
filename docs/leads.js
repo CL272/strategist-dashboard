@@ -1563,3 +1563,53 @@ function renderOvSplit(c) {
   setNote(c, `${n ? `The dashboard’s own pages point both ways on ${L.filter(x => x.split).map(x => x.name.replace(/^The Fed$/, 'the Fed').replace(/^(Credit|Outside)/, s => s.toLowerCase())).join(', ')}.` : 'On every question the readings with a clear direction agree.'} Each reading counts once, with no weights: a split shows where to look, not which side is right. ${SPLIT_RULES}`);
   setSource(c, 'Dashboard calculation from the pages linked');
 }
+
+// ------------------------------------------------------------------ US → HOUSING & CONSUMER → News sentiment (23 Dec 2026)
+// San Francisco Fed's daily index (news_sentiment in pipeline/leads.py): the days from 2005 and monthly averages from 1980. It moves with the
+// economy and the Michigan survey and fails the lead test: every figure in the note is worked out live; never a signal.
+state.usNews = 'svy';
+function newsStats() {   // where the latest day stands in ten years; the running month; how often the survey moved the same way; shares after gloomy months
+  const D = S.NEWS_SENT, M = S.NEWS_SENT_M, n = D.t.length - 1, t = D.t[n], from = addMonths(t, -120), win = D.v.filter((_, i) => D.t[i] >= from);
+  const out = { t, v: D.v[n], pct: win.filter(v => v < D.v[n]).length / win.length * 100, last: { t: M.t[M.t.length - 1], v: M.v[M.v.length - 1] } };
+  const ms = Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), 1), run = D.v.filter((_, i) => D.t[i] >= ms);
+  if (ms > out.last.t) out.run = { t: ms, v: run.reduce((a, b) => a + b, 0) / run.length };
+  const at = s => new Map(s.t.map((x, i) => [x, s.v[i]])), N = at(M), diff = [];
+  if (has('UMCSENT')) { const U = at(S.UMCSENT);
+    for (const [x, v] of U) { const p = addMonths(x, -1); if (x < Date.UTC(2010, 0, 1) || !U.has(p) || !N.has(x) || !N.has(p)) continue; const du = v - U.get(p), dn = N.get(x) - N.get(p); if (du && dn) diff.push([Math.abs(dn), Math.sign(du) === Math.sign(dn)]); }
+    const share = L => L.filter(d => d[1]).length / L.length * 100; diff.sort((a, b) => b[0] - a[0]); if (diff.length >= 60) out.same = [share(diff), share(diff.slice(0, diff.length >> 1)), diff.length]; }
+  if (has('UMCSENT')) { const u = S.UMCSENT, i = u.t.length - 1, from0 = Date.UTC(1980, 0, 1), U = u.v.filter((_, j) => u.t[j] >= from0), nv = N.get(u.t[i]);   // the same month in both, each against its own record since 1980
+    if (nv != null) out.gap = { t: u.t[i], u: U.filter(v => v < u.v[i]).length / U.length * 100, n: M.v.filter(v => v < nv).length / M.v.length * 100 }; }
+  if (has('LH_SPX')) { const P = at(S.LH_SPX), lo = [], all = []; let prev = null, spells = 0;
+    M.t.forEach((x, i) => { if (i < 60) return; const w = M.v.slice(Math.max(0, i - 119), i + 1), rk = w.filter(v => v <= M.v[i]).length / w.length, a = P.get(x), b = P.get(addMonths(x, 6)); if (a == null || b == null) return;
+      all.push(b > a); if (rk <= 0.1) { lo.push(b > a); if (prev !== i - 1) spells++; prev = i; } });
+    const up = L => L.filter(Boolean).length / L.length * 100; if (lo.length >= 30) out.gloom = { n: lo.length, spells, up: up(lo), all: up(all) }; }
+  return out;
+}
+const newsWord = p => p >= 90 ? 'much better than usual' : p >= 60 ? 'a little better than usual' : p > 40 ? 'about as usual' : p > 10 ? 'a little gloomier than usual' : 'much gloomier than usual';
+function renderUsNews(c) {
+  if (ldWait(c)) return;
+  if (!has('NEWS_SENT', 'NEWS_SENT_M')) return setEmpty(c, 'The San Francisco Fed’s news sentiment arrives with the next data refresh.');
+  const day = state.usNews === 'day', q = newsStats(), f2 = v => sign(v) + fmtNum(Math.abs(v), 2);
+  if (day) drawLines(c, [{ name: 'News sentiment, daily', data: pts(S.NEWS_SENT, state.from, state.to) }], { fmt: f2, axisFmt: v => fmtNum(v, 1), endLabels: false, zero: true });
+  else if (has('UMCSENT')) drawPair(c, { name: 'News sentiment, monthly average (left)', data: pts(S.NEWS_SENT_M, state.from, state.to) }, { name: 'Consumer sentiment, Michigan (right)', data: pts(S.UMCSENT, state.from, state.to) },
+    { fmtA: f2, fmtB: v => fmtNum(v, 1), axisA: v => fmtNum(v, 1), axisB: v => fmtNum(v, 0) });
+  else return setEmpty(c, 'Waiting for data.');
+  const tg = [['PAYEMS', 'yoy', 'payrolls'], ['UNRATE', 'chg12', 'unemployment'], ['INDPRO', 'yoy', 'industrial output'], ['LH_SPX', 'yoy', 'US shares']].filter(x => has(x[0])).map(x => [x[2], ldBestLead('NEWS_SENT_M', 'level', x[0], x[1])]), ok = tg.filter(x => x[1].ok);
+  const list = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' or ' + L[L.length - 1] : L[0];
+  setNote(c, `News about the US economy read ${newsWord(q.pct)} on ${dShort(q.t)}: more positive than on ${fmtNum(q.pct, 0)}% of days in the past ten years. `
+    + (q.gap && Math.abs(q.gap.n - q.gap.u) >= 30 ? `Consumers ${q.gap.u < q.gap.n ? 'are far gloomier' : 'are far more cheerful'} than the news: in ${monthLab(q.gap.t)} the survey was higher than in ${fmtNum(q.gap.u, 0)}% of months since 1980, the news than in ${fmtNum(q.gap.n, 0)}%. ` : '')
+    + (q.run ? `${MONTHS[new Date(q.run.t).getUTCMonth()]} so far averages ${f2(q.run.v)}, against ${f2(q.last.v)} in ${MONTHS[new Date(q.last.t).getUTCMonth()]}. ` : '')
+    + 'The San Francisco Fed scores how positive or negative the economics articles in 24 US newspapers read; zero is close to the average since 1980. It is a daily read of something the Michigan survey asks once a month. '
+    + (q.same ? `Since 2010 the two moved the same way in ${fmtNum(q.same[0], 0)}% of months, and in ${fmtNum(q.same[1], 0)}% when the news moved by more than its usual month: better than a coin toss, no more. ` : '')
+    + (tg.length ? ok.length ? `In the dashboard’s lead test it leads ${ok.map(x => `${x[0]} (${ldMeasured(x[1])})`).join(' and ')}. ` : `It does not lead: the dashboard’s test finds no reliable lead over ${list(tg.map(x => x[0]))}. ` : '')
+    + (q.gloom ? `Very gloomy news has ${q.gloom.up < q.gloom.all - 5 ? 'not been a sign of a rebound' : 'been followed by much the usual'}: after months in the gloomiest tenth of the ten years before, the S&P 500 was higher six months later ${fmtNum(q.gloom.up, 0)}% of the time, against ${fmtNum(q.gloom.all, 0)}% for all months (${q.gloom.n} months, only ${q.gloom.spells} separate spells). ` : '')
+    + 'Published once a week.');
+  setSource(c, 'Federal Reserve Bank of San Francisco, Daily News Sentiment Index (Shapiro, Sudhof and Wilson)' + (day ? '' : '; University of Michigan via FRED (UMCSENT)'));
+}
+(EXTRA_HOOKS.us = EXTRA_HOOKS.us || []).push(() => {   // the fifth tile of Housing & consumer
+  const box = $('#usKpis'); if (!box || ((SUBTABS.us[state.sub.us || 0] || [])[0]) !== 'Housing & consumer') return;
+  if (!LEADS) { loadLeads().then(() => state.tab === 'us' && renderTab()); return; }
+  if (!has('NEWS_SENT', 'NEWS_SENT_M')) return; const q = newsStats();
+  box.append(el('div', { class: 'kpi' }, el('div', { class: 'k-label', text: 'News sentiment' }), el('div', { class: 'k-value', text: sign(q.v) + fmtNum(Math.abs(q.v), 2) }),
+    el('div', { class: 'k-delta', text: `${ordinal(q.pct)} pct · of the past ten years` }), el('div', { class: 'k-asof', text: nice(q.t) })));
+});

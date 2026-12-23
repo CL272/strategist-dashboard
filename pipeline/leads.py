@@ -442,6 +442,28 @@ def ebp() -> dict:
             "EBP_PROB": _ser(_month(pd.to_numeric(x["est_prob"], errors="coerce") * 100), "Recession odds from the excess bond premium, 12 months (Fed)", "%", src)}
 
 
+NEWS_URL = "https://www.frbsf.org/wp-content/uploads/news_sentiment_data.xlsx"
+
+
+def news_sentiment() -> dict:
+    """San Francisco Fed daily news sentiment (Shapiro, Sudhof and Wilson): how positive or negative economics articles in 24 US
+    newspapers read, a trailing average with weights that fall with age. Daily from 1980, posted weekly. Kept: the days from 2005 and
+    the monthly averages from 1980, complete months only."""
+    r = requests.get(NEWS_URL, headers=UA, timeout=60)
+    r.raise_for_status()
+    x = pd.read_excel(io.BytesIO(r.content), sheet_name="Data")
+    s = pd.Series(pd.to_numeric(x.iloc[:, 1], errors="coerce").values, index=pd.to_datetime(x.iloc[:, 0], errors="coerce"))
+    s = s[s.index.notna()].dropna().sort_index()
+    if len(s) < 15000 or s.abs().max() > 3:
+        raise RuntimeError("short or changed file")
+    m = s.resample("MS").mean()
+    if s.index[-1] != s.index[-1] + pd.offsets.MonthEnd(0):
+        m = m.iloc[:-1]   # the month still running
+    src = "Federal Reserve Bank of San Francisco, Daily News Sentiment Index (Shapiro, Sudhof and Wilson)"
+    return {"NEWS_SENT": _ser(s["2005":].round(3), "News sentiment about the US economy, daily (San Francisco Fed)", "index", src, group="Macro · Growth"),
+            "NEWS_SENT_M": _ser(_month(m.round(4)), "News sentiment about the US economy, monthly average (San Francisco Fed)", "index", src, group="Macro · Growth")}
+
+
 NC_META: dict = {}
 NC_ROWS = (("CPI", "CPI Inflation", "CPI"), ("CORE", "Core CPI Inflation", "Core CPI"), ("PCE", "PCE Inflation", "PCE prices"), ("CPCE", "Core PCE Inflation", "Core PCE prices"))
 
@@ -878,6 +900,7 @@ def build(status: dict) -> None:
     out: dict = {}
     steps = (("GSCPI", gscpi, ("GSCPI",)), ("Zillow rents", zori, ("ZORI_",)),
              ("Fed excess bond premium", ebp, ("EBP",)), ("Cleveland Fed inflation nowcast", nowcast, ("NC_", "NCA_")),   # review of 22 Dec 2026
+             ("San Francisco Fed news sentiment", news_sentiment, ("NEWS_SENT",)),
              ("OECD leading-index diffusion", cli_diffusion, ("LD_CLI_DIFF",)),
              ("OECD breadth without share prices", cli_diffusion_xsp, ("LD_CLI_DIFF_XSP",)),
              ("OECD money", lambda: money(fred, asia), ("LD_RNM6", "LD_RBM6")), ("Malaysia pulse", malaysia, ("MY_",)),

@@ -6,8 +6,8 @@ The owner cannot edit code; every change is made here and published by GitHub Ac
 needs; "go ahead and build the first batch" the same day). Built: the refresh on time, a chance check on the signals, monthly
 series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
 evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
-"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). Offered and not
-built: the San Francisco Fed's daily news sentiment, withheld tax, release scenarios. Tested and
+"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). The news sentiment card followed on 23 Dec ("News sentiment"). Offered and not
+built: withheld tax, release scenarios. Tested and
 left out: business applications (its lead on payrolls goes without 2020–21).
 
 **Design plan 15** (`DESIGN_PLAN_15.md`, written by Fable on 15 Dec 2026 from the owner's two answers and one request of that
@@ -752,6 +752,13 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   `UMS_*`, `UMC_*`, `UME_*` for Democrats, Independents, Republicans; final monthly readings, every month since Feb 2017) and
   "Weekly retail sales" (Chicago Fed CARTS on FRED, `CARTS`, `CARTS_REAL`; its calendar has 48 weeks a year, so a year
   earlier is 48 rows back; FRED's own "change from a year ago" counts 52 rows and is off by a month: never use it).
+- **News sentiment** (23 Dec 2026, the owner: "Yes"; `us_news`, US → Economy → Housing & consumer, beside "Consumer sentiment", and its fifth
+  tile; `renderUsNews`, `newsStats` in `docs/leads.js`; `news_sentiment` in `pipeline/leads.py`): the San Francisco Fed's Daily News Sentiment
+  Index (24 US newspapers; cite it), one free .xlsx, daily from 1980, posted once a week: `NEWS_SENT` (days from 2005) and `NEWS_SENT_M` (monthly
+  averages from 1980, complete months only). Tested first: it moves with payrolls, output, spending and the Michigan survey and fails the lead
+  test on all of them and on shares, so it is not on the Leading board and is no signal. What it adds: it is out before the survey (since 2010 the
+  same direction in 62% of months, 70% after larger moves; much the same with only the month's first 15 days), and the gap between the two.
+  Gloomy news has not marked a rebound in shares (few spells: say how many). All of these figures are worked out live in the note.
 - **Excess liquidity** (Design plan 5): `excess_liquidity` in `pipeline/leads.py` (`LD_EL_G10`, with `LD_EL_MONEY` and
   `LD_EL_IP`): GDP-weighted real narrow-money growth for the US, euro area, Japan, UK and Canada in US dollars (monthly
   average rates, US CPI) minus their industrial-production growth, from 2006. A reconstruction on public data of the idea in a
@@ -823,7 +830,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (117 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (119 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its
