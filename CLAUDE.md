@@ -6,8 +6,8 @@ The owner cannot edit code; every change is made here and published by GitHub Ac
 needs; "go ahead and build the first batch" the same day). Built: the refresh on time, a chance check on the signals, monthly
 series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
 evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
-"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). The news sentiment card followed on 23 Dec ("News sentiment"). Offered and not
-built: release scenarios. Tested and
+"Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). The news sentiment card followed on 23 Dec ("News sentiment"), then
+"CPI surprises". Offered and not built: the same for US jobs (no free estimate of payrolls found yet). Tested and
 left out: business applications (its lead on payrolls goes without 2020–21) and **withheld tax** (23 Dec 2026, on the owner's "Build withheld-tax
 card", offered on the condition that it adds something). Withheld income and payroll tax from the Daily Treasury Statement (Fiscal Data: `federal_tax_deposits`
 less "Inter-agency Transfers" to 13 Feb 2023, then `deposits_withdrawals_operating_cash`, "Taxes - Withheld Individual/FICA": the two join
@@ -454,6 +454,15 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   daily estimates for CPI, core CPI, PCE and core PCE (`NC_*` = last nowcast, which stops the day before the release; `NCA_*` = as first
   published; `_M` on the month, `_Y` on a year; from mid-2013). The usual miss over the last 24 releases, and that of repeating the
   month before, are worked out live. The Cleveland Fed's estimate, never the dashboard's forecast.
+- **CPI surprises** (23 Dec 2026, the owner: "Test inflation card"; `inf_surp`, `renderInfSurp`, `isStats` in `docs/leads.js`, US → Economy →
+  Inflation, wide, no date range): CPI as first published less the Cleveland Fed's last estimate, against six markets' moves on the day it came
+  out. The release days are on the published figures' own labels in the Cleveland Fed's file (`cpi_days` in `_meta.nowcast`). Tested first (71
+  releases since 2021): a clear link for the 2- and 10-year yields and the dollar (0.4 to 0.5; under 3 in 1,000 by luck; both halves; without the
+  largest days), gold for core CPI only, no reliable one for the S&P 500 or real yields; little before 2021, and nothing over the next 5 or 21 trading
+  days. So it is about the day, never a signal or a forecast. Hotter and cooler days are described apart: the dollar and gold moved on cooler
+  figures, hardly on hotter ones. No slope is shown (three large misses of spring 2021 that markets ignored bend it). It is not the
+  economists' consensus, which is licensed. Everything on the card is worked out live; the rules (`IS_CUT`, `IS_FROM`, `IS_T`, `IS_HALF`, `IS_MOST`) are
+  printed in the note: change both together. A month whose predecessor was never published (Nov 2025) is left out.
 - **What changed, the scorecard and three charts** (22 Dec 2026): the What changed card (never the brief: `slow: true` in `whatChanged`)
   also lists tested leads that turned in their latest month and signals with a record switched on or off this month or last. The
   Country scorecard's Growth column is an arrow and a 10-year percentile of each economy's own measure (the raw change on hover),
@@ -836,7 +845,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (119 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (120 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its

@@ -1109,7 +1109,7 @@ Object.assign(TILE_SETS.regime, { 'Global breadth & money': ['Leading indices ri
   'Market signals': ['Canaries above trend', 'Confirmed regime', 'Growth momentum', 'Inflation momentum'] });
 { const U = SUBTABS.us, i = U.findIndex(x => x[0] === 'Growth & jobs') + 1;
   U.splice(i, 0, ['Cycle sequence', ['cs_baskets', 'cs_table', 'cs_housing', 'cs_orders', 'cs_freight'], 'Economy'], ['Labour leads', ['lab_temp', 'lab_hours', 'lab_postings', 'lab_quits'], 'Economy']);
-  const j = U.findIndex(x => x[0] === 'Inflation'); U[j][1].push('inf_core');
+  const j = U.findIndex(x => x[0] === 'Inflation'); U[j][1].push('inf_core', 'inf_surp');
   U.splice(j + 1, 0, ['Inflation pipeline', ['inf_pipe', 'inf_ppi', 'inf_rents', 'inf_paid'], 'Economy']); }
 Object.assign(TILE_SETS.regime, { 'Leading board': ['Tested leads improving', 'US growth & jobs leads', 'Inflation leads rising', 'Global & Asia leads', 'Market canaries'] });
 Object.assign(TILE_SETS.us, { 'Cycle sequence': ['Leading basket', 'Cyclical basket', 'Aggregate basket', 'Single-family permits', 'Months’ supply'],
@@ -1149,6 +1149,10 @@ function buildLeads() {
     ...leadCard('infPaidLead', ['PHILLY_PP', 'level', 'Philadelphia Fed prices paid'], ['CPI', 'yoy', 'CPI, % YoY'], 5, 'Factories report the prices they pay for materials before those costs reach shop prices.') });
   makeCard(ug, { key: 'inf_core', title: 'Underlying inflation', defaultRange: '10Y', render: renderInfCore });
   makeCard(ug, { key: 'inf_now', title: 'Inflation nowcast (Cleveland Fed)', wide: true, range: false, kw: ['nowcast', 'next cpi', 'cpi estimate', 'pce estimate', 'inflation tracker'], render: renderInfNow });   // review of 22 Dec 2026
+  makeCard(ug, { key: 'inf_surp', title: 'CPI surprises: how markets moved', wide: true, range: false, render: renderInfSurp,   // 23 Dec 2026
+    seg: { key: 'isMeas', options: [['CORE', 'Core CPI'], ['CPI', 'Headline CPI']] },
+    seg2: { key: 'isView', select: true, label: 'Show', options: [['table', 'All markets'], ...IS_ROWS.map(r => [r[0], r[1] + ', each release'])] },
+    kw: ['cpi surprise', 'inflation surprise', 'cpi day', 'release scenarios', 'hot cpi', 'market reaction', 'cpi reaction', 'event study'] });
   // Run 2: global breadth and money, canaries, Asian trade pulse, China credit, Malaysia pulse, presidential cycle, put/call
   makeCard(rg, { key: 'gl_diff', title: 'Breadth of the leading indices', wide: true, defaultRange: 'MAX', earliest: Date.UTC(1990, 0, 1),
     seg: { key: 'glDiffT', select: true, label: 'Compare with', prefix: 'vs', options: GL_DIFF_T.map(x => [x[0], x[2].replace(/,.*$/, '')]) },
@@ -1510,6 +1514,88 @@ function renderInfNow(c) {
   setNote(c, `${v == null ? '' : `The Cleveland Fed’s model puts core CPI for ${monthLab(t)} at ${pm(v)} on the month. `}${nx.length ? `Next releases: ${nx.join('; ')}. ` : ''}Each figure is the Cleveland Fed’s own estimate${m && m.asof ? ` as of ${nice(dayMs(m.asof))}` : ''}, updated each working day from oil and petrol prices and the inflation data already out; core figures barely move between releases. `
     + (k && k[0] != null && k[1] != null ? `Over the last ${k[2]} core CPI releases it missed by ${fmtNum(k[0], 2)} points on average, against ${fmtNum(k[1], 2)} for repeating the month before. ` : '') + '“Last published” is the figure as first released, so it can differ from the revised one on other cards.');
   setSource(c, 'Federal Reserve Bank of Cleveland, inflation nowcasting');
+}
+
+// ------------------------------------------------------------------ 23 Dec 2026: CPI surprises (US → Economy → Inflation)
+// Surprise = CPI as first published less the Cleveland Fed's last estimate, points on the month; the move is each market's own on the day it
+// came out (that day's close against the day before). All of it worked out here. A month is left out when the month before was never
+// published (November 2025), and so is a market closed that day. IS_CUT, IS_FROM and the "Clear" rule are printed in the note: change both together.
+const IS_ROWS = [['UST2Y', '2-year Treasury yield', 'bp'], ['UST10Y', '10-year Treasury yield', 'bp'], ['REAL10Y', '10-year real yield', 'bp'], ['DXY', 'US dollar (DXY)', '%'], ['GOLD', 'Gold', '%'], ['SPX', 'S&P 500', '%']];
+const IS_CUT = 0.05, IS_FROM = Date.UTC(2021, 0, 1), IS_T = 2.5, IS_HALF = 0.2, IS_MOST = 60;
+state.isMeas = 'CORE'; state.isView = 'table';
+function isDays(m) {   // [release day, surprise, month] for every CPI release on file
+  const D = (LEADS && LEADS._meta && LEADS._meta.nowcast || {}).cpi_days; if (!D || !has(`NC_${m}_M`, `NCA_${m}_M`)) return [];
+  const N = new Map(S[`NC_${m}_M`].t.map((t, i) => [t, S[`NC_${m}_M`].v[i]])), A = S[`NCA_${m}_M`], out = [];
+  A.t.forEach((t, i) => { const d = D[iso(t).slice(0, 7)]; if (!d || !N.has(t) || (i && A.t[i - 1] !== addMonths(t, -1))) return; out.push([Date.parse(d + 'T00:00:00Z'), A.v[i] - N.get(t), t]); });
+  return out;
+}
+function isMove(id, unit, d, later = 0) {   // the change on day d, or over the `later` trading days after it
+  const s = S[id], a = asOf(s, d); if (!a || a.t !== d || a.i < 1 || a.i + later >= s.t.length) return null;
+  const [p, q] = later ? [a.i, a.i + later] : [a.i - 1, a.i];
+  return unit === 'bp' ? (s.v[q] - s.v[p]) * 100 : futWin(id, s, { t: s.t[p], v: s.v[p] }, { t: s.t[q], v: s.v[q] }).v;
+}
+function isLink(P) {   // correlation and its t-statistic (no slope: three large misses of spring 2021 that markets ignored would bend it)
+  const n = P.length; if (n < 12) return null; const mx = aucMean(P.map(p => p[0])), my = aucMean(P.map(p => p[1]));
+  let xy = 0, xx = 0, yy = 0; for (const [x, y] of P) { xy += (x - mx) * (y - my); xx += (x - mx) ** 2; yy += (y - my) ** 2; }
+  const r = xy / Math.sqrt(xx * yy); return { r, n, t: r * Math.sqrt((n - 2) / (1 - r * r)) };
+}
+function isStats(id, unit, m) {
+  const all = isDays(m).map(([d, s, t]) => [s, isMove(id, unit, d), d, t]).filter(p => p[1] != null), now = all.filter(p => p[2] >= IS_FROM), h = Math.floor(now.length / 2);
+  const L = isLink(now), a = isLink(now.slice(0, h)), b = isLink(now.slice(h)), med = X => X.length ? X.slice().sort((p, q) => p - q)[X.length >> 1] / 2 + X.slice().sort((p, q) => p - q)[(X.length - 1) >> 1] / 2 : null;
+  const box = f => { const X = now.filter(p => f(p[0])).map(p => p[1]); return { n: X.length, med: med(X), up: X.length ? X.filter(x => x > 0).length / X.length * 100 : null }; };
+  const clear = !!(L && a && b && Math.abs(L.t) >= IS_T && Math.sign(a.r) === Math.sign(b.r) && Math.min(Math.abs(a.r), Math.abs(b.r)) >= IS_HALF);
+  return { all, now, L, old: isLink(all.filter(p => p[2] < IS_FROM)), clear, hot: box(x => x >= IS_CUT), mid: box(x => Math.abs(x) < IS_CUT), cool: box(x => x <= -IS_CUT),
+    later: isLink(now.map(p => [p[0], isMove(id, unit, p[2], 21)]).filter(p => p[1] != null)) };
+}
+function renderInfSurp(c) {
+  if (ldWait(c)) return; const m = state.isMeas, D = isDays(m), name = m === 'CORE' ? 'core CPI' : 'headline CPI';
+  if (D.length < 60) return setEmpty(c, 'The CPI release days arrive with the next data refresh.');
+  const mv = (v, u) => v == null ? '–' : u === 'bp' ? `${sign(Math.round(v * 10))}${fmtNum(Math.abs(v), 1)}bp` : `${sign(Math.round(v * 100))}${fmtNum(Math.abs(v), 2)}%`, z2 = v => (Math.round(v * 100) ? sign(v) : '') + fmtNum(Math.abs(v), 2);
+  const R = IS_ROWS.filter(r => has(r[0])).map(([id, lab, u]) => ({ id, lab, u, ...isStats(id, u, m) })), last = D[D.length - 1], n0 = D.filter(x => x[0] >= IS_FROM), y0 = new Date(IS_FROM).getUTCFullYear();
+  const list = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0], low = r => ({ UST2Y: 'the 2-year yield', UST10Y: 'the 10-year yield', REAL10Y: 'the real yield', DXY: 'the dollar', GOLD: 'gold', SPX: 'the S&P 500' })[r.id];
+  const word = Math.abs(last[1]) < IS_CUT ? 'in line with' : last[1] > 0 ? 'hotter than' : 'cooler than', src = 'Federal Reserve Bank of Cleveland, inflation nowcasting; US Treasury; Yahoo Finance';
+  c.subEl.textContent = `Last: ${monthLab(last[2])}, out ${dShort(last[0])}, ${z2(last[1])} point`;
+  const defs = `Surprise = ${name} as first published less the Cleveland Fed’s last estimate before it, in points on the month: a model’s estimate, not the economists’ forecasts that markets trade on (those are licensed), so the two can differ. Hotter or cooler = by ${IS_CUT} point or more. `;
+  const rule = `“Mostly” = on at least ${IS_MOST}% of those days. “Clear” = a t-statistic of ${IS_T} or more since ${y0}, and a correlation of at least ${IS_HALF} the same way in each half of that time. ${y0} was picked after looking at the record: that is when inflation began to drive markets. `;
+  const end = `Other news on the day counts too. November 2025 is left out: October’s CPI was never published, so there was no change on the month. A record of past days, not a forecast.`;
+  setAsOf(c, last[0], 'd', true);
+  if (state.isView !== 'table') {
+    const r = R.find(x => x.id === state.isView); if (!r) return setEmpty(c, 'Waiting for data.');
+    c.chartEl.hidden = false; c.emptyEl.hidden = true; const w = c.root.querySelector('.html-body'); if (w) w.hidden = true;
+    const old = r.all.filter(p => p[2] < IS_FROM), now = r.now.slice(0, -1), end1 = r.now.slice(-1), xs = r.now.map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), o = baseOpt();
+    const dots = (nm, P, col, size) => ({ name: nm, type: 'scatter', symbolSize: size, data: P.map(p => ({ value: [p[0], p[1]], p })), itemStyle: { color: col } });
+    o.tooltip = { ...o.tooltip, trigger: 'item', formatter: q => q.data && q.data.p ? `${esc(monthLab(q.data.p[3]))} CPI, out ${nice(q.data.p[2])}<br>surprise ${z2(q.data.p[0])} point → ${esc(r.lab)} ${mv(q.data.p[1], r.u)}` : '' };
+    o.grid = { left: 8, right: 24, top: 34, bottom: 30, containLabel: true };
+    o.xAxis = { type: 'value', name: `${name} less the estimate, points on the month`, nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: tok('--muted'), fontSize: 11 }, axisLabel: { color: tok('--muted'), fontSize: 11, formatter: v => z2(v) }, splitLine: { show: false } };
+    o.yAxis = valAxis(v => r.u === 'bp' ? fmtNum(v, 0) + 'bp' : fmtNum(v, 1) + '%', {});
+    o.series = [dots(`To ${y0 - 1}`, old, hexA(tok('--muted'), 0.45), 6), dots(`Since ${y0}`, now, tok('--s1'), 8), dots(`Latest: ${monthLab(last[2])}`, end1, tok('--s2'), 13)];
+    const med = [[r.cool, x0, -IS_CUT], [r.mid, -IS_CUT, IS_CUT], [r.hot, IS_CUT, x1]].filter(g => g[0].med != null).flatMap(g => [[g[1], g[0].med], [g[2], g[0].med], [null, null]]);
+    o.series.push({ name: 'Middle move: cooler, in line, hotter', type: 'line', showSymbol: false, silent: true, connectNulls: false, data: med, lineStyle: { color: tok('--ink'), width: 2 }, itemStyle: { color: tok('--ink') } });
+    o.legend = { ...o.legend, show: true, data: o.series.map(x => x.name) };
+    const ch = inst(c); ch.resize(); ch.setOption(o, true);
+    c.csv = [['CPI month', 'Released', 'Surprise, points', `${r.lab}, ${r.u === 'bp' ? 'bp' : '%'} on the day`], ...r.all.map(p => [iso(p[3]).slice(0, 7), iso(p[2]).slice(0, 10), p[0].toFixed(3), p[1].toFixed(3)])];
+    setNote(c, `Since ${y0} the middle move of ${low(r)} on the day was ${mv(r.hot.med, r.u)} after a hotter ${name} (${r.hot.n} releases) and ${mv(r.cool.med, r.u)} after a cooler one (${r.cool.n}); the link is ${r.clear ? 'clear' : 'weak'} (correlation ${z2(r.L.r)}${r.old ? `; ${z2(r.old.r)} to ${y0 - 1}` : ''}). Each dot is one CPI release: how far it missed the estimate, and the move that day. ` + defs + rule + end);
+    return setSource(c, src);
+  }
+  const b = htmlBody(c), tb = el('tbody'); b.hidden = false;
+  c.csv = [['Market', 'Hotter: median move', 'Hotter: % of days up', 'In line: median', 'In line: % up', 'Cooler: median', 'Cooler: % up', `Correlation since ${y0}`, `Correlation to ${y0 - 1}`, 'Link', 'Releases']];
+  const box = (x, u) => el('td', { class: 'num' }, el('span', { text: mv(x.med, u) }), el('span', { class: 'muted small', text: x.up == null ? '' : ` up ${fmtNum(x.up, 0)}%` }));
+  for (const r of R) {
+    if (!r.L) continue;
+    c.csv.push([r.lab, ...[r.hot, r.mid, r.cool].flatMap(x => [x.med == null ? '' : x.med.toFixed(2), x.up == null ? '' : x.up.toFixed(0)]), r.L.r.toFixed(2), r.old ? r.old.r.toFixed(2) : '', r.clear ? 'Clear' : 'Weak', r.L.n]);
+    tb.append(el('tr', { class: 'row' }, el('td', { class: 'l', text: r.lab }), box(r.hot, r.u), box(r.mid, r.u), box(r.cool, r.u), 
+      el('td', { class: 'num', text: z2(r.L.r), title: `t-statistic ${fmtNum(r.L.t, 1)} over ${r.L.n} releases` }), el('td', { class: 'num muted', text: r.old ? z2(r.old.r) : '–' }), el('td', { class: 'l' }, r.clear ? el('b', { text: 'Clear' }) : el('span', { class: 'muted', text: 'Weak' }))));
+  }
+  const cnt = f => n0.filter(x => f(x[1])).length, H = [['Move on the day'], [`Hotter (${cnt(x => x >= IS_CUT)})`], [`In line (${cnt(x => Math.abs(x) < IS_CUT)})`], [`Cooler (${cnt(x => x <= -IS_CUT)})`], [`Correlation since ${y0}`], [`To ${y0 - 1}`, `The same correlation from ${monthLab(D[0][0])} to the end of ${y0 - 1}`], ['Link']];
+  b.append(el('div', { class: 'table-wrap' }, el('table', { class: 'perf asset-table' }, el('thead', {}, el('tr', {}, ...H.map((h, i) => el('th', { class: i && i < 6 ? '' : 'l', title: h[1] || '', text: h[0] })))), tb)));
+  const ok = R.filter(r => r.clear), no = R.filter(r => !r.clear), late = R.filter(r => r.later && Math.abs(r.later.t) >= 2);
+  const side = k => { const u = ok.filter(r => r.L.r * (k === 'hot' ? 1 : -1) > 0 && r[k].up >= IS_MOST), d = ok.filter(r => r.L.r * (k === 'hot' ? 1 : -1) < 0 && r[k].up <= 100 - IS_MOST);   // only the way the link points
+    return [u.length ? `${list(u.map(low))} mostly rose` : '', d.length ? `${list(d.map(low))} mostly fell` : ''].filter(Boolean).join(' and '); }, sh = side('hot'), sc = side('cool'), cap = x => x[0].toUpperCase() + x.slice(1);
+  const lead = [sh ? `after a hotter ${name} than the Cleveland Fed estimated, ${sh} that day` : '', sc ? `after a cooler ${sh ? 'one' : `${name} than the Cleveland Fed estimated`}, ${sc}${sh ? '' : ' that day; after a hotter one, no market moved one way often enough to say'}` : ''].filter(Boolean).join('; ');
+  setNote(c, `${lead ? `Since ${y0}, ${lead}` : `Since ${y0} no market here has had a clear link to the ${name} surprise`}. ${no.length && lead ? `${cap(list(no.map(low)))} ${no.length > 1 ? 'have' : 'has'} shown no clear link. ` : ''}`
+    + `${monthLab(last[2])}’s figure, out on ${dShort(last[0])}, was ${word} the estimate (${z2(last[1])} point). `
+    + `The move came on the day: ${late.length ? `over the 21 trading days after, only ${list(late.map(low))} showed any link to the surprise` : 'over the 21 trading days after, none of them had any link to the surprise'}. Middle move of each group, with the share of days it rose, for the ${n0.length} releases since ${y0}. ` + defs + rule + end);
+  setSource(c, src);
 }
 
 // ------------------------------------------------------------------ Review of 22 Dec 2026: Where the evidence disagrees (Strategist View → Mixed evidence)

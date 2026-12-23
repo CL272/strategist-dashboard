@@ -470,8 +470,9 @@ NC_ROWS = (("CPI", "CPI Inflation", "CPI"), ("CORE", "Core CPI Inflation", "Core
 
 def nowcast() -> dict:
     """Cleveland Fed inflation nowcasts, updated each working day. For every month: the last nowcast on file (for a month already
-    published, the one standing when it came out) and the figure first published, month on month and on a year. From mid-2013."""
-    out, asof = {}, ""
+    published, the one standing when it came out) and the figure first published, month on month and on a year. From mid-2013.
+    The day each CPI figure came out is in the file too, on the published figure's own label: kept in the file's _meta."""
+    out, asof, days = {}, "", {}
     for kind, fname, unit in (("M", "month", "% on the month"), ("Y", "year", "% on a year")):
         r = requests.get(NOWCAST_URL.format(fname), headers=UA, timeout=60)
         r.raise_for_status()
@@ -485,13 +486,17 @@ def nowcast() -> dict:
                 if v:
                     name = s["seriesname"]
                     (act if name.startswith("Actual ") else now).setdefault(name.replace("Actual ", ""), {})[t] = v[-1]
+                    if kind == "M" and name == "Actual CPI Inflation":
+                        g = re.search(r"\{br\}(\d\d)/(\d\d)\{br\}", str([d for d in s["data"] if d.get("value") not in (None, "")][-1].get("tooltext", "")))
+                        if g:
+                            days[f"{y}-{mm:02d}"] = f"{y + (int(g[1]) < mm)}-{g[1]}-{g[2]}"
         for sid, name, lab in NC_ROWS:
             if len(now.get(name, {})) < 100 or len(act.get(name, {})) < 100:
                 raise RuntimeError("short or changed file")
             src = "Federal Reserve Bank of Cleveland, inflation nowcasting"
             out[f"NC_{sid}_{kind}"] = _ser(_month(pd.Series(now[name]).sort_index()), f"{lab}: Cleveland Fed nowcast, {unit}", "%", src, group="Macro · Inflation")
             out[f"NCA_{sid}_{kind}"] = _ser(_month(pd.Series(act[name]).sort_index()), f"{lab}: as first published, {unit}", "%", src, group="Macro · Inflation")
-    NC_META.update(asof=asof)
+    NC_META.update(asof=asof, cpi_days=days)
     return out
 
 
