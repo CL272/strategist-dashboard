@@ -12,7 +12,7 @@ from datetime import date
 
 import pandas as pd
 
-from fetch import avg3, get, load_existing, month_grid, pack, quarter_grid, unpack, write
+from fetch import avg3, bnm_open, get, load_existing, month_grid, pack, quarter_grid, unpack, write
 
 SINGSTAT = "https://tablebuilder.singstat.gov.sg/api/table/tabledata/{table}"
 OPENDOSM = "https://api.data.gov.my/data-catalogue/"
@@ -58,14 +58,16 @@ MY = [
     ("MY_RETAIL_YOY", "iowrt",      "growth_yoy@series", "volume",  "Malaysia wholesale & retail trade volume YoY", "%"),
     ("MY_TRADE_BAL", "trade_headline", "abs@series",     "balance", "Malaysia trade balance",        "RM"),
     ("MY_IMPORTS",  "trade_headline", "abs@series",      "imports", "Malaysia imports",              "RM"),
-    ("MY_M2",       "monetary_aggregates", "m2_total@measure", "value", "Malaysia M2",               "RM mn"),
-    ("MY_M3",       "monetary_aggregates", "m3_total@measure", "value", "Malaysia M3",               "RM mn"),
 ]
-# lending and deposit rates (OpenDOSM interestrates, commercial banks): (id, rate code, label)
-MY_RATES = [
-    ("MY_ALR",  "walr",        "Malaysia average lending rate (weighted)"),
-    ("MY_BR",   "wabr",        "Malaysia base rate (weighted)"),
-    ("MY_FD12", "wafdr_12mo",  "Malaysia 12M fixed deposit rate (weighted)"),
+# Bank Negara's own open data portal (data.bnm.gov.my), read directly since 23 Dec 2026: the copies on data.gov.my stopped at June 2026.
+# Checked on every shared month: the same rates (the portal gives two decimals) and the same money supply (within 0.05%).
+# (id, portal file, column naming the line, line, scale, label, group, kind, unit)
+MY_BNM = [
+    ("MY_ALR",  "interest_rates_monthly", "rate", "weighted_average_lending_rate", 1, "Malaysia average lending rate (weighted)", "Rates · Malaysia", "yield", "%"),
+    ("MY_BR",   "interest_rates_monthly", "rate", "weighted_base_rate", 1, "Malaysia base rate (weighted)", "Rates · Malaysia", "yield", "%"),
+    ("MY_FD12", "interest_rates_monthly", "rate", "weighted_fixed_deposit_12m", 1, "Malaysia 12M fixed deposit rate (weighted)", "Rates · Malaysia", "yield", "%"),
+    ("MY_M2",   "monetary_aggregates_monthly", "aggregate", "m2", 1e6, "Malaysia M2", "Macro · Malaysia", "level", "RM mn"),
+    ("MY_M3",   "monetary_aggregates_monthly", "aggregate", "m3", 1e6, "Malaysia M3", "Macro · Malaysia", "level", "RM mn"),
 ]
 
 
@@ -120,6 +122,18 @@ def fetch_opendosm(dataset: str, flt: str | None, col: str) -> pd.Series | None:
     return s[~s.index.duplicated(keep="last")] if len(s) > 12 else None
 
 
+def _bnm_line(df: pd.DataFrame | None, col: str, line: str, scale: float) -> pd.Series | None:
+    """One line of a monthly portal file; interest rates are the commercial banks'."""
+    if df is None:
+        return None
+    g = df[df[col] == line]
+    if "institution" in g:
+        g = g[g["institution"] == "commercial_banks"]
+    s = pd.Series(pd.to_numeric(g["value"], errors="coerce").values / scale, index=g["date"].values).dropna()
+    s = s[~s.index.duplicated(keep="last")]
+    return s if len(s) > 12 else None
+
+
 def fetch_opr() -> pd.Series | None:
     """OPR decision history (step series) from BNM, 2005 onward."""
     import requests
@@ -168,10 +182,10 @@ def build_asia(status: dict) -> dict[str, pd.Series]:
         kind = "level"
         keep(sid, fetch_opendosm(ds, flt, col), dict(label=label, group="Macro · Malaysia", kind=kind, unit=unit,
                                                      source=f"DOSM via OpenDOSM ({ds})"))
-    for sid, code, label in MY_RATES:
-        keep(sid, fetch_opendosm("interestrates", f"{code}@rate,commercial@bank", "value"),
-             dict(label=label, group="Rates · Malaysia", kind="yield", unit="%",
-                  source=f"Bank Negara Malaysia via OpenDOSM (interestrates, {code})"))
+    files = {f: bnm_open(f, {col, "value"}) for f, col in {(x[1], x[2]) for x in MY_BNM}}
+    for sid, f, col, line, scale, label, group, kind, unit in MY_BNM:
+        keep(sid, _bnm_line(files[f], col, line, scale), dict(label=label, group=group, kind=kind, unit=unit,
+                                                              source=f"Bank Negara Malaysia open data (data.bnm.gov.my, {f})"))
     keep("MY_OPR", fetch_opr(), dict(label="Malaysia OPR", group="Rates · Malaysia", kind="yield", unit="%",
                                      source="Bank Negara Malaysia API (opr)"))
 
@@ -220,7 +234,7 @@ def build_asia(status: dict) -> dict[str, pd.Series]:
                                  "DOSM via OpenDOSM (trade_headline), YoY calculated")
     for k, lab in (("MY_M2", "Malaysia M2 growth YoY"), ("MY_M3", "Malaysia M3 growth YoY")):
         if k in series:
-            der[k + "_YOY"] = (yoy(series[k]), lab, "Bank Negara Malaysia via OpenDOSM (monetary_aggregates), YoY calculated")
+            der[k + "_YOY"] = (yoy(series[k]), lab, "Bank Negara Malaysia open data (data.bnm.gov.my, monetary_aggregates_monthly), YoY calculated")
     for sid, (s, label, src) in der.items():
         s = s.dropna()
         if len(s):

@@ -9,6 +9,7 @@ variables, or from .streamlit/secrets.toml. They are never printed or written ou
 """
 from __future__ import annotations
 
+import io
 import json
 import math
 import os
@@ -122,6 +123,24 @@ def get(url: str, params: dict | None = None, tries: int = 3) -> requests.Respon
 
 
 # ------------------------------------------------------------------ sources
+
+
+def bnm_open(name: str, cols: set[str]) -> pd.DataFrame | None:
+    """One file of Bank Negara's open data portal (data.bnm.gov.my/dataset/{name}.csv), dates parsed; None when it does not answer or its columns changed."""
+    r = get(f"https://data.bnm.gov.my/dataset/{name}.csv", tries=2)
+    if r is None:
+        return None
+    try:
+        df = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")))
+    except Exception:
+        return None
+    if not {"date"} | cols <= set(df.columns):
+        print(f"      {name}: columns changed")
+        return None
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+    return df[df["date"].notna()].sort_values("date")
+
+
 def fetch_yahoo(symbol: str, start: str = START_DATE) -> pd.Series | None:
     p1 = int(pd.Timestamp(start).timestamp())
     p2 = int(time.time())

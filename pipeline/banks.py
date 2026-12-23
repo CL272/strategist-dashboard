@@ -5,23 +5,25 @@ Banking and credit data from central banks, for the markets FRED does not cover 
   to gross loans, Tier 1 capital to risk-weighted assets, return on equity and private credit growth, for 17
   economies (Malaysia, Singapore, Indonesia, Thailand, the Philippines, Korea, India, China, Hong Kong, Australia,
   Japan, the US, the UK, Germany, France, Italy, Spain).
-- Bank Negara Malaysia via data.gov.my (household-debt dashboard, from the Central Credit Reference Information
-  System): monthly household loans applied for, approved, disbursed and repaid, by purpose, since Dec 2006.
+- Bank Negara Malaysia's open data portal (loans_purpose_monthly, banking system): monthly loans applied for, approved,
+  disbursed and repaid for the five purposes households borrow for, from Jul 2021; the months before it (Dec 2006 to
+  Jun 2021) are the same table as data.gov.my published it, kept once in archive/my_loans.csv (23 Dec 2026: that copy
+  had stopped at June 2026; on the 60 shared months the median difference is nil).
 - MAS via SingStat (M701091): commercial bank loans to residents (business, consumer, housing), monthly from Jul 2021.
 
 Isolated: each source that fails keeps its previously published series. Writes docs/data/banks.json.
 """
 from __future__ import annotations
 
-import io
 import re
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 import requests
 
-from fetch import load_existing, pack, unpack, write
+from fetch import bnm_open, load_existing, pack, unpack, write
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dashboard data refresh)"}
 IMF = "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,FSIC/{key}"
@@ -30,8 +32,8 @@ FSI_C = {"MYS": "Malaysia", "SGP": "Singapore", "IDN": "Indonesia", "THA": "Thai
          "DEU": "Germany", "FRA": "France", "ITA": "Italy", "ESP": "Spain"}
 FSI_I = {"AQ12_CFSI_PT": ("NPL", "non-performing loans, % of gross loans"), "FSI626_CFSI_PT": ("T1", "Tier 1 capital, % of risk-weighted assets"),
          "ROE_CFSI_PT": ("ROE", "bank return on equity, %"), "FSI709_AFSI_PT": ("CRG", "credit growth to the private sector, %")}
-HHDEBT = "https://storage.data.gov.my/dashboards/hhdebt_timeseries.parquet"
-HH_COLS = {"property_residental": "property", "vehicles_passenger": "cars", "credit_card": "cards", "personal_total": "personal", "securities": "securities"}
+HH_OLD = Path(__file__).resolve().parent.parent / "archive" / "my_loans.csv"   # RM, Dec 2006 to Jun 2021
+HH_PURPOSE = {"residential_property": "property", "fixed_assets_vehicles_cars": "cars", "credit_card": "cards", "personal_uses": "personal", "securities": "securities"}
 SINGSTAT = "https://tablebuilder.singstat.gov.sg/api/table/tabledata/M701091"
 SG_ROWS = {"1": ("SG_LOANS", "Singapore bank loans to residents, total"), "1.1": ("SG_LOANS_BUS", "Singapore bank loans to businesses"),
            "1.2": ("SG_LOANS_CONS", "Singapore consumer loans"), "1.2.1": ("SG_LOANS_HOUSING", "Singapore housing loans")}
@@ -62,23 +64,27 @@ def imf_fsi() -> dict:
 
 
 def my_household() -> dict:
-    r = requests.get(HHDEBT, headers=UA, timeout=90)
-    r.raise_for_status()
-    df = pd.read_parquet(io.BytesIO(r.content))
-    df = df[df["chart_type"] == "rm"].copy()
-    df["date"] = pd.to_datetime(df["date"])
+    flows = ["applied", "approved", "disbursed", "repaid"]
+    new = bnm_open("loans_purpose_monthly", {"institution", "purpose", *flows})
+    if new is None:
+        raise RuntimeError("Bank Negara portal: no file")
+    new = new[(new["institution"] == "banking_system") & new["purpose"].isin(HH_PURPOSE)].copy()
+    new["purpose"] = new["purpose"].map(HH_PURPOSE)
+    old = pd.read_csv(HH_OLD)
+    old["date"] = pd.to_datetime(old["date"] + "-01")
+    df = pd.concat([old[old["date"] < new["date"].min()], new[["date", "purpose", *flows]]])
     out = {}
-    for tr in ("applied", "approved", "disbursed", "repaid"):
-        d = df[df["transaction"] == tr].set_index("date").sort_index()
-        if d.empty:
-            continue
-        tot = d[list(HH_COLS)].sum(axis=1) / 1e9
+    src = "Bank Negara Malaysia open data (data.bnm.gov.my, loans_purpose_monthly); to Jun 2021 via data.gov.my"
+    for tr in flows:
+        d = df.pivot(index="date", columns="purpose", values=tr)[list(HH_PURPOSE.values())].astype(float).asfreq("MS")
+        if d.isna().any().any():   # every month needs all five purposes: a gap would make the total wrong
+            raise RuntimeError(f"{tr}: a month or a purpose is missing")
         out[f"MY_HH_{tr.upper()}"] = {"label": f"Malaysia household loans {tr}, RM bn a month", "group": "Banks", "kind": "level", "unit": "RM bn",
-                                      "source": "Bank Negara Malaysia (CCRIS) via data.gov.my (household debt)", **pack(tot)}
+                                      "source": src, **pack(d.sum(axis=1) / 1e9)}
         if tr in ("applied", "approved"):
-            for col, short in HH_COLS.items():
+            for short in d:
                 out[f"MY_HH_{tr.upper()}_{short.upper()}"] = {"label": f"Malaysia household loans {tr}: {short}, RM bn", "group": "Banks", "kind": "level",
-                                                              "unit": "RM bn", "source": "Bank Negara Malaysia (CCRIS) via data.gov.my", **pack(d[col] / 1e9)}
+                                                              "unit": "RM bn", "source": src, **pack(d[short] / 1e9)}
     return out
 
 

@@ -19,8 +19,8 @@ FILES = ["yahoo.json", "fred.json", "derived.json", "asia.json", "cbwatch.json",
 FREQ = [(4, 10, "daily"), (10, 21, "weekly"), (40, 130, "monthly"), (100, 260, "quarterly"), (10_000, 500, "annual")]
 # slow publishers: allowed age in days (data dated at period start + long publication lags)
 SLOW = {"JP_RETAIL_YOY": 220, "CN_CCI": 160, "MY_GDP_YOY": 280, "SH_PE": 200, "SH_DY": 200, "SH_EPS": 200}  # Shiller earnings/dividends lag ~3 months
-# BNM monthly statistics reach data.gov.my about 4 months late; BIS effective exchange rates reach FRED about 3-4 months late
-SLOW.update({k: 200 for k in ("MY_ALR", "MY_BR", "MY_FD12", "MY_M2", "MY_M3", "MY_M2_YOY", "MY_M3_YOY")})
+# Bank Negara posts a month's rates, money supply and loans at the end of the next month (own portal, 23 Dec 2026); BIS effective exchange rates reach FRED about 3-4 months late
+SLOW.update({k: 110 for k in ("MY_ALR", "MY_BR", "MY_FD12", "MY_M2", "MY_M3", "MY_M2_YOY", "MY_M3_YOY")})
 SLOW.update({f"REER_{c}": 190 for c in ("USD", "EUR", "JPY", "CNY", "GBP", "SGD", "MYR", "KRW", "INR", "AUD", "IDR")})
 SLOW["ID_IP_YOY"] = 200
 SLOW["EPU_GLOBAL"] = 200   # global policy uncertainty is published about four months late
@@ -28,7 +28,7 @@ SLOW["EPU_GLOBAL"] = 200   # global policy uncertainty is published about four m
 # month appear about two months after it (October on 30 Nov), table 3.7 about five months after the quarter (Q3 on 30 Nov) and
 # table 3.1, the federal finances, about six (Q2 on 15 Oct)
 SLOW.update({"MY_FH_TOTAL": 21, "MY_FH_GOV": 21, "MY_FH_CORP": 21, "MY_FH_FLOW_GOV": 21, "MY_FH_FLOW_CORP": 21,   # published about a week late
-             "MY_FHM_RINGGIT": 50, "MY_FHM_MGS": 50, "MY_FHM_GII": 50, "MY_FHM_BILLS": 50, "MY_FHM_PRIVATE": 50})
+             "MY_FHM_RINGGIT": 80, "MY_FHM_MGS": 80, "MY_FHM_GII": 80, "MY_FHM_BILLS": 80, "MY_FHM_PRIVATE": 80})
 SLOW.update({"MY_NR_DEBT": 260, "MY_FED_BAL": 300, "MY_FED_REV": 300, "MY_RESERVES": 100, "MY_MGS_2Y_M": 100, "MY_MGS_10Y_M": 100})
 # Bank Negara lists an interbank tenor only on days it traded: the 1-month and 6-month rates can go weeks without one
 SLOW.update({"MY_IB_1M": 35, "MY_IB_6M": 120})
@@ -61,7 +61,7 @@ def allowed_for(sid: str, default: int) -> int:
     if sid.startswith("FSI_"):
         return 400   # IMF soundness indicators arrive two to three quarters after the quarter
     if sid.startswith("MY_HH_"):
-        return 200   # Bank Negara's household-loan figures reach data.gov.my about four months late
+        return 110   # Bank Negara's own portal: a month's loans are posted at the end of the next month
     if sid.startswith("SAVA_"):   # OECD annual household saving, stamped 1 Jan: year Y arrives late in Y + 1 or in Y + 2, and
         return 1600 if sid == "SAVA_CHN" else 1200   # stays the latest for a year after that (China a year later still)
     if sid.startswith(("SAVQ_", "SAVQN_")):

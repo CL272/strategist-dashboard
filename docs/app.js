@@ -3383,6 +3383,11 @@ const segCard = (key, modes) => c => {   // modes: {mode: [ids, sub, {opts}]}
   const [ids, sub, opts = {}] = modes[state[key]];
   c.subEl.textContent = sub; seriesCard(ids, opts.fmt || pct1, opts.axisFmt || pct0, { zero: opts.zero !== false, ...opts })(c);
 };
+function renderMyMoney(c) {   // Bank Negara's own portal since 23 Dec 2026, from 1998
+  seriesCard(['MY_M2_YOY', 'MY_M3_YOY'], pct1, pct0, { zero: true })(c); if (!has('MY_M2_YOY', 'MY_M3_YOY')) return;
+  const a = asOf(S.MY_M3_YOY, state.latest), b = asOf(S.MY_M2_YOY, state.latest); if (!a || !b) return;
+  setNote(c, `Malaysia's M3 grew ${fmtNum(a.v, 1)}% on a year in ${monthLab(a.t)} and M2 ${fmtNum(b.v, 1)}%. M3 is the better long record: in 2004 to 2006 deposits already in M3 moved into M2, so M2 jumped by up to a third on a year while M3 grew steadily.`);
+}
 function buildAsia() {
   const g = $('#asiaGrid');
   // ---------------- Malaysia
@@ -3413,7 +3418,7 @@ function buildAsia() {
     render: segCard('myTrade', { growth: [['MY_EXPORTS_YOY', 'MY_IMPORTS_YOY'], 'Year-on-year % of 3-month sums (RM).'],
       bal: [['MY_TRADE_BAL', 'MY_TRADE_BAL_3M'], 'Exports minus imports, RM billion: monthly and 3-month average.', { fmt: v => 'RM ' + fmtNum(v, 1) + 'bn', axisFmt: v => fmtNum(v, 0) }] }) });
   makeCard(g, { key: 'myprices', title: 'Malaysia: price pressure', sub: 'Consumer and producer prices, year-on-year %.', render: seriesCard(['MY_CPI_YOY', 'MY_CORE_YOY', 'MY_PPI_YOY'], pct1, pct0, { zero: true }) });
-  makeCard(g, { key: 'mymoney', title: 'Malaysia: money supply', sub: 'Broad money (M2, M3), year-on-year %.', render: seriesCard(['MY_M2_YOY', 'MY_M3_YOY'], pct1, pct0, { zero: true }) });
+  makeCard(g, { key: 'mymoney', title: 'Malaysia: money supply', sub: 'Broad money (M2, M3), year-on-year %.', render: renderMyMoney });
   // ---------------- Singapore
   g.append(el('h3', { class: 'section', text: 'Singapore' }));
   makeCard(g, { key: 'sgrates', title: 'Singapore rates', sub: 'SORA, 3M compounded SORA and SGS yields, monthly (end of period).', render: seriesCard(['SORA', 'SORA3M', 'SGS2Y', 'SGS10Y'], pct2, pct1) });

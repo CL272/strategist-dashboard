@@ -861,11 +861,17 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
 - Dual-axis charts are the owner's preference for two-series comparisons (`drawPair`). The axis numbers carry each series'
   colour (weight 600); there are no coloured axis bars (Design plan 8).
 - **The status pill** in the menu's foot reads "1098/1103 live · 10 late" on one line; its warning border shows only when a
-  data file failed or more than 2% of series are late (a few always are). On 20 Dec 2026 Data health counted 35 late lines where there
-  were 7 four days before: 25 Malaysian series read from data.gov.my (interest rates, M2 and M3, household loans, electricity)
-  stop at June 2026 and DOSM's leading indices at August, and crossed their allowed lateness together. The reads succeed, so the
-  source stops there; confirmed on 22 Dec 2026 on `api.data.gov.my`, which the cloud session can read. Offered to the owner, not
-  done: read them from Bank Negara's own API.
+  data file failed or more than 2% of series are late (a few always are).
+- **Malaysian rates, money and loans from Bank Negara itself** (23 Dec 2026, the owner: "Yes"): data.gov.my's copies stopped at June 2026, so
+  21 series now read Bank Negara's open data portal (`bnm_open(file, columns)` in `fetch.py`, whole files each run): the average lending
+  rate, base rate and 12-month deposit rate (`interest_rates_monthly`, two decimals), M2 and M3 (`monetary_aggregates_monthly`, now from
+  1998) in `MY_BNM` (`asia.py`), and the 14 `MY_HH_*` series (`loans_purpose_monthly`, from Jul 2021; the months before are kept once
+  in `archive/my_loans.csv`) in `banks.py`. Every shared month was compared before the switch: rates equal after rounding, money within
+  0.05%, loans equal but for the bank's own revisions. The loan flows are **all borrowers' by purpose** (homes, cars, cards, personal
+  use, securities), not households only: the cards say so. M2 jumped by up to a third in 2004–06 because deposits already in M3 moved
+  into M2: use M3 for the long record. A month is posted at the end of the next one (`health.py`: 110 days). Not Bank Negara's, so still
+  late at the source: electricity use (Energy Commission, June) and the statistics department's leading, coincident and lagging
+  indices (August).
 
 ## Data and privacy
 

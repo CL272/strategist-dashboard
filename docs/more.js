@@ -483,8 +483,8 @@ function renderMyHhFlow(c) {
   drawPair(c, { name: 'Household loan applications, % YoY (3-month average)', data: pts(yoy3(S.MY_HH_APPLIED), state.from, state.to) }, { name: 'Share of applications approved, % (3-month average)', data: pts(rate, state.from, state.to) },
     { fmtA: v => pctF1(v), fmtB: v => fmtNum(v, 1) + '%', axisA: v => fmtNum(v, 0) + '%', axisB: v => fmtNum(v, 0) + '%', zeroA: true });
   const a = asOf(S.MY_HH_APPLIED, state.latest), r = asOf(rate, state.latest), y = asOf(yoy3(S.MY_HH_APPLIED), state.latest);
-  setNote(c, `Households applied for RM${fmtNum(a.v, 1)}bn of loans in ${monthLab(a.t)}; applications ${y ? (y.v >= 0 ? 'up ' : 'down ') + fmtNum(Math.abs(y.v), 1) + '% on a year' : ''} and ${r ? fmtNum(r.v, 0) + '% approved' : ''}. Applications lead lending: a fall in demand or in the approval rate tends to show up in loan growth and consumption months later.`);
-  setSource(c, 'Bank Negara Malaysia (Central Credit Reference Information System) via data.gov.my; calculated');
+  setNote(c, `Applications for homes, cars, cards, personal use and securities came to RM${fmtNum(a.v, 1)}bn in ${monthLab(a.t)}, ${y ? (y.v >= 0 ? 'up ' : 'down ') + fmtNum(Math.abs(y.v), 1) + '% on a year' : ''} and ${r ? fmtNum(r.v, 0) + '% approved' : ''}. Applications lead lending: a fall in demand or in the approval rate tends to show up in loan growth and consumption months later. All borrowers, by purpose of loan: households hold nearly all home, car, card and personal loans, and about 70% of loans to buy securities (October 2026).`);
+  setSource(c, 'Bank Negara Malaysia open data (loans by purpose); to June 2021 via data.gov.my; calculated');
 }
 function renderMyHhPurpose(c) {
   if (bkWait(c)); if (!BANKS) return;
@@ -492,8 +492,8 @@ function renderMyHhPurpose(c) {
     .map(([k, n]) => ({ name: `${n} (applications, % YoY)`, data: pts(yoy3(S['MY_HH_APPLIED_' + k]), state.from, state.to) }));
   if (!L.length) return setEmpty(c, 'Waiting for data.');
   drawLines(c, L, { fmt: v => pctF1(v), axisFmt: v => fmtNum(v, 0) + '%', zero: true, endLabels: false });
-  setNote(c, 'Loan applications by purpose, year-on-year change of the 3-month average. Homes and cars are the big-ticket, rate-sensitive ones; credit cards and personal loans react first when household cash flow is squeezed.');
-  setSource(c, 'Bank Negara Malaysia (CCRIS) via data.gov.my; calculated');
+  setNote(c, 'Loan applications by purpose, year-on-year change of the 3-month average. Homes and cars are the big-ticket, rate-sensitive ones; credit cards and personal loans react first when household cash flow is squeezed. All borrowers, by purpose of loan: households hold nearly all of these.');
+  setSource(c, 'Bank Negara Malaysia open data (loans by purpose); to June 2021 via data.gov.my; calculated');
 }
 function renderMyBanks(c) {
   if (bkWait(c)); if (!BANKS) return; if (!has('FSI_NPL_MYS', 'FSI_T1_MYS')) return setEmpty(c, 'Waiting for data.');
