@@ -7,8 +7,14 @@ needs; "go ahead and build the first batch" the same day). Built: the refresh on
 series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
 evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
 "Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). The news sentiment card followed on 23 Dec ("News sentiment"). Offered and not
-built: withheld tax, release scenarios. Tested and
-left out: business applications (its lead on payrolls goes without 2020–21).
+built: release scenarios. Tested and
+left out: business applications (its lead on payrolls goes without 2020–21) and **withheld tax** (23 Dec 2026, on the owner's "Build withheld-tax
+card", offered on the condition that it adds something). Withheld income and payroll tax from the Daily Treasury Statement (Fiscal Data: `federal_tax_deposits`
+less "Inter-agency Transfers" to 13 Feb 2023, then `deposits_withdrawals_operating_cash`, "Taxes - Withheld Individual/FICA": the two join
+to $6m), three months per working day on a year: it moves with pay (0.72 without 2020–21) but has no lead (it fell below zero in Dec 2008, seven
+months after jobs), adds nothing to last month's payrolls in a walk-forward test (jobless claims do), nor to output, income or spending, and does not
+point to payroll revisions (against first-published payrolls from the Philadelphia Fed's vintages: −0.14 since 2022; up 5% and 8% in the years to
+March 2024 and 2025, whose jobs growth was then cut by 0.4 and 0.6 points). Tax-law changes move it by several points.
 
 **Design plan 15** (`DESIGN_PLAN_15.md`, written by Fable on 15 Dec 2026 from the owner's two answers and one request of that
 day, researched first; built the same day by two Opus sub-agents side by side, each reviewed by Fable before its push). **Part A**:
