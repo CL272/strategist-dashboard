@@ -7,7 +7,8 @@ needs; "go ahead and build the first batch" the same day). Built: the refresh on
 series no longer shown as a week's move, five page faults, and three cards (Excess bond premium, Inflation nowcast, Where the
 evidence disagrees). Its rules are in "Refresh on time", "Chance check on signals", "Monthly series have no weekly change",
 "Excess bond premium", "Inflation nowcast" and "Where the evidence disagrees" in the list below. The regime-odds table followed the same day ("Regime odds"), then the Treasury auctions card ("Treasury auctions"). The news sentiment card followed on 23 Dec ("News sentiment"), then
-"CPI surprises". Offered and not built: the same for US jobs (no free estimate of payrolls found yet). Tested and
+"CPI surprises". Offered and not built: the same for US jobs (searched again 24 Dec 2026: no free
+estimate of payrolls with a record; the Chicago Fed's free forecast is of the unemployment rate, only since Sep 2025, and it links no file of past forecasts). Tested and
 left out: business applications (its lead on payrolls goes without 2020–21) and **withheld tax** (23 Dec 2026, on the owner's "Build withheld-tax
 card", offered on the condition that it adds something). Withheld income and payroll tax from the Daily Treasury Statement (Fiscal Data: `federal_tax_deposits`
 less "Inter-agency Transfers" to 13 Feb 2023, then `deposits_withdrawals_operating_cash`, "Taxes - Withheld Individual/FICA": the two join
@@ -27,15 +28,10 @@ rules are in "Commodity futures", "Leading indicators" and "Producer vs consumer
 2026** (the owner's request the next day, built by Opus, reviewed by Fable): the PPI release by component, a third choice on
 "Inflation by component" with a fourth view for intermediate demand; its rules are in that point.
 
-**Design plan 14** (`DESIGN_PLAN_14.md`, written by Fable on 11 Dec 2026, **approved with the defaults on 12 Dec 2026; Steps 0
-and 1 built that day by Opus and reviewed by Fable (the model, and the sub-tab with its three calculated cards); stopped there
-for the owner to check the figures against a term sheet; Steps 2 to 5 to come, see its "As built"**; mock-up `design/stepdown.html`, not published): a "Step-down note" sub-tab on Structured Products. The owner types the terms
-their treasury team quoted for an autocallable on a worst-of basket whose call level steps down each month (the example: 95%
-less 4 points a month, 15% a year, knock-in 50.74%, strike at the knock-in or above it) and the page draws them for a client:
-the three outcomes, the year on one chart, the payoff at maturity, each share with the levels in price, a history test.
-Generic names only (the owner's two house names for the versions never go on the page or in the repository); the quote is
-the owner's, kept in the vault, and the client view shows no dashboard price. Eight decisions with defaults; Steps 0 to 5
-for Opus, with one stop after Step 1 for the owner to check the figures against a term sheet.
+**Design plan 14** (`DESIGN_PLAN_14.md`, approved with the defaults on 12 Dec 2026; Steps 0 and 1 built that day, Steps 2 to 5 on 24 Dec
+2026 after the owner waived the stop for checking the figures against a term sheet, "Just build everything left"; **that check has
+still not been done**; mock-up `design/stepdown.html`, not published): the "Step-down note" sub-tab on Structured Products. Its rules
+are in "Step-down note" in the list below.
 
 **Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, approved with the defaults and built the same day by
 Opus, Steps 0 to 5, each reviewed by Fable before its push): the two data faults found in the review of the first Weekly brief.
@@ -424,6 +420,18 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Dec 2026 and its 43 waits of 30 seconds were what stopped publishing (see "Publishing runs"). Run `node tools/sp-check.js` after any change to the model or the
   surfaces: it checks identities and listed put prices (within 15%) and must pass before pushing. The owner's notes stay
   in the private vault (`sd-notes-v1`), never in the repository.
+- **Step-down note** (Design plan 14; `sdn*` in `docs/sp.js`, `note*` and `koSchedule` in `docs/sp-model.js`; Structured products →
+  Step-down note): the owner types the terms the treasury team quoted for an autocallable on the worst of up to four shares, whose call
+  level steps down each date, and the page draws them for a client. Six cards (`SDN_CARDS`): Terms · What the client gets · The year on
+  one chart · At maturity · If issued every week · On each share. **The quote is the owner's**: every card says "as quoted to you; not a
+  price from this dashboard"; the sub-tab never calls `mcNote` or `spPrice`; never the owner's two house names for the versions; the
+  loss has the same space and weight as the other outcomes; arithmetic and history, never advice (design check). Terms, a second quote
+  (`cur.b`, same shares and dates) and up to 20 saved quotes live in the vault (`sd-sdn-v1`). **Last date**: the call level is read
+  before the knock-in (a worst share at or above the last call level returns 100 even after a daily knock-in); where the other reading
+  would change the outcome the page says to confirm it against the term sheet (`sdnConfirm`). **History**: weekly closes, common weeks
+  only, starts whose full term has passed; the note says when 2008 is not in it and that the basket is picked with hindsight. **Client
+  sheet** (`sdnSheet`): one A4 page in the light colours, without the private label. My notes reads `step` and `from` (`nbLevels`,
+  "Called early"); the Pricer has `step` and `lossK`, whose defaults (0 and 100) must leave every existing price as it was.
 - **Later packages** (Income menu, Playbook, earnings, model stress, credit cycle, gold, country funds) live in
   `docs/more.js`. Pages whose render function lists its own cards (Fixed Income, Stress, Markets) also render the keys
   in `EXTRA_RENDER`; add new cards there.
@@ -845,7 +853,7 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Since Design plan 8 it also fails on a function name declared twice across the page's scripts (`dup-fn`: classic scripts
   share one scope, so the later one silently wins), a card still saying "Loading" after 8 seconds (`stuck`), a tile or
   source line ending in "…" at 1440 or 1280 (`cut`), and a column of words aligned right (`text-right`).
-  Also before every push: `node tools/search-check.js` (120 queries reach their target in the first three, the quick look,
+  Also before every push: `node tools/search-check.js` (124 queries reach their target in the first three, the quick look,
   phone width, speed). **`node tools/click-check.js [pages]`** presses every control (buttons, toggles, drop-downs, sliders,
   links, each date-range choice, each "⋯" item, focus; and each lead button must move the line for every choice of the
   card's picker) and fails on a script error or a control that changes nothing (its

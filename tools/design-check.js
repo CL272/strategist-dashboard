@@ -186,6 +186,17 @@ function dupFunctions() {
       return [...new Set((T.match(/\b(buy|buying|sell(?!-off)|selling|overweight|underweight|recommend\w*)\b/gi) || []).map(w => w.toLowerCase()))]; }, sub);
     if (advice.length) problems.push(`alloc › ${sub}: advice words on the page (${advice.join(', ')}); ${sub === 'Evidence board' ? 'the board is a tally of evidence' : 'the allocator is arithmetic on past returns'}, not a recommendation`);
   }
+  // Design plan 14, Step 5: the step-down note is an illustration of terms quoted to the owner: no advice words on the sub-tab or on the
+  // client sheet, with one quote and with two; the page's own words only (the shares' names are left out); every card says the terms are as quoted
+  { const x = await page.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), keep = JSON.parse(JSON.stringify(sdnGet())), out = [];
+      await loadSPH(); goSub('sp', 'Step-down note'); await wait(1200);
+      for (const on of [false, true]) { const T = JSON.parse(JSON.stringify(keep)); T.b.on = on; T.b.kiType = 'daily'; sdnSet(T); sdnRecalc(); await wait(500);
+        const T0 = SDN_CARDS.map(k => cards[k].root.textContent); SDN_CARDS.forEach((k, i) => { if (!/as quoted to you; not a price from this dashboard/i.test(T0[i])) out.push(`${k} does not say "as quoted to you"`); });
+        await sdnSheetOpen(); const sheet = document.getElementById('sdnSheet'), words = [...T0, sheet.textContent].join(' ').replace(/not an offer or advice/gi, '').replace(/not a forecast/gi, '');
+        out.push(...[...new Set((words.match(/\b(buy|buying|sell|selling|overweight|underweight|recommend\w*|guarantee\w*|safe|risk-free|will (?:rise|fall|be called))\b/gi) || []).map(w => `the word "${w.toLowerCase()}"`))]);
+        if (T.label && sheet.textContent.includes(T.label)) out.push('the private label is on the client sheet'); if (sheet.querySelectorAll('svg').length !== 2) out.push('the client sheet does not have its two charts'); sdnSheetClose(); }
+      sdnSet(keep); sdnRecalc(); return [...new Set(out)]; });
+    for (const w of x) problems.push(`sp › Step-down note: ${w}`); }
   // A "See also" link that names a card (data-card) must land on it: the card is on the sub-tab the link opens and is in view after
   // the click (9 Dec 2026: "Malaysia fund (EWM) flows" opened the top of Across Asia, the card a screen and a half below).
   { const sa = await page.evaluate(() => [...document.querySelectorAll('.see-also')].flatMap(d => [...d.querySelectorAll('a')].map((a, i) => ({ id: d.id, i, lab: a.textContent, key: a.dataset.card || '' }))).filter(x => x.key));
@@ -247,6 +258,16 @@ function dupFunctions() {
     await pg.close();
   }
   };
+  const sheet = async () => {   // Design plan 14: the client sheet of the step-down note prints on one A4 page: one quote, two, and the longest case (four shares, 24 dates, both watched every day)
+    const pg = await browser.newPage({ viewport: { width: 1280, height: 720 } }); pg.on('pageerror', e => errors.push(e.message));
+    await pg.goto(URL + '#tab=sp'); await pg.waitForTimeout(5000);
+    for (const [name, x] of [['one quote', {}], ['two quotes', { b: { on: true } }], ['four shares, 24 dates, two daily knock-ins', { ids: ['NVDA', 'AMD', 'AVGO', 'AAPL'], months: 24, step: 3, kiType: 'daily', strikeMode: 'above', strike: 80, b: { on: true, kiType: 'daily', ki: 60, cpn: 12.25 } }]]) {
+      const ok = await pg.evaluate(async x => { sdnSet(sdnNorm({ ...SDN_DEF, ...x })); return sdnSheetOpen(); }, x), pdf = await pg.pdf({ format: 'A4', printBackground: true }), n = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+      if (!ok || n !== 1) problems.push(`sp › Step-down note, client sheet (${name}): ${ok ? `prints on ${n} A4 pages (it must fit on one)` : 'could not be built'}`);
+      await pg.evaluate(() => sdnSheetClose());
+    }
+    await pg.close();
+  };
   const small = async () => {
   // phone width (390px): sub-tab bars on one line, first card within reach, nothing scrolls the page sideways
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -269,7 +290,7 @@ function dupFunctions() {
     }
   }
   };
-  if (JOBS > 1) await Promise.all([laptop(), brief(), small()]); else { await laptop(); await brief(); await small(); }
+  if (JOBS > 1) await Promise.all([laptop(), brief(), small(), sheet()]); else { await laptop(); await brief(); await small(); await sheet(); }
   await browser.close();
   if (process.env.SIZES) fs.writeFileSync(process.env.SIZES, JSON.stringify(sizes));
   if (errors.length) problems.push(...[...new Set(errors)].map(e => 'script error: ' + e));

@@ -25,7 +25,7 @@ const PAIRS = [
   ['H100', 'card:gpu_nvda|card:gpu_table|card:gpu_rent'], ['tokens', 'sub:ai/Token market'], ['China property', 'sub:cn/Property'],
   ['70 cities', 'sub:cn/Property'], ['new home prices', 'sub:cn/Property'], ['Tankan', 'card:jp_tankan'], ['NAIRU', 'card:au_nairu'],
   ['gilts', 'card:y10_uk'], ['Bund', 'card:y10_de'], ['tracking error', 'card:po_src|card:idea_modelchart'], ['FCN', 'page:sp'],
-  ['autocall', 'page:sp'], ['DCI', 'sub:sp/FX & DCI'], ['watchlist', 'sub:markets/Watchlist'], ['calendar', 'page:calendar'],
+  ['autocall', 'page:sp'], ['step-down', 'sub:sp/Step-down note'], ['worst of', 'sub:sp/Step-down note'], ['knock-in', 'sub:sp/Step-down note'], ['knock-out', 'sub:sp/Step-down note'], ['DCI', 'sub:sp/FX & DCI'], ['watchlist', 'sub:markets/Watchlist'], ['calendar', 'page:calendar'],
   ['freight', 'card:cs_freight'], ['hedging cost', 'card:rg_hedge'], ['profits', 'sub:us/Profits'], ['200-day', 'sub:markets/Breadth & trend'],
   ['fiscal deficit', 'card:my_budget'], ['policy uncertainty', 'card:unc_us'], ['delinquencies', 'card:cc_delinq'], ['Germany', 'page:de'],
   ['silver miners', 'card:chip_silver'], ['global cycle', 'card:gl_cycle'],   // Design plan 9

@@ -8129,7 +8129,8 @@ function renderRegion(tab) { regionTiles(tab); renderPanel(tab); }
 // Other names: the words on the left are also searched as the words on the right (or as each of several). Add a line whenever a search comes up empty.
 const SEARCH_ALIAS = {
   'jolts': 'job openings', 'sloos': 'lending standards', 'gilts': 'gilt', 'gilt yields': 'gilt',
-  'dot plot': 'dots', 'dots': 'path dots', 'fcn': 'structured products', 'autocall': 'structured products', 'autocallable': 'structured products',
+  'dot plot': 'dots', 'dots': 'path dots', 'fcn': 'structured products', 'autocall': ['structured products', 'step down note'], 'autocallable': ['structured products', 'step down note'],
+  'worst of': 'step down note', 'knock in': 'step down note', 'knock out': 'step down note', 'step in': 'step down note',   // Design plan 14
   'eln': 'structured products', '200 day': 'trend', '200d': 'trend', 'dram': 'memory', 'nand': 'memory',
   'flash memory': 'memory', 'hbm': 'memory', 'kl interbank': 'klibor', 'kuala lumpur interbank': 'klibor', 'nodx': 'singapore exports', 'eps': 'earnings', 'reer': 'real effective exchange rate',
   'new home prices': 'china property', 'home prices china': 'china property', '70 cities': 'china property', 'fiscal deficit': 'federal budget',

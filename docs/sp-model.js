@@ -187,6 +187,40 @@
     return { nObs, freq, from, cpn, sched, rows, maxGain, lastAc, pay, be, top, lastDecides: lastAc < edge - 1e-12,
       cliff: { at: top, jump: jump > 1e-6 ? jump : 0, under, size: jump > 1e-6 ? Math.max(0, 1 - under) : 0 } };
   }
+  // ---- Design plan 14, Step 2: the same note issued every week, on weekly closes. series: one { t[], v[] } per share, weekly on
+  // the same weekdays; terms: { months, ac, acLast, ki, kiType, k, cpn } as in noteOutcome (one call level per date). Only weeks
+  // every share has are used, and only starts with the full term of closes after them (a note that would have been called early is
+  // left out until its full year has passed too, so recent starts do not tilt the shares towards early calls). `to` cuts off a week
+  // still running. "Watched every day" is read on weekly closes, so it misses a dip inside a week.
+  // Returns null when fewer than `min` (26) starts exist, else { t (weeks), W (weeks in the term), obs, runs, path(i, end) }; a run is
+  // noteOutcome plus { i, t (start), w (worst share at the end of its life), worst (which share that was), low (lowest weekly close) }
+  function noteHistory(series, terms, { to = Infinity, min = 26 } = {}) {
+    const maps = series.map(s => new Map(s.t.map((t, i) => [t, s.v[i]]))), t = series[0].t.filter(x => x <= to && maps.every(m => m.has(x) && m.get(x) > 0));
+    const V = t.map(x => maps.map(m => m.get(x))), W = Math.round(terms.months * 52 / 12), nObs = terms.ac.length, obs = terms.ac.map((_, o) => Math.round((o + 1) * W / nObs));
+    if (t.length - W < min) return null;
+    const path = (i, end = W) => { const out = [1]; for (let j = 1; j <= end; j++) { let w = Infinity; for (let k = 0; k < maps.length; k++) w = Math.min(w, V[i + j][k] / V[i][k]); out.push(w); } return out; };
+    const runs = [];
+    for (let i = 0; i + W < t.length; i++) {
+      const P = path(i), r = noteOutcome({ ...terms, obs }, P), end = obs[r.life - 1]; let worst = 0;
+      for (let k = 1; k < maps.length; k++) if (V[i + end][k] / V[i][k] < V[i + end][worst] / V[i][worst]) worst = k;
+      let low = 1; for (let j = 1; j <= end; j++) low = Math.min(low, P[j]);
+      runs.push({ ...r, i, t: t[i], end, w: P[end], worst, low });
+    }
+    return { t, W, obs, runs, path };
+  }
+  // the figures the card shows from noteHistory: shares of all notes started (0 to 1). called[o]: ended early on date o + 1; full: ran the
+  // whole term, capital back; shares: the worst share delivered instead of cash; loss: total back below what was paid in;
+  // years: { year of the start: [notes with a loss, notes started] }, only years with a loss
+  function noteHistorySum(H) {
+    const n = H.runs.length, called = H.obs.map(() => 0), years = {}; let full = 0, shares = 0, loss = 0, lossSum = 0, worst = 0;
+    for (const r of H.runs) {
+      const y = new Date(r.t).getUTCFullYear(); (years[y] = years[y] || [0, 0])[1]++;
+      if (r.called) called[r.called - 1]++; else if (r.principal >= 1) full++; else shares++;
+      if (r.loss) { loss++; lossSum += 1 - r.total; worst = Math.max(worst, 1 - r.total); years[y][0]++; }
+    }
+    for (const y of Object.keys(years)) if (!years[y][0]) delete years[y];
+    return { n, from: H.runs[0].t, last: H.runs[n - 1].t, called: called.map(x => x / n), early: called.reduce((a, b) => a + b, 0) / n, full: full / n, shares: shares / n, loss: loss / n, avgLoss: loss ? lossSum / loss : 0, worst, years };
+  }
   // ---- accumulator (single underlying): buy 1 unit a week at strike k (2 below it), knocked out at ko; zero-cost strike
   function accumulator(p) {   // { vol, q, r, T, ko, gear, paths, seed, margin }
     const N = Math.round(p.T * 52), dt = p.T / N, z = rng(p.seed || 11), paths = p.paths || 8000, koAdj = p.ko * Math.exp(-0.5826 * p.vol * (Math.sqrt(dt) - Math.sqrt(1 / 252)));
@@ -198,7 +232,7 @@
     const r = value(lo);
     return { strike: lo, units: r.units, koProb: r.ko, weeks: N };
   }
-  const api = { ncdf, bs, digitalPut, downInPut, volAt, rng, cholesky, mcNote, accumulator, acLevels, koSchedule, noteAtMaturity, noteOutcome, noteFigures };
+  const api = { ncdf, bs, digitalPut, downInPut, volAt, rng, cholesky, mcNote, accumulator, acLevels, koSchedule, noteAtMaturity, noteOutcome, noteFigures, noteHistory, noteHistorySum };
   g.SPM = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

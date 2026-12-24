@@ -16,6 +16,7 @@ const ALLOW = [
   ['idea_model', /^Search every building block/, '"＋ Add a holding" when the Add tab is already open only moves the cursor'],
   ['zin', /^Inflation$/, 'a toggle linked to the card beside it: it redraws that card'],
   ['nb_form', /^Add note$/, 'with the form empty there is nothing to add'],
+  ['nb_table', /^Edit$/, 'the note saved from the step-down page is already open in the form'],
 ];
 const allowed = (card, label) => ALLOW.some(([k, re]) => (k === '*' || k === card) && re.test(label));
 

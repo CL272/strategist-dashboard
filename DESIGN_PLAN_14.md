@@ -1,6 +1,7 @@
 # Design plan 14: a step-down note on a worst-of basket, drawn for a client
 
-**Status (12 Dec 2026): approved by the owner ("Go with the defaults for the step-down note": all eight decisions as
+**All steps built. Steps 2 to 5 on 24 Dec 2026: the owner waived the stop after Step 1 ("Just build everything left"); the figures have still
+not been checked by the owner against a term sheet.** **Status (12 Dec 2026): approved by the owner ("Go with the defaults for the step-down note": all eight decisions as
 recommended). Opus builds one commit per step as a sub-agent of the planning session; Fable reviews each step before it is
 pushed; one stop after Step 1 for the owner to check the figures against a term sheet.** Mock-up: `design/stepdown.html` (not
 published; its shares, paths and history figures are made up). `CLAUDE.md` rules still apply, above all: generic
@@ -260,3 +261,21 @@ the line. (3) Small: "at the strike price" for "bought at the strike"; the stora
 is set up; a shorter placeholder that fits at 1280. Six more `sp-check` lines (the loss zone and the cliff in four cases).
 Old links: 34 cases land as expected, including `v=3` and `v=4` links to this page and the US, Allocation, AI and Malaysia
 pages.
+
+*Steps 2 to 5 (24 Dec 2026, built by Opus in one pass on the owner's "Just build everything left")*. **Step 2**: "The year on one
+chart" (`sdn_year`): the falling call level, the knock-in and strike, and three real past years of the basket's worst share (A the
+latest start called early, B the latest that ran its term, C the latest that ended with a loss); "On each share" (`sdn_shares`): two
+years of price, then the levels in the share's own price and currency. **Step 3**: "If issued every week since …" (`sdn_hist`; the
+year is the first start all shares share): `SPM.noteHistory` / `noteHistorySum` on weekly closes, common weeks only, starts whose full
+term has passed; the basket has no 2008 when its youngest share is younger, and the card says so in plain sight, with the hindsight
+in picking the basket. A knock-in "every day" is tested on weekly closes. **Step 4**: a second quote on the same shares and dates
+(`cur.b`; every card then compares the two); saved quotes (up to 20, `saved` in `sd-sdn-v1`); "Print for the client" (`sdnSheet`,
+`sdnPrint`): one A4 sheet from the same functions, light colours, charts as vectors, the private label left out; "Save to My notes".
+My notes: up to four shares and two optional fields, `step` (points a date) and `from` (first month that can call): the status is read
+against the level of the next date, and "Called early" when the worst share closed at or above the level on a past date, by the closes
+on this dashboard; notes without the fields read as before. Pricer: "Steps down each date by" and "Strike for the loss" on the two
+autocallables, defaults 0 and 100; six existing structures priced identically before and after, back-test included; never shown on the
+step-down page. **Step 5**: `design-check` scans the sub-tab and the sheet for advice words, the "as quoted to you" line and the private
+label, and prints the sheet with one quote, two, and the longest case (four shares, 24 dates, two daily knock-ins), each on one A4
+page; `sp-check` 1d recounts the history separately; five search pairs. Left as found: the Pricer's break-even for a note whose knock-in
+is below its strike is worked from the strike, although the worst level that returns the money is then the knock-in.

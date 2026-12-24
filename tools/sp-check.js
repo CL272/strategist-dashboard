@@ -142,6 +142,35 @@ ok(M.downInPut(100, 100, 70, 1, 0.05, 0.02, 0.3) < M.bs('P', 100, 100, 1, 0.05, 
   const bad = [[{ k: 0.45 }, 'strike'], [{ first: 0.5 }, 'first call'], [{ step: -0.01 }, 'step'], [{ cpnYear: -0.1 }, 'coupon'], [{ ki: NaN }, 'every term'], [{ from: 13 }, 'first date']];
   ok(bad.every(([x, w]) => { const r = M.noteFigures({ ...EX, ...x }); return r.err && r.err.includes(w); }), 'bad terms give one plain sentence: ' + bad.map(([x]) => M.noteFigures({ ...EX, ...x }).err).join(' / '));
 }
+// 1d. Design plan 14, Step 2: the note issued every week (noteHistory), on made-up weekly closes with known endings, then on the
+// real history of the example basket against a second, separate count
+{
+  const WK = 7 * 864e5, wk = (n, f) => { const t = [], v = []; for (let i = 0; i < n; i++) { t.push(i * WK); v.push(f(i)); } return { t, v }; };
+  const sch = M.koSchedule({ first: 0.95, step: 0.04, nObs: 12, from: 1 }), T = { months: 12, ac: sch, acLast: true, ki: 0.5074, kiType: 'maturity', k: 0.5074, cpn: 0.0125 };
+  const flat = wk(104, () => 100), H1 = M.noteHistory([flat, flat], T), S1 = M.noteHistorySum(H1);
+  ok(H1.W === 52 && H1.runs.length === 52 && S1.called[0] === 1 && S1.loss === 0 && close(H1.runs[0].total, 1.0125, 1e-12), `prices that never move: 52 starts with a full year after them, every note called on the first date at 101.25`);
+  const down = wk(104, i => 100 * Math.pow(0.42, i / 52)), H2 = M.noteHistory([flat, down], T), S2 = M.noteHistorySum(H2);   // 42% of the start after each 52 weeks
+  ok(S2.shares === 1 && S2.loss === 1 && close(S2.worst, 1 - 0.42 / 0.5074 - 0.15, 1e-9) && H2.runs.every(r => r.worst === 1 && close(r.w, 0.42, 1e-12)), `one share falls to 42% in every year: always delivered, total ${(100 - S2.worst * 100).toFixed(2)}, and the falling share is named as the worst`);
+  const mild = wk(104, i => 100 * Math.pow(0.47, i / 52)), S3 = M.noteHistorySum(M.noteHistory([flat, mild], T));
+  ok(S3.shares === 1 && S3.loss === 0, 'one share falls to 47%: shares delivered, but the coupons cover it (no loss)');
+  ok(M.noteHistory([flat, wk(60, () => 100)], T) === null, 'a share with too short a history: no test');
+  const gap = { t: flat.t.filter((_, i) => i !== 10), v: flat.v.slice(1) }; ok(!M.noteHistory([flat, gap], T).t.includes(10 * WK), 'a week one share does not have is not used');
+  const hf = path.join(__dirname, '..', 'docs', 'data', 'structured_hist.json');
+  if (fs.existsSync(hf)) {
+    const HI = JSON.parse(fs.readFileSync(hf)), ids = ['NVDA', 'AMD', 'AVGO'], ser = ids.map(id => ({ t: HI[id].d.map(x => x * 864e5), v: HI[id].v }));
+    for (const [name, x] of [['strike at the knock-in', {}], ['strike at 70%', { k: 0.7 }], ['strike at 70%, watched every day', { k: 0.7, kiType: 'daily' }]]) {
+      const H = M.noteHistory(ser, { ...T, ...x }), S = M.noteHistorySum(H), P = { ki: 0.5074, k: 0.5074, kiType: 'maturity', ...x };
+      // the second count: walks the raw file by date, with its own arithmetic
+      const px = ids.map(id => Object.fromEntries(HI[id].d.map((d, i) => [d, HI[id].v[i]]))), days = HI.AVGO.d; let n = 0, c = 0, f = 0, sh = 0, lo = 0, wst = 1;
+      for (const d of days) { const e = d + 364; if (!px.every(p => p[e] && p[d])) continue; n++; const w = k => Math.min(...px.map(p => p[d + 7 * k] / p[d]));
+        let done = 0; for (let m = 1; m < 12 && !done; m++) if (w(Math.round(m * 52 / 12)) >= 0.95 - 0.04 * (m - 1) - 1e-12) done = m;
+        if (done) { c++; continue; } const we = w(52), ever = [...Array(52).keys()].some(k => w(k + 1) < P.ki), hit = P.kiType === 'daily' ? ever : we < P.ki;
+        const back = we < 0.51 && hit && we < P.k ? we / P.k : 1; if (back === 1) f++; else sh++; if (back + 0.15 < 1) { lo++; wst = Math.min(wst, back + 0.15); } }
+      ok(n === S.n && close(c / n, S.early, 1e-12) && close(f / n, S.full, 1e-12) && close(sh / n, S.shares, 1e-12) && close(lo / n, S.loss, 1e-12) && close(1 - wst, S.worst, 1e-9),
+        `${ids.join('/')}, ${name}: ${S.n} starts, called early ${(S.early * 100).toFixed(1)}%, full term ${(S.full * 100).toFixed(1)}%, shares ${(S.shares * 100).toFixed(1)}%, loss ${(S.loss * 100).toFixed(1)}% (worst ${(S.worst * 100).toFixed(0)}): the same as a separate count`);
+    }
+  }
+}
 // 2. listed prices
 const D = path.join(__dirname, '..', 'docs', 'data');
 const sd = JSON.parse(fs.readFileSync(path.join(D, 'structured.json')));
