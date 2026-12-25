@@ -29,8 +29,8 @@ rules are in "Commodity futures", "Leading indicators" and "Producer vs consumer
 "Inflation by component" with a fourth view for intermediate demand; its rules are in that point.
 
 **Design plan 14** (`DESIGN_PLAN_14.md`, approved with the defaults on 12 Dec 2026; Steps 0 and 1 built that day, Steps 2 to 5 on 24 Dec
-2026 after the owner waived the stop for checking the figures against a term sheet, "Just build everything left"; **that check has
-still not been done**; mock-up `design/stepdown.html`, not published): the "Step-down note" sub-tab on Structured Products. Its rules
+2026 after the owner waived the stop for checking the figures against a term sheet, "Just build everything left"; that check is
+**done for the last-date rule only** (25 Dec 2026: capital returned), not yet for the other figures; mock-up `design/stepdown.html`, not published): the "Step-down note" sub-tab on Structured Products. Its rules
 are in "Step-down note" in the list below.
 
 **Design plan 13** (`DESIGN_PLAN_13.md`, written by Fable on 9 Dec 2026, approved with the defaults and built the same day by
@@ -427,8 +427,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   price from this dashboard"; the sub-tab never calls `mcNote` or `spPrice`; never the owner's two house names for the versions; the
   loss has the same space and weight as the other outcomes; arithmetic and history, never advice (design check). Terms, a second quote
   (`cur.b`, same shares and dates) and up to 20 saved quotes live in the vault (`sd-sdn-v1`). **Last date**: the call level is read
-  before the knock-in (a worst share at or above the last call level returns 100 even after a daily knock-in); where the other reading
-  would change the outcome the page says to confirm it against the term sheet (`sdnConfirm`). **History**: weekly closes, common weeks
+  before the knock-in (a worst share at or above the last call level returns 100 even after a daily knock-in): **confirmed by the owner for their term sheet, 25 Dec
+  2026**; the page states the rule wherever it decides an outcome (`sdnConfirm`). **History**: weekly closes, common weeks
   only, starts whose full term has passed; the note says when 2008 is not in it and that the basket is picked with hindsight. **Client
   sheet** (`sdnSheet`): one A4 page in the light colours, without the private label. My notes reads `step` and `from` (`nbLevels`,
   "Called early"); the Pricer has `step` and `lossK`, whose defaults (0 and 100) must leave every existing price as it was.

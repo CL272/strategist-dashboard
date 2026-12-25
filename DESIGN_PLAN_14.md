@@ -279,3 +279,7 @@ step-down page. **Step 5**: `design-check` scans the sub-tab and the sheet for a
 label, and prints the sheet with one quote, two, and the longest case (four shares, 24 dates, two daily knock-ins), each on one A4
 page; `sp-check` 1d recounts the history separately; five search pairs. Left as found: the Pricer's break-even for a note whose knock-in
 is below its strike is worked from the strike, although the worst level that returns the money is then the knock-in.
+
+*25 Dec 2026*: the owner confirmed the last-date reading from their term sheet (a worst share at or above the last call level returns the
+capital, also after a daily knock-in). No figure changed; the page and the client sheet now state the rule instead of asking for it to be
+confirmed. The other figures have still not been compared with a term sheet.

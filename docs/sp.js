@@ -743,7 +743,7 @@ function sdnOutBoxes(R) {   // the three outcomes of one quote, in words: also o
   const levels = R.T.step > 0 ? `The level is ${sdnP(firstRow.ac)}% ${firstRow.date === 1 ? 'on the first date' : `in month ${firstRow.month}`} and falls ${sdnP(sdnFr(+R.T.step))} points each ${u}, to ${sdnP(F.lastAc)}% on the last date.` : `The level is ${sdnP(firstRow.ac)}% on every date.`;
   const box = (cls, h, ...p) => el('div', { class: 'sdn-o ' + cls }, el('b', { class: 'sdn-oh', text: h }), el('p', {}, ...p));
   // the loss zone at maturity (F.top): below the knock-in; watched every day, below the strike once a knock-in has happened;
-  // and never above the last call level, where the note is taken to be called (the reading to confirm: F.lastDecides)
+  // and never above the last call level, where the note is taken to be called (the owner confirmed this against the term sheet on 25 Dec 2026: F.lastDecides)
   const top = sdnP(F.top), kiP = sdnP(R.ki), after = R.daily && F.top > R.ki + 1e-12, num1 = v => fmtNum(v * 100, 1).replace(/\.0$/, '');
   const lossIf = after ? `If the worst share was below ${kiP}% on any day of the life and ends below ${top}%` : `If the worst share ends below ${top}%`;
   const fullIf = after ? `If it is never called and the worst share ends at or above ${top}% of its start, or was never below ${kiP}% on any day.` : `If it is never called and the worst share ends at or above ${top}% of its start.`;
@@ -759,8 +759,8 @@ function sdnOutBoxes(R) {   // the three outcomes of one quote, in words: also o
 const sdnEx = Rs => Math.round(Math.min(...Rs.map(q => q.F.top)) * 100 * 0.83) / 100;   // an example level about a sixth below the top of the loss zone
 function sdnConfirm(R) {   // the reading of the last date, wherever it decides an outcome
   const F = R.F, top = sdnP(F.top); if (!F.lastDecides) return '';
-  return R.daily ? `The knock-in is watched every day: once it has happened, the shares are delivered if the worst share ends below ${top}%. This takes a last date at or above the last call level (${sdnP(F.lastAc)}%) to return the capital; on the other reading, any ending below the strike (${sdnP(R.k)}%) after a knock-in delivers the shares. To be confirmed against the term sheet.`
-    : `The last call level (${sdnP(F.lastAc)}%) is below the knock-in (${sdnP(R.ki)}%): the note is taken to be called on the last date at or above ${sdnP(F.lastAc)}%, so the shares are delivered only below that. To be confirmed against the term sheet.`;
+  return R.daily ? `The knock-in is watched every day: once it has happened, the shares are delivered if the worst share ends below ${top}%. If it ends at or above the last call level (${sdnP(F.lastAc)}%), the capital is returned even after a knock-in.`
+    : `The last call level (${sdnP(F.lastAc)}%) is below the knock-in (${sdnP(R.ki)}%): on the last date a worst share at or above ${sdnP(F.lastAc)}% returns the capital, so the shares are delivered only below that.`;
 }
 const sdnShow = F => r => state.sdnAll || r.date === 1 || r.date % (F.nObs > 12 ? 6 : 3) === 0 || r.date === F.nObs;
 function sdnCmp(Rs) {   // two quotes side by side: the same three outcomes, one column each: also on the client print
