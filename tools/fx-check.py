@@ -23,8 +23,9 @@ uses its mirror. The thresholds are set from the data of 9 Dec 2026 (see "As bui
 same ÷ smaller other 1.26 to 2.64 (local) and day-before ÷ larger other 0.48 to 0.62 (round the clock); values moved to the
 day before give 0.38 to 0.79 and 1.66 to 1.77.
 
-Also: no date twice, no Saturday or Sunday, the last value not older than Data health allows; from 2025 (when Yahoo stopped
-quoting them) no Yahoo pair has a value on 25 Dec or 1 Jan, and each has one on the FX day before (Design plan 13 follow-up); and, once USD/MYR is read from
+Also: no date twice, no Saturday or Sunday, the last value not older than Data health allows; from 2025 no Yahoo pair has a value
+on 25 Dec or 1 Jan unless Yahoo quoted that day and its close was kept (archive/fx_close.csv: so on Fri 25 Dec 2026, when
+Asia traded), and each has one on the FX day before (Design plan 13 follow-up); and, once USD/MYR is read from
 Bank Negara (Design plan 13, Step 2; skipped until its source says so), its median gap to Bank Negara's USD/MYR reference rate
 on the same day under 0.1%. Exit 1 on any failure.
 """
@@ -140,6 +141,8 @@ def main() -> int:
         return 1
     today = pd.Timestamp.today().normalize()
     bad, skipped, ok = [], [], 0
+    k = pd.read_csv(ROOT / "archive" / "fx_close.csv", dtype={"id": str, "date": str})
+    held = set(zip(k.id, k.date))   # the closes kept for good: a holiday Yahoo quoted through is a real value
     print(f"{'pair':<8} {'class':<6} {'same':>6} {'before':>6} {'after':>6}  {'ratio':>5}  days  dates            last        verdict")
     for sid, sym in pairs:
         if sid not in y:
@@ -159,7 +162,7 @@ def main() -> int:
             for d in pd.date_range(HOL_FROM, s.index[-1]):
                 if (d.month, d.day) in FX_HOLIDAYS and d.dayofweek < 5:
                     p = fx_prev(d)
-                    if d in s.index:
+                    if d in s.index and (sid, d.strftime("%Y-%m-%d")) not in held:
                         probs.append(f"a value on the holiday {d.date()}")
                     if p not in s.index:
                         probs.append(f"no value on {p.date()}, the FX day before the holiday {d.date()}")

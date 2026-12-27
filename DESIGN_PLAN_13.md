@@ -935,3 +935,36 @@ should count as a first source needs the checks for 11 and 18 Dec.
 **Next.** One more check-in is set for Sunday 27 Dec, 17:00 Malaysia time, for what this review could not see: the first
 contract change confirmed under the new rule; the writer's first holiday week (Friday 25 Dec, the `--allow-holiday` path);
 Thursday's currency close on a weekend with no Friday bar; whether the earnings calendar and FINRA read again.
+
+### Check-in of 27 Dec 2026: the holiday week, and settlements Yahoo replaced
+
+**Publishing.** All 49 runs since the repair of 20 Dec (10:00 UTC on) succeeded; none was cut off. A full run takes 15 to 24 minutes; the
+data step takes 15 (`timings_s` adds to 907 seconds, FRED 266). The earnings calendar still does not answer: it stops after three
+tries, keeps the dates read on 17 Dec and is listed on Data health. FINRA reads again (November). Data health: 16 lines late, of
+which six are Malaysian (electricity, and the statistics department's indices) and three Australian yields (last 16 Dec).
+`names-check` clean.
+
+**The brief.** The scheduled writer wrote the week to 25 Dec at 14:51 Malaysia time through its first holiday week, unattended:
+two commits that touch only `docs/brief/` (the second shortened one line by a word to the limit, twenty seconds later). Seven
+lines, no row left without a driver, the holiday in the note. Every line's day and direction agrees with `days`. New searches
+for this check back the events: the House vote (21 Dec), the truce extension to 10 July (announced 23 Dec), the President's
+remark on signing the bill (24 Dec), the Houthi and tanker reports (22 Dec), the window dressing at Bursa (23 and 24 Dec), and
+the bitcoin research (22 Dec). The articles themselves were not opened. One line rests on no first source by our list
+(Australian shares: ABC News and Ticker News). Nothing was corrected.
+
+**Currencies on 25 Dec.** Case xiv of `fx-days-check` did not arise, for two reasons. The refresh on time (22 Dec) now keeps each
+day's close at 22:07 to 22:16 UTC, so all fifteen pairs had Thursday 24 Dec kept on the day: within 0.1% of its last hourly
+price, eight of them equal. And this year Yahoo quoted through 25 Dec (China and Japan traded; a daily bar stamped the 25th),
+so Friday has a value of its own, kept at 22:08 UTC and within 0.11% of the last hourly price. That is a real price, not a
+Thursday moved a day, so it stays; `fx-check` now allows a value on 25 Dec or 1 Jan only when that day's close was kept. Without
+a quote the old rule still holds. USD/MYR for 25 Dec is Yahoo's until Bank Negara publishes its next date, then has no value
+(its rate for 24 Dec is 4.1565). 1 Jan is the same case and needs no separate check.
+
+**A fault found and repaired: settlements replaced by last trades.** Between Sat 26 Dec 23:31 and Sun 27 Dec 06:54 UTC Yahoo
+replaced Thursday's settlements in its dated futures series with the last trades of the short session: Brent 90.80 by 90.52, WTI
+80.93 by 80.63, gold 3,646.70 by 3,651.50, natural gas 3.444 by 3.436 (reports of the day give 90.80, 80.93 and 3,646.70 as the
+settlements). The record had the right figures; the page read Yahoo's series again and showed Brent +0.6% on the week for +0.9%.
+Now **the recorded close wins**: a recorded day, on the row and on the front contract's own series, shows the close in
+`archive/futures_days.csv` and `archive/futures_closes.csv`. Before the change all 584 kept closes were compared with Yahoo's:
+only 24 Dec differed. A fifteenth case in `roll-days-check` replays it. Every number the oil curve archived was already right.
+

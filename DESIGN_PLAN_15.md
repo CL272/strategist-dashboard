@@ -301,3 +301,21 @@ note names 1 Dec and 23 Nov 2026.
 **"Producer vs consumer prices" and the PPI breakdown** with November's release: the six pairs draw and the lead buttons
 read as on 15 Dec (headline none; finished goods to core CPI and to CPI services 7 months, 0.72; intermediate goods to core
 finished goods 6 months, 0.73); none of the series is late.
+
+### The four waiting days, and WTI's change of contract (check-in of 27 Dec 2026)
+
+**All four flips of 18 Dec were the weekend flip again.** By the run of Sunday 20 Dec, 23:49 UTC, when trading had reopened, Yahoo's
+symbols read the old contracts for Friday, so Friday 18 Dec was recorded for Brent (February), WTI (January), silver and copper
+(December) at their own closes, and no change was recorded.
+
+**WTI then changed because its contract expired.** Monday 21 Dec is recorded on January at 81.94, that contract's last day; Yahoo no
+longer lists it, so Tuesday 22 Dec was taken at once on **February** at 84.34 (the rule for an old contract with no price). The
+change is in `archive/futures_rolls.csv` dated 22 Dec: 81.94 against 81.67 on the day before, a gap of −0.33%. On the page the week
+to 25 Dec reads +0.3% like for like and −0.4% as quoted, and WTI has its "roll" tag with both figures on hover. **A change
+confirmed on a second day has still only been seen in the synthetic cases.**
+
+**The oil curve.** Each `archive/OIL_*.csv` gained exactly four lines since 18 Dec (21 to 24 Dec) and changed none; WTI's pair moved
+from January to February on 22 Dec. `roll-days-check` 15 cases, no failure (one new: see `DESIGN_PLAN_13.md`, the same date, "the
+recorded close wins"); `roll-check --file` 6 rows clean. Copper and silver are still on December, which is about to
+expire: their next change should come the same way as WTI's.
+

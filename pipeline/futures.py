@@ -23,8 +23,12 @@ Dec and February, December, December again on Monday), so a match alone is not a
     If d is the latest completed day it waits: nothing is written for it, it is shown on p at p's close, and the front
     stays p (`pending` on the row: the date and the contract it may change to).
 - The row's completed values stay exactly as Yahoo quotes them, except a day whose recorded (or waiting) contract no
-  longer matches Yahoo's symbol for that day: that day shows the recorded contract's own close (Yahoo's dated series when
-  it still has the day, else the record). Such days are listed on the row as `repointed`.
+  longer matches Yahoo's symbol for that day: that day shows the recorded contract's own close. Such days are listed on the
+  row as `repointed`.
+- The recorded close wins (27 Dec 2026): a day first recorded at the exchange's settlement keeps it. Over the Christmas weekend
+  Yahoo replaced the settlements of Thu 24 Dec with the last trades (Brent 90.80 by 90.52, WTI 80.93 by 80.63, gold 3,646.70 by
+  3,651.50), and the page, which read Yahoo's dated series again, followed it. A recorded day, on the row and on the front's
+  own series, now shows the close in the record; the front's other completed days show the close kept in futures_closes.csv.
 - The front is the contract of the last recorded day (p while a day waits): the live point, the companion series, the kept
   closes, the earlier fronts and pipeline/oilcurve.py all read it.
 - Changes of contract are derived from the record, each dated on the first day recorded on the new contract, and appended to
@@ -212,9 +216,8 @@ def find(root: str, ex: str, cont: pd.Series, now: pd.Timestamp | None = None, d
         shown[pending["date"]] = (on, float(con[on][pending["date"]]))
     q = cont[cont.index < today]
     repointed = {}
-    for d, (c, v) in shown.items():   # the recorded contract's own close where Yahoo's symbol now reads another
+    for d, (c, own) in shown.items():   # the recorded close where Yahoo's symbol now reads another contract or another price
         if d in q.index and pd.notna(q[d]):
-            own = float(con[c][d]) if _has(con, c, d) else v
             if abs(own / float(q[d]) - 1) > TOL:
                 repointed[d] = (c, own, float(q[d]))
     hits = [d for d in done.index if m[d]]
@@ -305,8 +308,11 @@ def apply(rid: str, quoted: pd.Series, now: pd.Timestamp | None = None, con: dic
     record_days(rid, f["new"], now)
     k = record(rid, f["rolls"], now)
     today, front = f["today"], f["front"]
-    comp = f["contracts"][front]
+    comp = f["contracts"][front].copy()
     s = quoted.copy()
+    for d, (c, v) in f["days"].items():   # a recorded day keeps its first close, whatever Yahoo shows for it later
+        if d in s.index and pd.notna(s[d]):
+            s.loc[d] = v
     for d, (c, v, _) in f["repointed"].items():   # the record wins over Yahoo's later re-pointing (and the waiting day stays on the front)
         s.loc[d] = v
     live = s.index[s.index >= today]
@@ -327,6 +333,9 @@ def apply(rid: str, quoted: pd.Series, now: pd.Timestamp | None = None, con: dic
         meta["pending"] = {"date": pend["date"].strftime("%Y-%m-%d"), "contract": pend["contract"]}
     try:   # the front's own closes, kept for good; Data health shows a line when the last completed day is not in the archive
         ck = keep_closes(rid, front, comp, today)
+        for r in ck[(ck.id == rid) & (ck.contract == front)].itertuples():   # and so do the front's own closes
+            if pd.Timestamp(r.date) in comp.index:
+                comp.loc[pd.Timestamp(r.date)] = float(r.close)
         last = comp[comp.index < today].index.max()
         meta["closes_kept"] = bool(((ck.id == rid) & (ck.contract == front) & (ck.date == last.strftime("%Y-%m-%d"))).any())
         meta["fronts"] = earlier_fronts(rid, rolls, front, ck, today)

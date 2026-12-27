@@ -51,8 +51,10 @@ below), so the scheduled writer correctly wrote nothing; repaired, and the brief
 Friday's closes were kept for all fifteen pairs; the contract record held (four symbols flipped at the weekend, none recorded);
 the oil curve gained one line a day. The review of the first four briefs is done as far as it can be (rule 7 "comparisons",
 where a wire's own story is found, a check warning; `publishers.json` waits for the browser checks of the briefs for 11 and 18
-Dec). **Still to do, by Fable**: a check-in on Sunday 27 Dec 2026, 17:00 Malaysia time (the first confirmed contract change,
-the writer's first holiday week, Thursday's currency close on a weekend with no Friday bar).
+Dec). **Check-in of 27 Dec 2026** (its last
+"As built" entry): the writer's first holiday week passed unattended; Yahoo had replaced Thursday's futures settlements with last
+trades over the weekend, so the recorded close now wins (see "Commodity futures"); WTI moved to February on 22 Dec because January
+had expired, so a change confirmed on a second day has still not been seen live. Nothing further is scheduled.
 
 **Design plan 12** (`DESIGN_PLAN_12.md`, approved 9 Dec 2026 with the defaults and built the same day, Steps 0 to 6; mock-up
 `design/brief2.html`, not published): the Weekly brief rebuilt as "what moved and why" (the dashboard's figures beside sourced
@@ -254,8 +256,9 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   too: the change then takes effect on that second day and the first stays on the old contract at its own close; matched the
   other way and back, nothing happened; the latest such day waits, shown on the old contract (`pending` on the row). Only when
   the old contract has no price for the day is the change taken at once. A recorded day that Yahoo re-points later shows the
-  recorded contract's own close (`repointed`). Changes (`rolls`) are derived from the record; the front is the last recorded
-  day's contract. **Run `python3 tools/roll-days-check.py` after any change to `futures.py`** (14 synthetic cases, no network,
+  recorded contract's own close (`repointed`). **The recorded close wins** (27 Dec 2026): over Christmas Yahoo replaced
+  Thursday's settlements with last trades (Brent 90.80 by 90.52), so a recorded day keeps its first close on the
+  row and on `BRENT_C` …. Changes (`rolls`) are derived from the record; the front is the last recorded day's contract. **Run `python3 tools/roll-days-check.py` after any change to `futures.py`** (15 synthetic cases, no network,
   with the weekend of 12 to 14 Dec replayed). **The oil curve** (Part B): `oilcurve.py` adds each completed day once, from the
   pair of the contract recorded for that day, and never rewrites one (it used to replace two years of history whenever the
   front flipped); today's value is published, not archived; `record_from` in `oilcurve.json` (Brent 1 Dec, WTI 23 Nov 2026) is
@@ -266,7 +269,8 @@ Keep the dashboard clean and compact; nobody should have to scroll a long way.
   Thursday's close). `fetch_fx` in `pipeline/fetch.py` reads the 15 `=X` rows; from each pair's break (`FX_BREAKS` in `config.py`:
   early August 2010 for most, 14 May 2018 for the ringgit; found against the ECB's reference rates by `tools/fx-breaks.py`, never
   recomputed on a run) a completed bar is dated the FX day before (`fx_prev`: the weekday before, skipping 25 Dec and 1 Jan when
-  Yahoo has no bar for them, which is so since 1 Jan 2025; until 2024 it had one and nothing is skipped). The live day is the
+  Yahoo has no bar for them, which is so since 1 Jan 2025; until 2024 it had one and nothing is skipped; on Fri 25 Dec 2026 it quoted all day,
+  so that day has a kept close of its own). The live day is the
   London date of the last quote's time (`regularMarketTime` in the chart's meta, carried by `fx_bars` as `attrs["quote"]`), not
   the calendar: on a weekend it is Friday. Its value is the live bar's close, or the quote's price when the two differ by more than
   Yahoo's rounding (0.02%: the bar was collapsed after its day). That value is kept for good in `archive/fx_close.csv` once it is

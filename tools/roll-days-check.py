@@ -268,6 +268,21 @@ def main() -> int:
     s, meta = run(rd(84.77), con, "2026-12-14T05:51Z")
     check(c, A.days()["2026-12-11"] == (G, 84.77) and not A.rolls() and "pending" not in meta, f"Monday: Friday on G, no change: {A.days().get('2026-12-11')}")
 
+    # The Christmas weekend of 2026: WTI and Brent, Yahoo's settlement of Thu 24 Dec replaced on Sunday by the last trade
+    c = case("replay of 25 to 28 Dec 2026: Thursday recorded at its settlement 90.80; Yahoo shows 90.52 on Sunday: 90.80 stays")
+    base = {"2026-12-21": 90.61, "2026-12-22": 93.9, "2026-12-23": 90.65}
+    ser = lambda thu: pd.Series({pd.Timestamp(k): v for k, v in {**base, "2026-12-24": thu}.items()})
+    A = Arch()
+    A.seed([(k, G, v) for k, v in base.items()])
+    run(ser(90.80), {G: ser(90.80)}, "2026-12-25T10:22Z")
+    con = {G: ser(90.52), H: ser(87.94)}
+    for lab, cont in (("the same contract at another price", ser(90.52)), ("the next contract", ser(87.94))):
+        s, meta = run(cont, con, "2026-12-27T07:15Z")
+        check(c, at(s, "2026-12-24") == 90.80 and A.days()["2026-12-24"] == (G, 90.80), f"{lab}: shown and recorded at 90.80: {at(s, '2026-12-24')}")
+        check(c, meta["front"] == G and not A.rolls() and [x["date"] for x in meta.get("repointed", [])] == ["2026-12-24"], f"{lab}: no change, the day listed: {meta}")
+    comp = fu.apply("BRENT", ser(90.52), pd.Timestamp("2026-12-27T07:15Z"), con=con)[2]
+    check(c, at(comp, "2026-12-24") == 90.80, f"the contract's own series keeps 90.80 too: {at(comp, '2026-12-24')}")
+
     print()
     for x in FAILS:
         print(f"  FAIL  {x}")
