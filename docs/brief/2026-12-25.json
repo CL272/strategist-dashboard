@@ -1,0 +1,168 @@
+{
+ "v": 1,
+ "week_end": "2026-12-25",
+ "written": "2026-12-27T06:51:00Z",
+ "writer": "Claude (scheduled task)",
+ "summary": "In a week shortened by Christmas, Wall Street ended higher after the US and China extended their trade truce, though chipmakers fell on a bill tightening AI chip exports, which also hit Chinese shares. The yuan rose on the truce. Oil jumped on Middle East attacks, then fell back. Bitcoin rallied as quantum fears eased. The KLCI rose on window dressing.",
+ "blocks": {
+  "equities": [
+   {
+    "about": "US shares",
+    "rows": [
+     "SPX",
+     "NDX"
+    ],
+    "text": "The Nasdaq fell on Tuesday as chipmakers slid after the House passed a bill tightening AI chip exports; shares ended higher in Thursday’s short session after the US and China extended their trade truce by six months, Reuters reported.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-22",
+      "u": "https://www.mvariety.com/business/business_news/wall-street-falls-as-chip-export-curbs-jolt-ai-trade/article_89b25e76-2575-467c-b311-54d761adf623.html"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-24",
+      "u": "https://www.marketscreener.com/news/wall-street-ends-higher-on-christmas-eve-on-trade-optimism-megacap-gains-ce7959dbdb8df321"
+     }
+    ]
+   },
+   {
+    "about": "Chinese shares",
+    "rows": [
+     "CSI300"
+    ],
+    "text": "Blue chips fell again on Friday, ending the week lower, after President Trump said on Thursday he would sign a bill tightening China’s access to advanced US AI chips, Reuters reported.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-25",
+      "u": "https://www.zawya.com/en/capital-markets/china-stocks-log-worst-week-in-two-months-as-tighter-us-chip-curbs-hit-sentiment-3229426"
+     },
+     {
+      "p": "CNBC",
+      "d": "2026-12-25",
+      "u": "https://www.cnbc.com/2026/12/25/china-stocks-head-for-worst-week-in-two-months-as-tighter-us-chip-curbs-hit-sentiment-.html"
+     }
+    ]
+   }
+  ],
+  "rates": [],
+  "fx": [
+   {
+    "about": "Yuan",
+    "rows": [
+     "USDCNY"
+    ],
+    "text": "It rose on Thursday after the US and China agreed to extend their trade truce by six months, to 10 July 2027, which Treasury Secretary Scott Bessent had announced, Reuters and Investing.com reported.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-24",
+      "u": "https://www.brecorder.com/news/40455146/yuan-set-for-biggest-jump-in-a-month-on-us-china-trade-truce-extension"
+     },
+     {
+      "p": "Investing.com",
+      "d": "2026-12-24",
+      "u": "https://www.investing.com/news/forex-news/asian-currencies-gain-as-dollar-retreats-after-us-inflation-data-won-yuan-lead-5103658"
+     }
+    ]
+   }
+  ],
+  "commodities": [
+   {
+    "about": "Bitcoin",
+    "rows": [
+     "BTC"
+    ],
+    "text": "It jumped late on Tuesday after Anthropic published research indicating that quantum computing is no immediate threat to the encryption protecting the Bitcoin network, CNBC reported; Reuters also reported the rise.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "CNBC",
+      "d": "2026-12-22",
+      "u": "https://www.cnbc.com/2026/12/22/bitcoin-rallies-after-as-anthropic-research-tempers-quantum-jitters.html"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-22",
+      "u": "https://www.channelnewsasia.com/business/bitcoin-rises-6-47580-6732826"
+     }
+    ]
+   },
+   {
+    "about": "Brent crude",
+    "rows": [
+     "BRENT"
+    ],
+    "text": "It jumped on Tuesday after Yemen’s Houthis said they had attacked Saudi energy sites and Iran said tankers were ablaze in the Strait of Hormuz, then fell on Wednesday after President Trump said no Iran action was planned for now, Reuters said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "Reuters",
+      "d": "2026-12-22",
+      "u": "https://boereport.com/2026/12/22/oil-prices-up-more-than-3-on-escalating-middle-east-attacks/"
+     },
+     {
+      "p": "Reuters",
+      "d": "2026-12-23",
+      "u": "https://live.euronext.com/en/financial-news/oil-prices-settle-3-lower-after-trump-rules-out-immediate-military-action-against"
+     }
+    ]
+   }
+  ],
+  "asia": [
+   {
+    "about": "Malaysian shares",
+    "rows": [
+     "KLCI"
+    ],
+    "text": "The KLCI rose on Tuesday on bargain hunting in financial heavyweights, then on Wednesday and Thursday on year-end window dressing, which an analyst called the main factor rather than a broad improvement in sentiment, local reports said.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "New Straits Times",
+      "d": "2026-12-22",
+      "u": "https://www.nst.com.my/business/corporate/2026/12/1604235/bursa-malaysia-rebounds-bargain-hunting-financial-stocks"
+     },
+     {
+      "p": "Malay Mail",
+      "d": "2026-12-23",
+      "u": "https://www.malaymail.com/news/money/2026/12/23/bursa-malaysia-climbs-069pc-as-year-end-window-dressing-lifts-key-index/248246"
+     },
+     {
+      "p": "Bernama",
+      "d": "2026-12-24",
+      "u": "https://themalaysianreserve.com/2026/12/24/bursa-malaysia-rings-in-christmas-cheer-closes-higher-ahead-of-holiday-break/"
+     }
+    ]
+   },
+   {
+    "about": "Australian shares",
+    "rows": [
+     "AS51"
+    ],
+    "text": "The ASX 200 rose through Thursday’s shortened session, following gains on Wall Street, ABC News and Ticker News reported.",
+    "flag": "",
+    "sources": [
+     {
+      "p": "ABC News (Australia)",
+      "d": "2026-12-24",
+      "u": "https://www.abc.net.au/news/2026-12-24/asx-markets-business-news-live-updates-thursday-24-december/107534058"
+     },
+     {
+      "p": "Ticker News",
+      "d": "2026-12-24",
+      "u": "https://tickernews.co/the-asx-is-back-above-9000-on-christmas-eve/"
+     }
+    ]
+   }
+  ]
+ },
+ "none": [],
+ "notes": [
+  "US, European and most Asian markets were shut on Friday 25 Dec for Christmas: their figures are Thursday’s closes (a short US session), and the US high-yield spread is Wednesday’s."
+ ]
+}
