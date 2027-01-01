@@ -68,3 +68,5 @@ since,signal,target,dir,kind,tier,best_h,level,logged
 2026-12-31,r_klci_aaxj_up,R_KLCI_AAXJ,1,ret,Context only,12,3.7627532402457735,2026-12-07
 2026-12-31,usd_strong_asia,AAXJ,-1,ret,Thin evidence,3,95.875,2026-12-16
 2026-12-31,vix_inverted,SPX,1,ret,Context only,12,7405.98,2026-12-04
+2027-01-31,kr_lixsp_dn_kospi,KOSPI,-1,ret,Context only,6,5177.8,2027-01-01
+2027-01-31,kr_lixsp_dn_twse,TWSE,-1,ret,Context only,6,38835.3,2027-01-01
